@@ -1,8 +1,14 @@
-# EcoCycle
-
 <div align="center">
 
-# EcoCycle
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=800&size=52&duration=2500&pause=1000&color=2E7D32&center=true&vCenter=true&width=600&height=90&lines=EcoCycle" alt="EcoCycle Animated Title" />
+
+<p>
+<strong>Smart AI-Powered Waste Management & Recycling Platform</strong>
+</p>
+
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=28&duration=3000&pause=800&color=2E7D32&center=true&vCenter=true&width=900&height=55&lines=Smart+AI-Powered+Waste+Management;Intelligent+Collection+%26+Recycling;AI+%7C+IoT+%7C+GIS+%7C+Analytics;From+Waste+to+Resources;Building+a+Circular+Future" alt="EcoCycle Animated Header" />
+
+<br>
 
 ### Smart AI-Powered Waste Management & Recycling Platform
 
@@ -12,19 +18,25 @@ EcoCycle is a unified environmental technology platform connecting **citizens, c
 
 <br>
 
-[![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge\&logo=react\&logoColor=black)](https://react.dev/)
-[![Laravel](https://img.shields.io/badge/Laravel-Backend-FF2D20?style=for-the-badge\&logo=laravel\&logoColor=white)](https://laravel.com/)
-[![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?style=for-the-badge\&logo=mysql\&logoColor=white)](https://www.mysql.com/)
-[![Python](https://img.shields.io/badge/Python-AI%2FML-3776AB?style=for-the-badge\&logo=python\&logoColor=white)](https://www.python.org/)
-
-[![Redis](https://img.shields.io/badge/Redis-Cache%20%26%20Queue-DC382D?style=for-the-badge\&logo=redis\&logoColor=white)](https://redis.io/)
-[![IoT](https://img.shields.io/badge/IoT-Smart%20Bins-00897B?style=for-the-badge)](https://www.espressif.com/)
-[![GIS](https://img.shields.io/badge/GIS-Leaflet-199900?style=for-the-badge\&logo=leaflet\&logoColor=white)](https://leafletjs.com/)
-[![Docker](https://img.shields.io/badge/Docker-Deployment-2496ED?style=for-the-badge\&logo=docker\&logoColor=white)](https://www.docker.com/)
+<img src="https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&logoColor=black" />
+<img src="https://img.shields.io/badge/Laravel-Backend-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" />
+<img src="https://img.shields.io/badge/MySQL-Database-4479A1?style=for-the-badge&logo=mysql&logoColor=white" />
+<img src="https://img.shields.io/badge/Python-AI%2FML-3776AB?style=for-the-badge&logo=python&logoColor=white" />
 
 <br>
 
-**Full-Stack · AI/ML · IoT · GIS · Smart Collection · Recycling · Circular Economy**
+<img src="https://img.shields.io/badge/Redis-Cache%20%26%20Queue-DC382D?style=for-the-badge&logo=redis&logoColor=white" />
+<img src="https://img.shields.io/badge/IoT-Smart%20Bins-00897B?style=for-the-badge" />
+<img src="https://img.shields.io/badge/GIS-Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white" />
+<img src="https://img.shields.io/badge/Docker-Deployment-2496ED?style=for-the-badge&logo=docker&logoColor=white" />
+
+<br><br>
+
+<strong>Full-Stack · AI/ML · IoT · GIS · Smart Collection · Recycling · Circular Economy</strong>
+
+<br><br>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=2E7D32&height=120&section=footer" width="100%" alt="EcoCycle Animated Footer" />
 
 </div>
 
@@ -40,13 +52,16 @@ EcoCycle is a unified environmental technology platform connecting **citizens, c
 * [Core Features](#core-features)
 * [Smart Waste Reporting](#smart-waste-reporting)
 * [AI Waste Classification](#ai-waste-classification)
+* [AI Waste Assistant](#ai-waste-assistant)
 * [Smart Collection](#smart-collection)
 * [Smart Bins & IoT](#smart-bins--iot)
+* [Predictive Bin Management](#predictive-bin-management)
 * [GIS Intelligence](#gis-intelligence)
 * [Predictive Analytics](#predictive-analytics)
 * [Recycling Ecosystem](#recycling-ecosystem)
 * [Waste Bank](#waste-bank)
 * [Recycling Marketplace](#recycling-marketplace)
+* [Smart Recycler Matching](#smart-recycler-matching)
 * [Waste Lifecycle Tracking](#waste-lifecycle-tracking)
 * [Circular Economy](#circular-economy)
 * [Community & Cleanup](#community--cleanup)
@@ -55,6 +70,7 @@ EcoCycle is a unified environmental technology platform connecting **citizens, c
 * [Business & Organization Sustainability](#business--organization-sustainability)
 * [Specialized Waste](#specialized-waste)
 * [Analytics & Dashboards](#analytics--dashboards)
+* [Sustainability Intelligence](#sustainability-intelligence)
 * [Notification Engine](#notification-engine)
 * [User Roles](#user-roles)
 * [Technology Stack](#technology-stack)
@@ -88,114 +104,139 @@ EcoCycle is a unified environmental technology platform connecting **citizens, c
 
 # About EcoCycle
 
-**EcoCycle** is a next-generation digital waste-management ecosystem designed to transform how waste is **reported, collected, transported, sorted, recycled, reused, recovered, and monitored**.
+**EcoCycle** is a next-generation digital waste-management ecosystem designed to transform how waste is:
+
+```text
+REPORTED
+    |
+COLLECTED
+    |
+TRANSPORTED
+    |
+SORTED
+    |
+RECYCLED
+    |
+REUSED
+    |
+RECOVERED
+    |
+MONITORED
+```
 
 Instead of treating waste management as a simple collection problem, EcoCycle treats it as a complete **data-driven lifecycle**.
 
+<div align="center">
+
 ```text
-                        ECOCYCLE
-                           │
-        ┌──────────────────┼──────────────────┐
-        │                  │                  │
-        ▼                  ▼                  ▼
-     CITIZENS          COLLECTORS         MUNICIPALITIES
-        │                  │                  │
-        └──────────────────┼──────────────────┘
-                           ▼
-                    WASTE REPORTING
-                           │
-                           ▼
-                  AI CLASSIFICATION
-                           │
-                           ▼
-                  SMART COLLECTION
-                           │
-                           ▼
-                    TRANSPORTATION
-                           │
-                           ▼
-                       SORTING
-                           │
-             ┌─────────────┼─────────────┐
-             ▼             ▼             ▼
-         RECYCLING      REUSE        COMPOSTING
-             │             │             │
-             └─────────────┼─────────────┘
-                           ▼
-                   MATERIAL RECOVERY
-                           │
-                           ▼
-                  CIRCULAR ECONOMY
-                           │
-                           ▼
-                 IMPACT ANALYTICS
+                         ECOCYCLE
+                             |
+          +------------------+------------------+
+          |                  |                  |
+          v                  v                  v
+      CITIZENS          COLLECTORS         MUNICIPALITIES
+          |                  |                  |
+          +------------------+------------------+
+                             |
+                             v
+                     WASTE REPORTING
+                             |
+                             v
+                    AI CLASSIFICATION
+                             |
+                             v
+                    SMART COLLECTION
+                             |
+                             v
+                      TRANSPORTATION
+                             |
+                             v
+                         SORTING
+                             |
+              +--------------+--------------+
+              |              |              |
+              v              v              v
+          RECYCLING         REUSE       COMPOSTING
+              |              |              |
+              +--------------+--------------+
+                             |
+                             v
+                    MATERIAL RECOVERY
+                             |
+                             v
+                    CIRCULAR ECONOMY
+                             |
+                             v
+                   IMPACT ANALYTICS
 ```
+
+</div>
 
 ---
 
 # Why EcoCycle?
 
-Traditional waste-management systems can be fragmented across:
+Traditional waste-management operations can be fragmented across:
 
 ```text
 Phone Calls
-     +
+      +
 Paper Records
-     +
+      +
 Manual Complaints
-     +
+      +
 Static Collection Routes
-     +
+      +
 Disconnected Collectors
-     +
+      +
 Separate Recycling Centers
-     +
+      +
 Limited Analytics
 ```
 
-EcoCycle connects these processes into one intelligent platform.
+EcoCycle connects these processes into one intelligent digital ecosystem.
 
-### From this:
+### Traditional Flow
 
 ```text
 Citizen
-   ↓
+   |
 Phone Complaint
-   ↓
+   |
 Manual Processing
-   ↓
+   |
 Collector
-   ↓
+   |
 Collection
 ```
 
-### To this:
+### EcoCycle Flow
 
 ```text
 Citizen
-   ↓
+   |
 Digital Report
-   ↓
+   |
 AI Classification
-   ↓
+   |
 GIS Location
-   ↓
+   |
 Priority Detection
-   ↓
+   |
 Smart Assignment
-   ↓
+   |
 Route Optimization
-   ↓
+   |
 Collector
-   ↓
+   |
 Digital Verification
-   ↓
+   |
 Sorting
-   ↓
+   |
 Recycling / Reuse / Composting
-   ↓
+   |
 Lifecycle Tracking
-   ↓
+   |
 Environmental Analytics
 ```
 
@@ -203,7 +244,7 @@ Environmental Analytics
 
 # The Problem
 
-Modern communities can face:
+Modern communities can face multiple interconnected waste-management challenges.
 
 | Challenge                      | Impact                                          |
 | ------------------------------ | ----------------------------------------------- |
@@ -215,9 +256,10 @@ Modern communities can face:
 | Manual reporting               | Slow response                                   |
 | Fragmented records             | Limited visibility                              |
 | Limited recycling coordination | Recoverable materials may be lost               |
-| Poor lifecycle tracking        | Difficult to understand final destination       |
+| Poor lifecycle tracking        | Difficult to understand material movement       |
 | Limited analytics              | Difficult operational planning                  |
 | Low community engagement       | Reduced participation                           |
+| Limited predictive capability  | Reactive rather than proactive operations       |
 
 ---
 
@@ -225,59 +267,89 @@ Modern communities can face:
 
 EcoCycle combines:
 
+<div align="center">
+
 ```text
-┌─────────────────────────────────────────────────────────┐
-│                      ECOCYCLE                           │
-├─────────────────────────────────────────────────────────┤
-│                                                         │
-│  REPORTING       COLLECTION       RECYCLING             │
-│      │                │                │                │
-│      ▼                ▼                ▼                │
-│     AI               GIS             MARKETPLACE        │
-│      │                │                │                │
-│      └────────────────┼────────────────┘                │
-│                       ▼                                 │
-│                  DATA PLATFORM                          │
-│                       │                                 │
-│          ┌────────────┼────────────┐                    │
-│          ▼            ▼            ▼                    │
-│         IoT          ML         ANALYTICS               │
-│          │            │            │                    │
-│          └────────────┼────────────┘                    │
-│                       ▼                                 │
-│                CIRCULAR ECONOMY                         │
-│                                                         │
-└─────────────────────────────────────────────────────────┘
++---------------------------------------------------------+
+|                       ECOCYCLE                          |
++---------------------------------------------------------+
+|                                                         |
+|   REPORTING      COLLECTION       RECYCLING             |
+|       |               |                |                |
+|       v               v                v                |
+|      AI              GIS             MARKETPLACE         |
+|       |               |                |                |
+|       +---------------+----------------+                |
+|                       |                                 |
+|                       v                                 |
+|                  DATA PLATFORM                          |
+|                       |                                 |
+|          +------------+------------+                    |
+|          |            |            |                    |
+|          v            v            v                    |
+|         IoT          ML         ANALYTICS               |
+|          |            |            |                    |
+|          +------------+------------+                    |
+|                       |                                 |
+|                       v                                 |
+|                CIRCULAR ECONOMY                         |
+|                                                         |
++---------------------------------------------------------+
 ```
+
+</div>
 
 ---
 
 # Platform at a Glance
 
-| Platform Area   | EcoCycle Capability                  |
-| --------------- | ------------------------------------ |
-| Waste Reporting | Digital waste and incident reporting |
-| AI              | Image classification and predictions |
-| Collection      | Smart scheduling and route planning  |
-| IoT             | Smart-bin monitoring                 |
-| GIS             | Waste maps and spatial intelligence  |
-| Recycling       | Recycling centers and transactions   |
-| Waste Bank      | Digital recyclable-material accounts |
-| Marketplace     | Recyclable and reusable materials    |
-| Lifecycle       | End-to-end waste traceability        |
-| Community       | Cleanup campaigns                    |
-| Rewards         | Points and achievements              |
-| Municipality    | Operational management               |
-| Analytics       | Real-time dashboards                 |
-| Sustainability  | Recovery and environmental metrics   |
+| Platform Area   | EcoCycle Capability                              |
+| --------------- | ------------------------------------------------ |
+| Waste Reporting | Digital waste and incident reporting             |
+| AI              | Image classification and predictive intelligence |
+| Collection      | Smart scheduling and route planning              |
+| IoT             | Smart-bin monitoring                             |
+| GIS             | Waste maps and spatial intelligence              |
+| Recycling       | Recycling centers and transactions               |
+| Waste Bank      | Digital recyclable-material accounts             |
+| Marketplace     | Recyclable and reusable materials                |
+| Lifecycle       | End-to-end waste traceability                    |
+| Community       | Cleanup campaigns                                |
+| Rewards         | Points and achievements                          |
+| Municipality    | Operational management                           |
+| Analytics       | Real-time dashboards                             |
+| Sustainability  | Recovery and environmental metrics               |
 
 ---
 
 # Core Features
 
-## 01. Smart Waste Reporting
+<div align="center">
 
-Report:
+```text
++-----------------------------------------------------+
+|                  ECOCYCLE FEATURES                  |
++-----------------------------------------------------+
+|                                                     |
+|  Waste Reporting          AI Classification         |
+|  Smart Collection         Smart Bins                |
+|  GIS Intelligence         Predictive Analytics      |
+|  Recycling                Waste Bank                |
+|  Marketplace              Lifecycle Tracking        |
+|  Circular Economy         Community                 |
+|  Municipal Management     Organizations             |
+|  Notifications            Sustainability            |
+|                                                     |
++-----------------------------------------------------+
+```
+
+</div>
+
+---
+
+# Smart Waste Reporting
+
+Users can report:
 
 * Illegal dumping
 * Overflowing bins
@@ -301,60 +373,59 @@ Priority
 Timestamp
 Reporter
 Status
+Evidence
 ```
 
----
-
-# Smart Waste Reporting Workflow
+### Reporting Workflow
 
 ```text
-┌──────────────┐
-│    Citizen   │
-└──────┬───────┘
-       │
-       ▼
-┌──────────────┐
-│ Waste Report │
-└──────┬───────┘
-       │
-       ▼
-┌──────────────┐
-│ AI Analysis  │
-└──────┬───────┘
-       │
-       ▼
-┌──────────────┐
-│ GIS Location │
-└──────┬───────┘
-       │
-       ▼
-┌──────────────┐
-│ Validation   │
-└──────┬───────┘
-       │
-       ▼
-┌──────────────┐
-│ Assignment   │
-└──────┬───────┘
-       │
-       ▼
-┌──────────────┐
-│ Collection   │
-└──────┬───────┘
-       │
-       ▼
-┌──────────────┐
-│ Verification │
-└──────────────┘
++--------------+
+|   CITIZEN    |
++------+-------+
+       |
+       v
++--------------+
+| WASTE REPORT |
++------+-------+
+       |
+       v
++--------------+
+| AI ANALYSIS  |
++------+-------+
+       |
+       v
++--------------+
+| GIS LOCATION |
++------+-------+
+       |
+       v
++--------------+
+|  VALIDATION  |
++------+-------+
+       |
+       v
++--------------+
+|  ASSIGNMENT  |
++------+-------+
+       |
+       v
++--------------+
+|  COLLECTION  |
++------+-------+
+       |
+       v
++--------------+
+| VERIFICATION |
++--------------+
 ```
 
 ---
 
-# 02. AI Waste Classification
+# AI Waste Classification
 
 Users can upload an image of waste.
 
-EcoCycle's AI service can classify configurable categories such as:
+EcoCycle can support configurable categories such as:
 
 ```text
 Organic
@@ -374,190 +445,212 @@ Reusable
 ### AI Pipeline
 
 ```text
-                  WASTE IMAGE
-                       │
-                       ▼
-              Image Preprocessing
-                       │
-                       ▼
-               Computer Vision
-                       │
-                       ▼
-                Classification
-                       │
-                       ▼
-                Confidence Score
-                       │
-              ┌────────┴────────┐
-              ▼                 ▼
-        High Confidence     Needs Review
-              │                 │
-              ▼                 ▼
-        Recommendation      Human Review
+                    WASTE IMAGE
+                         |
+                         v
+                Image Preprocessing
+                         |
+                         v
+                  Computer Vision
+                         |
+                         v
+                   Classification
+                         |
+                         v
+                   Confidence Score
+                         |
+                  +------+------+
+                  |             |
+                  v             v
+           HIGH CONFIDENCE   REVIEW
+                  |             |
+                  v             v
+          Recommendation   Human Verification
 ```
 
 AI results can store:
 
-* Category
-* Confidence
-* Model version
-* Timestamp
-* Prediction
-* Verification status
-
----
-
-# 03. AI Waste Assistant
-
-The platform can provide an intelligent assistant for waste-related questions.
-
-Examples:
-
 ```text
-"Which category does this waste belong to?"
-
-"Can this material be recycled?"
-
-"Where can I take recyclable material?"
-
-"How can I reduce household waste?"
-
-"What should I do with electronic waste?"
+Category
+Confidence Score
+Model Version
+Timestamp
+Prediction
+Verification Status
+Feedback
 ```
 
-The assistant can use EcoCycle's configured services, categories, and operational information.
+---
+
+# AI Waste Assistant
+
+EcoCycle can provide an intelligent assistant for waste-related questions.
+
+Example queries:
+
+```text
+Which category does this waste belong to?
+
+Can this material be recycled?
+
+Where can I take recyclable material?
+
+How can I reduce household waste?
+
+What should I do with electronic waste?
+```
+
+The assistant can connect to configured:
+
+```text
+Waste Categories
+Recycling Facilities
+Collection Services
+Operational Information
+Environmental Guidance
+```
 
 ---
 
-# 04. Smart Collection
+# Smart Collection
 
-EcoCycle turns collection management into a digital workflow.
+EcoCycle turns collection management into a structured digital workflow.
 
 ### Features
 
-* Pickup requests
-* Scheduled collection
-* Recurring collection
-* Collector assignment
-* Zone assignment
-* Priority management
-* Route optimization
-* Collection verification
-* QR/barcode scanning
-* Proof of collection
-* Missed-pickup handling
-* Fleet management
-* Digital work orders
+```text
+Pickup Requests
+Scheduled Collection
+Recurring Collection
+Collector Assignment
+Zone Assignment
+Priority Management
+Route Optimization
+Collection Verification
+QR / Barcode Scanning
+Proof of Collection
+Missed-Pickup Handling
+Fleet Management
+Digital Work Orders
+Service-Level Monitoring
+```
 
 ### Collection Lifecycle
 
 ```text
 REQUESTED
-    ↓
+    |
 VALIDATED
-    ↓
+    |
 ASSIGNED
-    ↓
+    |
 SCHEDULED
-    ↓
+    |
 IN PROGRESS
-    ↓
+    |
 COLLECTED
-    ↓
+    |
 SORTED
-    ↓
+    |
 PROCESSED
-    ↓
+    |
 COMPLETED
 ```
 
 ---
 
-# 05. Smart Bins & IoT
+# Smart Bins & IoT
 
-EcoCycle can integrate smart waste bins using compatible IoT hardware.
+EcoCycle can integrate compatible IoT-enabled waste bins.
 
 ### Possible Sensors
 
-* Ultrasonic fill-level sensor
-* Weight sensor
-* Temperature sensor
-* GPS
-* Device-health monitoring
-* Optional environmental sensors
+```text
+Ultrasonic Fill-Level Sensor
+Weight Sensor
+Temperature Sensor
+GPS
+Battery / Device Health
+Optional Environmental Sensors
+```
 
 ### IoT Architecture
 
 ```text
-┌───────────────┐
-│ Smart Bin     │
-│ Sensors       │
-└───────┬───────┘
-        │
-        ▼
-┌───────────────┐
-│ ESP32 / MCU   │
-└───────┬───────┘
-        │
-        ▼
-┌───────────────┐
-│ MQTT / HTTP   │
-└───────┬───────┘
-        │
-        ▼
-┌───────────────┐
-│ Laravel API   │
-└───────┬───────┘
-        │
-        ▼
-┌───────────────┐
-│ Redis / Queue │
-└───────┬───────┘
-        │
-        ▼
-┌───────────────┐
-│ MySQL         │
-└───────┬───────┘
-        │
-        ▼
-┌───────────────┐
-│ Dashboard     │
-└───────────────┘
++-------------------+
+|    SMART BIN      |
+|     SENSORS       |
++---------+---------+
+          |
+          v
++-------------------+
+|   ESP32 / MCU     |
++---------+---------+
+          |
+          v
++-------------------+
+|    MQTT / HTTP    |
++---------+---------+
+          |
+          v
++-------------------+
+|    LARAVEL API    |
++---------+---------+
+          |
+          v
++-------------------+
+|   REDIS / QUEUE   |
++---------+---------+
+          |
+          v
++-------------------+
+|       MYSQL       |
++---------+---------+
+          |
+          v
++-------------------+
+|     DASHBOARD     |
++-------------------+
 ```
 
 ---
 
-# 06. Predictive Bin Management
+# Predictive Bin Management
 
 Historical sensor data can be used to estimate:
 
-* Fill-rate trends
-* Overflow risk
-* Collection demand
-* Collection frequency
-* High-demand periods
+```text
+Fill-Rate Trends
+Overflow Risk
+Collection Demand
+Collection Frequency
+High-Demand Periods
+Device-Health Patterns
+```
+
+### Prediction Pipeline
 
 ```text
 Sensor History
-      ↓
+      |
 Data Processing
-      ↓
+      |
 Feature Engineering
-      ↓
+      |
 ML Model
-      ↓
+      |
 Prediction
-      ↓
+      |
 Smart Alert
-      ↓
+      |
 Collection Planning
 ```
 
 ---
 
-# 07. GIS Intelligence
+# GIS Intelligence
 
-EcoCycle provides a spatial view of the entire waste ecosystem.
+EcoCycle provides a spatial view of the waste ecosystem.
 
 ### Map Layers
 
@@ -578,59 +671,49 @@ Environmental Layers
 
 ### GIS Capabilities
 
-* Interactive maps
-* Heatmaps
-* Clustering
-* Hotspot detection
-* Route visualization
-* Spatial filtering
-* Geographic boundaries
-* Location-based reports
-* Collection-zone analysis
-
----
-
-# GIS Dashboard
-
 ```text
-┌──────────────────────────────────────────────────┐
-│                  ECOCYCLE MAP                    │
-├──────────────────────────────────────────────────┤
-│                                                  │
-│        ● Smart Bin                              │
-│                                                  │
-│             ● Waste Report                      │
-│                                                  │
-│   ● Collection Route                             │
-│                         ● Recycling Center        │
-│                                                  │
-│        █████ Waste Hotspot                       │
-│                                                  │
-│                     ───── Route                  │
-│                                                  │
-└──────────────────────────────────────────────────┘
+Interactive Maps
+Heatmaps
+Clustering
+Hotspot Detection
+Route Visualization
+Spatial Filtering
+Geographic Boundaries
+Location-Based Reports
+Collection-Zone Analysis
+Custom Map Layers
+GeoJSON Support
 ```
 
 ---
 
-# 08. Predictive Analytics
+# Predictive Analytics
 
 EcoCycle can analyze historical operational data to support:
 
-* Waste-generation forecasting
-* Collection-demand prediction
-* Bin-overflow prediction
-* Waste-category trends
-* Recycling-volume forecasting
-* Seasonal analysis
-* Incident trends
-* Fleet-maintenance signals
+```text
+Waste Generation Forecasting
+        |
+Collection Demand Prediction
+        |
+Bin Overflow Prediction
+        |
+Waste Category Trends
+        |
+Recycling Volume Forecasting
+        |
+Seasonal Analysis
+        |
+Incident Trend Analysis
+        |
+Operational Planning
+```
 
-Observed data and model predictions should remain clearly separated in the application.
+Observed measurements and model predictions should remain clearly distinguished within dashboards.
 
 ---
 
-# 09. Recycling Ecosystem
+# Recycling Ecosystem
 
 EcoCycle connects waste collection with recycling infrastructure.
 
@@ -638,13 +721,15 @@ EcoCycle connects waste collection with recycling infrastructure.
 
 Store:
 
-* Center information
-* Location
-* Accepted materials
-* Processing categories
-* Capacity
-* Verification status
-* Contact information
+```text
+Center Information
+Location
+Accepted Materials
+Processing Categories
+Capacity
+Verification Status
+Contact Information
+```
 
 ### Recycling Transactions
 
@@ -659,79 +744,88 @@ Date
 Status
 Recovery
 Processing
+Verification
 ```
 
 ---
 
-# 10. Waste Bank
+# Waste Bank
 
 The Waste Bank module creates a digital account for recyclable materials.
 
 ### Features
 
-* Waste-bank account
-* Material deposits
-* Weight verification
-* Material valuation
-* Points
-* Transaction ledger
-* Balance
-* Redemption
-* Collection history
+```text
+Waste-Bank Account
+Material Deposits
+Weight Verification
+Material Valuation
+Eco Points
+Transaction Ledger
+Balance
+Redemption
+Collection History
+Partner Integration
+```
+
+### Workflow
 
 ```text
 Recyclable Material
-        ↓
+        |
       Weigh
-        ↓
+        |
     Classify
-        ↓
-Calculate Value
-        ↓
-Waste Bank Account
-        ↓
-Redeem / Save
+        |
+ Calculate Value
+        |
+ Waste Bank Account
+        |
+  Save / Redeem
 ```
 
 ---
 
-# 11. Recycling Marketplace
+# Recycling Marketplace
 
 A digital marketplace for:
 
-* Recyclable materials
-* Reusable goods
-* Recovered materials
-* Recycled products
-* Repair/reuse opportunities
+```text
+Recyclable Materials
+Reusable Goods
+Recovered Materials
+Recycled Products
+Repair Opportunities
+Reuse Opportunities
+```
 
 ### Marketplace Flow
 
 ```text
-Seller
-  ↓
-Create Listing
-  ↓
-Material Details
-  ↓
-Quantity
-  ↓
-Location
-  ↓
-Buyer / Recycler
-  ↓
-Offer
-  ↓
-Transaction
-  ↓
-Completion
+SELLER
+   |
+CREATE LISTING
+   |
+MATERIAL DETAILS
+   |
+QUANTITY
+   |
+LOCATION
+   |
+BUYER / RECYCLER
+   |
+OFFER
+   |
+TRANSACTION
+   |
+COMPLETION
 ```
 
 ---
 
-# 12. Smart Recycler Matching
+# Smart Recycler Matching
 
-EcoCycle can match materials with compatible recycling facilities.
+EcoCycle can match recyclable materials with compatible recycling facilities.
 
 ```text
 Material
@@ -743,124 +837,145 @@ Location
 Facility Capability
    +
 Available Capacity
-        ↓
-Matching Engine
-        ↓
+        |
+  MATCHING ENGINE
+        |
 Candidate Facilities
+```
+
+Matching can consider configurable criteria such as:
+
+```text
+Material Compatibility
+Distance
+Facility Capacity
+Processing Capability
+Availability
+Operating Status
 ```
 
 ---
 
-# 13. Waste Lifecycle Tracking
+# Waste Lifecycle Tracking
 
 EcoCycle maintains a digital record of waste movement.
 
 ```text
 GENERATION
-    ↓
+    |
 SEGREGATION
-    ↓
+    |
 REPORT
-    ↓
+    |
 COLLECTION
-    ↓
+    |
 TRANSPORT
-    ↓
+    |
 SORTING
-    ↓
+    |
 PROCESSING
-    ↓
+    |
 RECYCLING / REUSE / COMPOSTING
-    ↓
+    |
 MATERIAL RECOVERY
-    ↓
+    |
 FINAL DESTINATION
 ```
 
 Each stage can record:
 
-* Actor
-* Timestamp
-* Location
-* Quantity
-* Material
-* Status
-* Evidence
-* Verification
-
----
-
-# 14. Circular Economy
-
-EcoCycle is designed around circular resource management.
-
 ```text
-                 ┌───────────────┐
-                 │   CONSUMPTION │
-                 └───────┬───────┘
-                         ↓
-                    WASTE CREATED
-                         ↓
-                    SEGREGATION
-                         ↓
-                       SORT
-                         ↓
-          ┌──────────────┼──────────────┐
-          ↓              ↓              ↓
-        REUSE         REPAIR        RECYCLE
-          │              │              │
-          └──────────────┼──────────────┘
-                         ↓
-                  MATERIAL RECOVERY
-                         ↓
-                  NEW PRODUCTS
-                         ↓
-                    RE-ENTER
-                    THE ECONOMY
+Actor
+Timestamp
+Location
+Quantity
+Material
+Status
+Evidence
+Verification
+QR / Barcode
+Transfer History
 ```
 
 ---
 
-# 15. Community & Cleanup
+# Circular Economy
+
+EcoCycle is designed around circular resource management.
+
+```text
+                  +---------------+
+                  |  CONSUMPTION  |
+                  +-------+-------+
+                          |
+                          v
+                    WASTE CREATED
+                          |
+                     SEGREGATION
+                          |
+                         SORT
+                          |
+          +---------------+---------------+
+          |               |               |
+          v               v               v
+        REUSE           REPAIR         RECYCLE
+          |               |               |
+          +---------------+---------------+
+                          |
+                   MATERIAL RECOVERY
+                          |
+                    NEW PRODUCTS
+                          |
+                    RE-ENTER ECONOMY
+```
+
+---
+
+# Community & Cleanup
 
 EcoCycle transforms communities into active participants.
 
 ### Features
 
-* Cleanup events
-* Volunteer registration
-* Environmental campaigns
-* Community challenges
-* Participation tracking
-* Local initiatives
-* Impact summaries
-* Educational content
+```text
+Cleanup Events
+Volunteer Registration
+Environmental Campaigns
+Community Challenges
+Participation Tracking
+Local Initiatives
+Impact Summaries
+Educational Content
+School Programs
+Campus Programs
+Organization Campaigns
+```
 
 ### Cleanup Workflow
 
 ```text
-Campaign
-   ↓
-Cleanup Event
-   ↓
-Registration
-   ↓
-Participation
-   ↓
-Waste Collection
-   ↓
-Waste Measurement
-   ↓
-Processing
-   ↓
-Impact Report
+CAMPAIGN
+   |
+CLEANUP EVENT
+   |
+REGISTRATION
+   |
+PARTICIPATION
+   |
+WASTE COLLECTION
+   |
+WASTE MEASUREMENT
+   |
+PROCESSING
+   |
+IMPACT REPORT
 ```
 
 ---
 
-# 16. Rewards & Gamification
+# Rewards & Gamification
 
-Users can receive points for verified eco-actions.
+Users can receive points for verified environmental actions.
 
 Examples:
 
@@ -875,71 +990,75 @@ Complete Eco Challenges
 
 ### Gamification
 
-* Eco points
-* Badges
-* Achievements
-* Levels
-* Challenges
-* Streaks
-* Community participation
-* Reward redemption
+```text
+Eco Points
+Badges
+Achievements
+Levels
+Challenges
+Streaks
+Leaderboards
+Reward Redemption
+```
 
 ---
 
-# 17. Municipal Management
+# Municipal Management
 
 EcoCycle provides an operational command center for municipalities.
 
-### Municipal Features
-
 ```text
-Collection Zones
-       ↓
-Collectors
-       ↓
-Vehicles
-       ↓
-Routes
-       ↓
-Work Orders
-       ↓
-Incidents
-       ↓
-Inspections
-       ↓
-Reports
-       ↓
-Analytics
+COLLECTION ZONES
+       |
+COLLECTORS
+       |
+VEHICLES
+       |
+ROUTES
+       |
+WORK ORDERS
+       |
+INCIDENTS
+       |
+INSPECTIONS
+       |
+REPORTS
+       |
+ANALYTICS
 ```
 
 Municipal dashboards can monitor:
 
-* Collection performance
-* Waste reports
-* Smart bins
-* Overflow alerts
-* Recycling activity
-* Hotspots
-* Incidents
-* Cleanup operations
-* Service-level metrics
+```text
+Collection Performance
+Waste Reports
+Smart Bins
+Overflow Alerts
+Recycling Activity
+Waste Hotspots
+Incidents
+Cleanup Operations
+Service-Level Metrics
+```
 
 ---
 
-# 18. Business & Organization Sustainability
+# Business & Organization Sustainability
 
 Organizations can create dedicated environmental dashboards.
 
 ### Track
 
-* Waste generation
-* Waste categories
-* Collection activity
-* Recycling volume
-* Recovery volume
-* Diversion metrics
-* Environmental campaigns
-* Sustainability reports
+```text
+Waste Generation
+Waste Categories
+Collection Activity
+Recycling Volume
+Recovery Volume
+Diversion Metrics
+Environmental Campaigns
+Sustainability Reports
+```
 
 Suitable for:
 
@@ -955,59 +1074,67 @@ Community Organizations
 
 ---
 
-# 19. Specialized Waste
+# Specialized Waste
 
-EcoCycle can support dedicated workflows for:
+## Organic Waste
 
-### Organic Waste
+```text
+Food Waste
+Garden Waste
+Composting
+Organic Collection
+```
 
-* Food waste
-* Garden waste
-* Composting
-* Organic collection
+## E-Waste
 
-### E-Waste
+```text
+Electronics
+Collection Requests
+Recycler Matching
+Recovery Tracking
+```
 
-* Electronics
-* Collection requests
-* Recycler matching
-* Recovery tracking
+## Construction Waste
 
-### Construction Waste
+```text
+Construction Materials
+Bulk Collection
+Recovery
+Reuse Opportunities
+```
 
-* Construction material
-* Bulk collection
-* Recovery
-* Reuse opportunities
+## Medical Waste
 
-### Medical Waste
+```text
+Specialized Reporting
+Organization Workflows
+Collection Tracking
+Processing Records
+```
 
-* Specialized reporting
-* Organization workflows
-* Collection tracking
-* Processing records
+## Hazardous Waste
 
-### Hazardous Waste
-
-* Specialized reporting
-* Dedicated workflows
-* Collection tracking
-* Processing records
+```text
+Specialized Reporting
+Dedicated Workflows
+Collection Tracking
+Processing Records
+```
 
 ---
 
-# 20. Analytics & Dashboards
+# Analytics & Dashboards
 
 ## Citizen Dashboard
 
 ```text
-┌───────────────┬───────────────┬───────────────┐
-│ Waste Reports │ Recycled      │ Eco Points    │
-│      18       │     42 kg     │      860      │
-├───────────────┼───────────────┼───────────────┤
-│ Cleanups      │ Achievements  │ Collections   │
-│       6       │       9       │       4       │
-└───────────────┴───────────────┴───────────────┘
++---------------+---------------+---------------+
+| Waste Reports | Recycled      | Eco Points    |
+|      18       |     42 kg     |      860      |
++---------------+---------------+---------------+
+| Cleanups      | Achievements  | Collections   |
+|       6       |       9       |       4       |
++---------------+---------------+---------------+
 ```
 
 ## Collector Dashboard
@@ -1038,25 +1165,23 @@ Community Activity
 
 ---
 
-# 21. Sustainability Intelligence
+# Sustainability Intelligence
 
 EcoCycle can maintain configurable sustainability metrics.
 
 ```text
-Waste Collected
-       ↓
-Waste Sorted
-       ↓
-Waste Recycled
-       ↓
-Material Recovered
-       ↓
-Diversion Metrics
-       ↓
-Sustainability Dashboard
+WASTE COLLECTED
+       |
+WASTE SORTED
+       |
+WASTE RECYCLED
+       |
+MATERIAL RECOVERED
+       |
+DIVERSION METRICS
+       |
+SUSTAINABILITY DASHBOARD
 ```
-
-Potential metrics:
 
 | Metric                  | Purpose                      |
 | ----------------------- | ---------------------------- |
@@ -1068,11 +1193,11 @@ Potential metrics:
 | Recovery Volume         | Material recovery            |
 | Diversion Rate          | Waste diverted from disposal |
 | Community Participation | Engagement                   |
-| Cleanup Activity        | Community environmental work |
+| Cleanup Activity        | Environmental community work |
 
 ---
 
-# 22. Notification Engine
+# Notification Engine
 
 EcoCycle supports event-driven notifications.
 
@@ -1091,6 +1216,7 @@ Incident Resolved
 Recycling Transaction
 Reward Earned
 Campaign Invitation
+New Work Order
 ```
 
 ### Channels
@@ -1206,45 +1332,48 @@ Nginx
 # System Architecture
 
 ```text
-                         ┌───────────────────────┐
-                         │       ECOCYCLE        │
-                         └───────────┬───────────┘
-                                     │
-          ┌──────────────────────────┼──────────────────────────┐
-          │                          │                          │
-          ▼                          ▼                          ▼
-     ┌──────────┐              ┌──────────┐              ┌──────────┐
-     │ Citizens │              │Collectors│              │Municipal │
-     └────┬─────┘              └────┬─────┘              │ Officers │
-          │                         │                    └────┬─────┘
-          └─────────────────────────┼─────────────────────────┘
-                                    ▼
-                           ┌─────────────────┐
-                           │ React Frontend  │
-                           └────────┬────────┘
-                                    │
-                                    ▼
-                           ┌─────────────────┐
-                           │  Laravel API    │
-                           └────────┬────────┘
-                                    │
-             ┌──────────────────────┼──────────────────────┐
-             │                      │                      │
-             ▼                      ▼                      ▼
-        ┌──────────┐           ┌──────────┐          ┌───────────┐
-        │  MySQL   │           │  Redis   │          │ Python ML  │
-        └──────────┘           └────┬─────┘          └─────┬─────┘
-                                    │                      │
-                                    ▼                      ▼
+                         +-----------------------+
+                         |       ECOCYCLE        |
+                         +-----------+-----------+
+                                     |
+          +--------------------------+--------------------------+
+          |                          |                          |
+          v                          v                          v
+     +----------+              +----------+              +----------+
+     | Citizens |              |Collectors |              |Municipal |
+     +----+-----+              +----+-----+              | Officers |
+          |                         |                    +----+-----+
+          +-------------------------+-------------------------+
+                                    |
+                                    v
+                           +-----------------+
+                           | React Frontend  |
+                           +--------+--------+
+                                    |
+                                    v
+                           +-----------------+
+                           |  Laravel API    |
+                           +--------+--------+
+                                    |
+             +----------------------+----------------------+
+             |                      |                      |
+             v                      v                      v
+        +----------+           +----------+          +-----------+
+        |  MySQL   |           |  Redis   |          | Python ML |
+        +----------+           +----+-----+          +-----+-----+
+                                    |                      |
+                                    v                      v
                                Queue / Jobs          AI Predictions
-                                    │
-                    ┌───────────────┼───────────────┐
-                    ▼               ▼               ▼
+                                    |
+                    +---------------+---------------+
+                    |               |               |
+                    v               v               v
                   IoT              GIS           Analytics
-                    │               │               │
-                    └───────────────┼───────────────┘
-                                    ▼
-                              Live Dashboard
+                    |               |               |
+                    +---------------+---------------+
+                                    |
+                                    v
+                              LIVE DASHBOARD
 ```
 
 ---
@@ -1253,7 +1382,7 @@ Nginx
 
 ```text
 ecocycle/
-│
+|
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
@@ -1581,7 +1710,7 @@ GET /api/v1/gis/routes
 
 # Installation
 
-## Clone
+## Clone Repository
 
 ```bash
 git clone https://github.com/your-username/ecocycle.git
@@ -1620,11 +1749,13 @@ php artisan serve
 
 # Redis & Queue
 
+Start Redis:
+
 ```bash
 redis-server
 ```
 
-Laravel queue:
+Laravel Queue:
 
 ```bash
 php artisan queue:work
@@ -1658,7 +1789,7 @@ venv\Scripts\activate
 source venv/bin/activate
 ```
 
-Install:
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
@@ -1720,19 +1851,23 @@ Private Certificates
 
 # Running the Platform
 
-Start the services:
+<div align="center">
 
 ```text
-┌───────────────────────────────┐
-│        EcoCycle Local         │
-├───────────────────────────────┤
-│ React        → :5173          │
-│ Laravel      → :8000          │
-│ ML Service   → :8001          │
-│ MySQL        → :3306          │
-│ Redis        → :6379          │
-└───────────────────────────────┘
++-------------------------------+
+|        ECOCYCLE LOCAL         |
++-------------------------------+
+|                               |
+| React        -> :5173         |
+| Laravel      -> :8000         |
+| ML Service   -> :8001         |
+| MySQL        -> :3306         |
+| Redis        -> :6379         |
+|                               |
++-------------------------------+
 ```
+
+</div>
 
 ---
 
@@ -1807,53 +1942,58 @@ Database Security
 
 Key strategies:
 
-* Redis caching
-* Database indexing
-* Pagination
-* Queue processing
-* Batch IoT ingestion
-* Background AI processing
-* API optimization
-* GIS query optimization
-* Image compression
-* Laravel Horizon
-* Database optimization
-* WebSocket scaling
+```text
+Redis Caching
+Database Indexing
+Pagination
+Queue Processing
+Batch IoT Ingestion
+Background AI Processing
+API Optimization
+GIS Query Optimization
+Image Compression
+Laravel Horizon
+Database Optimization
+WebSocket Scaling
+Lazy Loading
+API Response Optimization
+```
 
 ---
 
 # CI/CD
 
 ```text
-                  Git Push
-                     │
-                     ▼
-              ┌──────────────┐
-              │GitHub Actions│
-              └──────┬───────┘
-                     ▼
-              Automated Tests
-                     │
-                     ▼
-               Code Quality
-                     │
-                     ▼
-              Frontend Build
-                     │
-                     ▼
-              Backend Tests
-                     │
-                     ▼
-                 ML Tests
-                     │
-                     ▼
-               Security Scan
-                     │
-                     ▼
-                Docker Build
-                     │
-                     ▼
-                 Deployment
+                       GIT PUSH
+                          |
+                          v
+                  +---------------+
+                  | GITHUB ACTIONS|
+                  +-------+-------+
+                          |
+                          v
+                   AUTOMATED TESTS
+                          |
+                          v
+                     CODE QUALITY
+                          |
+                          v
+                   FRONTEND BUILD
+                          |
+                          v
+                    BACKEND TESTS
+                          |
+                          v
+                       ML TESTS
+                          |
+                          v
+                    SECURITY SCAN
+                          |
+                          v
+                     DOCKER BUILD
+                          |
+                          v
+                       DEPLOY
 ```
 
 ---
@@ -1874,11 +2014,11 @@ Horizon
 MQTT
 ```
 
-Example architecture:
+### Docker Compose
 
 ```text
-Docker Compose
-│
+docker-compose
+|
 ├── frontend
 ├── backend
 ├── mysql
@@ -1910,6 +2050,7 @@ Storage
 Errors
 Prediction Latency
 API Latency
+IoT Ingestion
 ```
 
 ---
@@ -1917,32 +2058,34 @@ API Latency
 # Audit Trail
 
 ```text
-User
-  ↓
-Action
-  ↓
-Resource
-  ↓
-Old Value
-  ↓
-New Value
-  ↓
-Timestamp
-  ↓
-Audit Log
+USER
+  |
+ACTION
+  |
+RESOURCE
+  |
+OLD VALUE
+  |
+NEW VALUE
+  |
+TIMESTAMP
+  |
+AUDIT LOG
 ```
 
 Track important actions such as:
 
-* Waste-report updates
-* Collection assignments
-* Route changes
-* Recycling transactions
-* Reward transactions
-* Marketplace activity
-* Permission changes
-* Smart-bin configuration
-* Administrative actions
+```text
+Waste-Report Updates
+Collection Assignments
+Route Changes
+Recycling Transactions
+Reward Transactions
+Marketplace Activity
+Permission Changes
+Smart-Bin Configuration
+Administrative Actions
+```
 
 ---
 
@@ -1959,18 +2102,18 @@ ML Metadata
 Application Configuration
 ```
 
-Workflow:
+### Recovery Workflow
 
 ```text
-Scheduled Backup
-       ↓
-Verification
-       ↓
-Secure Storage
-       ↓
-Recovery Test
-       ↓
-Restoration
+SCHEDULED BACKUP
+       |
+VERIFICATION
+       |
+SECURE STORAGE
+       |
+RECOVERY TEST
+       |
+RESTORATION
 ```
 
 ---
@@ -1979,27 +2122,29 @@ Restoration
 
 ```text
                        INTERNET
-                           │
-                           ▼
-                      ┌─────────┐
-                      │  Nginx  │
-                      └────┬────┘
-                           │
-              ┌────────────┴────────────┐
-              ▼                         ▼
-        ┌───────────┐             ┌───────────┐
-        │   React   │             │  Laravel  │
-        │ Frontend  │             │    API    │
-        └───────────┘             └─────┬─────┘
-                                        │
-                     ┌──────────────────┼──────────────────┐
-                     ▼                  ▼                  ▼
+                           |
+                           v
+                      +---------+
+                      |  NGINX  |
+                      +----+----+
+                           |
+              +------------+------------+
+              |                         |
+              v                         v
+        +-----------+             +-----------+
+        |   React   |             |  Laravel  |
+        | Frontend  |             |    API    |
+        +-----------+             +-----+-----+
+                                        |
+                     +------------------+------------------+
+                     |                  |                  |
+                     v                  v                  v
                   MySQL              Redis             ML Service
-                                        │                  │
-                                        ▼                  ▼
+                                        |                  |
+                                        v                  v
                                    Queue/Horizon        AI/ML
-                                        │
-                                        ▼
+                                        |
+                                        v
                                        IoT
 ```
 
@@ -2009,7 +2154,7 @@ Restoration
 
 ```text
 docs/
-│
+|
 ├── architecture/
 ├── api/
 ├── database/
@@ -2022,92 +2167,94 @@ docs/
 
 Documentation covers:
 
-* Installation
-* Configuration
-* API
-* Database
-* AI/ML
-* IoT
-* GIS
-* User roles
-* Waste reporting
-* Collection
-* Recycling
-* Municipal operations
-* Deployment
-* Security
+```text
+Installation
+Configuration
+API
+Database
+AI / ML
+IoT
+GIS
+User Roles
+Waste Reporting
+Collection
+Recycling
+Municipal Operations
+Deployment
+Security
+```
 
 ---
 
 # Future Roadmap
 
-### Phase 01 — Core Platform
+## Phase 01 — Core Platform
 
 ```text
 Authentication
-      ↓
+      |
 Waste Reporting
-      ↓
+      |
 Collection
-      ↓
+      |
 Recycling
-      ↓
+      |
 Dashboards
 ```
 
-### Phase 02 — Smart Operations
+## Phase 02 — Smart Operations
 
 ```text
 Smart Bins
-      ↓
+      |
 IoT
-      ↓
+      |
 Route Optimization
-      ↓
+      |
 Fleet Management
-      ↓
+      |
 Municipal Operations
 ```
 
-### Phase 03 — AI + GIS
+## Phase 03 — AI + GIS
 
 ```text
 AI Classification
-      ↓
+      |
 Waste Forecasting
-      ↓
+      |
 Overflow Prediction
-      ↓
+      |
 Hotspot Intelligence
-      ↓
+      |
 Predictive Collection
 ```
 
-### Phase 04 — Circular Economy
+## Phase 04 — Circular Economy
 
 ```text
 Waste Bank
-      ↓
+      |
 Material Recovery
-      ↓
+      |
 Marketplace
-      ↓
+      |
 Recycler Matching
-      ↓
+      |
 Reuse / Recycling
 ```
 
-### Phase 05 — Ecosystem
+## Phase 05 — Ecosystem
 
 ```text
 Mobile App
-      ↓
+      |
 Advanced IoT
-      ↓
+      |
 External Integrations
-      ↓
+      |
 Open Environmental Data
-      ↓
+      |
 Smart-City Ecosystem
 ```
 
@@ -2142,25 +2289,25 @@ Create a Pull Request.
 
 ```text
 main
- │
- └── develop
-      │
-      ├── feature/authentication
-      ├── feature/waste-reporting
-      ├── feature/collection
-      ├── feature/smart-bins
-      ├── feature/iot
-      ├── feature/recycling
-      ├── feature/waste-bank
-      ├── feature/marketplace
-      ├── feature/gis
-      ├── feature/route-optimization
-      ├── feature/ai
-      ├── feature/ml
-      ├── feature/community
-      ├── feature/rewards
-      ├── feature/analytics
-      └── feature/municipal
+ |
+ +-- develop
+      |
+      +-- feature/authentication
+      +-- feature/waste-reporting
+      +-- feature/collection
+      +-- feature/smart-bins
+      +-- feature/iot
+      +-- feature/recycling
+      +-- feature/waste-bank
+      +-- feature/marketplace
+      +-- feature/gis
+      +-- feature/route-optimization
+      +-- feature/ai
+      +-- feature/ml
+      +-- feature/community
+      +-- feature/rewards
+      +-- feature/analytics
+      +-- feature/municipal
 ```
 
 ---
@@ -2208,21 +2355,21 @@ git commit -m "docs: update EcoCycle README"
 
 EcoCycle is intended for:
 
-* Educational projects
-* Hackathons
-* Environmental technology research
-* Smart-city prototypes
-* Waste-management innovation
-* Sustainability applications
-* Software development
+```text
+Educational Projects
+Hackathons
+Environmental Technology Research
+Smart-City Prototypes
+Waste-Management Innovation
+Sustainability Applications
+Software Development
+```
 
 Choose an appropriate open-source license based on the project's intended distribution model.
 
 ---
 
 # Project Status
-
-<div align="center">
 
 | Component      | Technology                   |
 | -------------- | ---------------------------- |
@@ -2245,98 +2392,157 @@ Choose an appropriate open-source license based on the project's intended distri
 | CI/CD          | GitHub Actions               |
 | Status         | **In Development**           |
 
-</div>
-
 ---
 
 # Vision
 
 ## From Waste Management to Resource Management
 
-EcoCycle envisions a future where waste is no longer treated simply as something to collect and discard.
+EcoCycle envisions a future where waste is not treated simply as something to collect and discard.
 
 Instead:
 
 ```text
                          ECOCYCLE
-                            │
-                            ▼
+                            |
+                            v
                     WASTE GENERATION
-                            │
-                            ▼
+                            |
+                            v
                      SEGREGATION
-                            │
-                            ▼
+                            |
+                            v
                       REPORTING
-                            │
-                            ▼
+                            |
+                            v
                   SMART COLLECTION
-                            │
-                            ▼
-                     TRANSPORT
-                            │
-                            ▼
-                       SORTING
-                            │
-             ┌──────────────┼──────────────┐
-             ▼              ▼              ▼
+                            |
+                            v
+                      TRANSPORT
+                            |
+                            v
+                        SORTING
+                            |
+             +--------------+--------------+
+             |              |              |
+             v              v              v
          RECYCLING        REUSE        COMPOSTING
-             │              │              │
-             └──────────────┼──────────────┘
-                            ▼
+             |              |              |
+             +--------------+--------------+
+                            |
+                            v
                     MATERIAL RECOVERY
-                            │
-                            ▼
+                            |
+                            v
                     CIRCULAR ECONOMY
-                            │
-                            ▼
+                            |
+                            v
                   SUSTAINABILITY DATA
-                            │
-                            ▼
-                  SMART DECISIONS
-```
-
-### EcoCycle brings together
-
-```text
-                    ┌──────────────┐
-                    │   CITIZENS   │
-                    └──────┬───────┘
-                           │
-             ┌─────────────┼─────────────┐
-             ▼             ▼             ▼
-        COLLECTORS      RECYCLERS    MUNICIPALITIES
-             │             │             │
-             └─────────────┼─────────────┘
-                           ▼
-                    ┌──────────────┐
-                    │   ECOCYCLE   │
-                    └──────┬───────┘
-                           │
-        ┌──────────────────┼──────────────────┐
-        ▼                  ▼                  ▼
-       AI                 IoT                GIS
-        │                  │                  │
-        └──────────────────┼──────────────────┘
-                           ▼
-                    SMART ANALYTICS
-                           │
-                           ▼
-                  CIRCULAR ECONOMY
+                            |
+                            v
+                    SMART DECISIONS
 ```
 
 ---
 
-# EcoCycle
-
 <div align="center">
-
-### Report Waste. Optimize Collection. Recover Resources.
-
-**One Platform. One Waste Lifecycle. One Circular Future.**
 
 <br>
 
-**Waste Management · Recycling · AI/ML · IoT · GIS · Analytics · Community · Sustainability**
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=800&size=38&duration=2600&pause=900&color=2E7D32&center=true&vCenter=true&width=700&height=70&lines=EcoCycle" alt="EcoCycle" />
+
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&duration=3200&pause=900&color=388E3C&center=true&vCenter=true&width=950&height=55&lines=Smart+Waste+Management;Intelligent+Recycling+Ecosystem;AI+%7C+IoT+%7C+GIS+%7C+Analytics;From+Waste+to+Resources" alt="EcoCycle Animated Tagline" />
+
+<br>
+
+<p>
+<strong>Report Waste</strong>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<strong>Optimize Collection</strong>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<strong>Recover Resources</strong>
+&nbsp;&nbsp;·&nbsp;&nbsp;
+<strong>Build a Circular Future</strong>
+</p>
+
+<br>
+
+<table>
+<tr>
+<td align="center" width="160">
+
+<strong>AI / ML</strong>
+
+<br>
+
+Waste Intelligence
+
+</td>
+
+<td align="center" width="160">
+
+<strong>IoT</strong>
+
+<br>
+
+Smart Bin Monitoring
+
+</td>
+
+<td align="center" width="160">
+
+<strong>GIS</strong>
+
+<br>
+
+Spatial Intelligence
+
+</td>
+
+<td align="center" width="160">
+
+<strong>Recycling</strong>
+
+<br>
+
+Resource Recovery
+
+</td>
+
+<td align="center" width="160">
+
+<strong>Analytics</strong>
+
+<br>
+
+Smart Decisions
+
+</td>
+</tr>
+</table>
+
+<br>
+
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=18&duration=2200&pause=600&color=2E7D32&center=true&vCenter=true&width=1000&height=45&lines=WASTE+GENERATION+%E2%86%92+SEGREGATION+%E2%86%92+COLLECTION+%E2%86%92+SORTING;SORTING+%E2%86%92+RECYCLING+%E2%86%92+REUSE+%E2%86%92+RECOVERY;RECOVERY+%E2%86%92+CIRCULAR+ECONOMY+%E2%86%92+SUSTAINABLE+FUTURE" alt="EcoCycle Lifecycle Animation" />
+
+<br><br>
+
+<hr width="70%">
+
+<br>
+
+<strong>One Platform</strong>
+  ·   <strong>One Waste Lifecycle</strong>
+  ·   <strong>One Circular Future</strong>
+
+<br><br>
+
+<sub>
+EcoCycle — Smart AI-Powered Waste Management & Recycling Platform
+</sub>
+
+<br><br>
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=2E7D32&height=160&section=footer" width="100%" alt="EcoCycle Animated Green Footer" />
 
 </div>
