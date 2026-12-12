@@ -3,17 +3,22 @@ const INK = '#1C2A20'
 
 const stroke = { stroke: INK, strokeWidth: 1.8, strokeLinejoin: 'round', strokeLinecap: 'round' }
 
-// Two leaves that grow from a shared stem on load, then sway in opposite directions.
-export function LogoMark({ className = 'h-9 w-9' }) {
+// Leaf triad: three leaves in a recycling triangle grow in on load, then turn a third at a time.
+// `light` swaps the dark leaf for cream so it stays visible on dark backgrounds.
+export function LogoMark({ className = 'h-9 w-9', light = false }) {
   return (
     <svg viewBox="0 0 48 48" className={`logo-mark ${className}`} aria-hidden="true">
-      <g className="logo-leaf">
-        <path d="M23 43C12 39 6 28 11 13c11 3 17 14 12 30z" fill="#3E8E4E" />
-        <path d="M23 41c-3-8-6-15-10-23" stroke="#F4F2EA" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-      </g>
-      <g className="logo-leaf logo-leaf-r">
-        <path d="M25 43c11-4 17-15 12-30-11 3-17 14-12 30z" fill="#1F4A2E" />
-        <path d="M25 41c3-8 6-15 10-23" stroke="#F4F2EA" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+      <g className="logo-triad">
+        {[
+          [light ? '#F4F2EA' : '#1F4A2E', 0],
+          ['#22A045', 120],
+          ['#8FB07A', 240],
+        ].map(([fill, angle], i) => (
+          <g key={angle} transform={`rotate(${angle} 24 25)`}>
+            <path className="logo-leaf" style={{ animationDelay: `${i * 0.12}s` }} d="M24 23C17 18 17 9 24 3c7 6 7 15 0 20z" fill={fill} />
+          </g>
+        ))}
+        <circle cx="24" cy="25" r="2.4" fill={light ? '#1F4A2E' : '#F4F2EA'} />
       </g>
     </svg>
   )
@@ -23,7 +28,7 @@ export function LogoMark({ className = 'h-9 w-9' }) {
 export function Logo({ light = false, size = 'text-[28px]', delay = 0.25 }) {
   return (
     <span className="flex items-center gap-2">
-      <LogoMark />
+      <LogoMark light={light} />
       <span className={`font-serif leading-none ${size} ${light ? 'text-white' : 'text-forest'}`} aria-label="EcoCycle">
         {'EcoCycle'.split('').map((ch, i) => (
           <span key={i} aria-hidden="true" className={`logo-letter ${i >= 3 && !light ? 'text-[#2E7D3E]' : ''}`} style={{ animationDelay: `calc(var(--intro, 0s) + ${delay + i * 0.05}s)` }}>
@@ -48,16 +53,21 @@ export function Sprig({ className = '', color = '#5C8A4E' }) {
 }
 
 export function Bins({ className = 'h-12' }) {
+  // bin-hop / bin-lid only move inside the How It Works section (see .hiw rules in index.css)
   const bin = (x, c) => (
     <g transform={`translate(${x} 0)`} {...stroke}>
-      <rect x="11" y="2" width="10" height="5" rx="1.5" fill={c} />
-      <rect x="1" y="6" width="30" height="6" rx="2" fill={c} />
-      <path d="M4 12h24l-3 30H7z" fill={c} />
-      <path d="M12 18v18M16 18v18M20 18v18" opacity=".55" fill="none" />
+      <g className="bin-hop">
+        <g className="bin-lid">
+          <rect x="11" y="2" width="10" height="5" rx="1.5" fill={c} />
+          <rect x="1" y="6" width="30" height="6" rx="2" fill={c} />
+        </g>
+        <path d="M4 12h24l-3 30H7z" fill={c} />
+        <path d="M12 18v18M16 18v18M20 18v18" opacity=".55" fill="none" />
+      </g>
     </g>
   )
   return (
-    <svg viewBox="-2 -1 104 46" className={className} aria-hidden="true">
+    <svg viewBox="-2 -1 104 46" className={className} style={{ overflow: 'visible' }} aria-hidden="true">
       {bin(0, '#E5484D')}
       {bin(34, '#F2C230')}
       {bin(68, '#22A045')}
@@ -121,7 +131,7 @@ export function Community({ className = 'h-12' }) {
 
 export function CalendarCheck({ className = 'h-14' }) {
   return (
-    <svg viewBox="0 0 64 60" className={className} aria-hidden="true">
+    <svg viewBox="0 0 64 60" className={className} style={{ overflow: 'visible' }} aria-hidden="true">
       <g {...stroke}>
         <rect x="3" y="8" width="48" height="44" rx="4" fill="#F7F3E3" />
         <path d="M3 18h48" fill="none" />
@@ -129,11 +139,24 @@ export function CalendarCheck({ className = 'h-14' }) {
         <path d="M13 3v9M22 3v9M32 3v9M41 3v9" fill="none" />
         {[0, 1, 2, 3].map((r) =>
           [0, 1, 2, 3].map((c) => (
-            <rect key={`${r}${c}`} x={9 + c * 10} y={23 + r * 7} width="6" height="3.5" rx="1" fill="#1C2A20" stroke="none" opacity=".75" />
+            <rect
+              key={`${r}${c}`}
+              className={`cal-day cal-day-${r * 4 + c}`}
+              x={9 + c * 10}
+              y={23 + r * 7}
+              width="6"
+              height="3.5"
+              rx="1"
+              fill="#1C2A20"
+              stroke="none"
+              opacity=".75"
+            />
           )),
         )}
-        <circle cx="50" cy="46" r="11" fill="#22A045" />
-        <path d="M44.5 46.5l4 4 7-8" fill="none" stroke="#fff" strokeWidth="2.6" />
+        <g className="cal-check">
+          <circle cx="50" cy="46" r="11" fill="#22A045" />
+          <path className="cal-tick" pathLength="1" d="M44.5 46.5l4 4 7-8" fill="none" stroke="#fff" strokeWidth="2.6" />
+        </g>
       </g>
     </svg>
   )
@@ -155,22 +178,34 @@ export function RecyclePaths({ color = '#fff' }) {
 
 export function Truck({ className = 'h-16' }) {
   return (
-    <svg viewBox="0 0 108 64" className={className} aria-hidden="true">
+    <svg viewBox="0 0 108 64" className={className} style={{ overflow: 'visible' }} aria-hidden="true">
+      {/* exhaust puffs (only shown in How It Works) */}
+      <g fill="#CFD8C4" stroke="#1C2A20" strokeWidth="1.2">
+        <circle className="truck-puff" cx="-2" cy="44" r="3.5" />
+        <circle className="truck-puff truck-puff-2" cx="-2" cy="44" r="3" />
+      </g>
       <g {...stroke}>
         <rect x="3" y="6" width="66" height="42" rx="3" fill="#2E9E47" />
         <path d="M69 20h18l14 16v12H69z" fill="#2E9E47" />
         <path d="M75 25h11l8 10H75z" fill="#CFEFD6" />
         <path d="M3 48h98" fill="none" />
-        <circle cx="22" cy="51" r="8" fill="#2B2B2B" />
-        <circle cx="22" cy="51" r="3" fill="#D9D9D9" />
-        <circle cx="84" cy="51" r="8" fill="#2B2B2B" />
-        <circle cx="84" cy="51" r="3" fill="#D9D9D9" />
+        {[22, 84].map((cx) => (
+          <g key={cx} className="truck-wheel">
+            <circle cx={cx} cy="51" r="8" fill="#2B2B2B" />
+            <circle cx={cx} cy="51" r="3" fill="#D9D9D9" />
+            <path d={`M${cx - 6} 51h12M${cx} 45v12`} stroke="#D9D9D9" strokeWidth="1.4" fill="none" opacity=".6" />
+          </g>
+        ))}
       </g>
       <g transform="translate(9 10) scale(1.15)">
-        <RecyclePaths />
+        <g className="truck-recycle">
+          <RecyclePaths />
+        </g>
       </g>
       <g transform="translate(36 10) scale(1.15)">
-        <RecyclePaths />
+        <g className="truck-recycle">
+          <RecyclePaths />
+        </g>
       </g>
     </svg>
   )

@@ -1,3 +1,5 @@
+import { SplitWords } from './AnimatedText'
+
 // "What we collect" strip: the waste categories EcoCycle sorts and recycles.
 const glyph = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }
 
@@ -58,7 +60,7 @@ export default function Categories() {
         <div className="reveal shrink-0">
           <p className="eyebrow">What we collect</p>
           <h2 id="collect-heading" className="mt-1 font-serif text-2xl text-forest">
-            7 waste streams, one pickup
+            <SplitWords text="7 waste streams, one pickup" />
           </h2>
         </div>
 

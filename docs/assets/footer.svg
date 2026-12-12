@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" width="1200" height="200" role="img" aria-label="One platform, one waste lifecycle, one circular future">
+  <style>
+    .roll { animation: roll linear infinite; }
+    @keyframes roll { to { transform: translateX(-400px) } }
+    .serif { font-family: 'DM Serif Display', Georgia, 'Times New Roman', serif; }
+    .pulse { animation: pulse 3s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .55 } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+  </style>
+  <path class="roll" style="animation-duration:22s" d="M0 70Q100 30 200 70T400 70T600 70T800 70T1000 70T1200 70T1400 70T1600 70V200H0z" fill="#8FB07A"/>
+  <path class="roll" style="animation-duration:15s" d="M0 100Q100 70 200 100T400 100T600 100T800 100T1000 100T1200 100T1400 100T1600 100V200H0z" fill="#5C8A4E"/>
+  <path class="roll" style="animation-duration:10s" d="M0 128Q100 108 200 128T400 128T600 128T800 128T1000 128T1200 128T1400 128T1600 128V200H0z" fill="#1F4A2E"/>
+  <text x="600" y="172" text-anchor="middle" class="serif pulse" font-size="24" fill="#F4F2EA">One platform  ·  One waste lifecycle  ·  One circular future</text>
+</svg>

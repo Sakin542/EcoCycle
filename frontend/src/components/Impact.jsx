@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Sprig } from './icons'
-import { GoGreenIllustration } from './illustrations'
+import goGreenImg from '../assets/go-green-girl.webp'
+import { SplitWords } from './AnimatedText'
 
 const glyph = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' }
 
@@ -27,26 +28,30 @@ export default function Impact() {
     <div id="impact" className="reveal relative flex items-end [transition-delay:150ms]">
       <div className="relative flex-1 px-3 py-10 sm:px-6">
         {/* painted brush backdrop */}
-        <svg viewBox="0 0 460 300" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        <svg viewBox="0 0 460 300" preserveAspectRatio="none" className="impact-brush absolute inset-0 h-full w-full" aria-hidden="true">
           <path
             d="M24 52C70 14 170 22 260 16s170 6 186 46c16 42-4 90 2 136 6 46-30 84-110 88S120 292 64 276 4 232 10 176 -6 82 24 52z"
             fill="#DCE5CC"
             opacity=".85"
           />
         </svg>
-        <Sprig className="absolute left-4 top-3 h-10 w-8 -rotate-12 opacity-80" />
-        <Sprig className="absolute right-6 top-8 h-12 w-10 rotate-12 opacity-80" />
+        <div className="absolute left-4 top-3 -rotate-12">
+          <Sprig className="h-10 w-8 animate-sway opacity-80" />
+        </div>
+        <div className="absolute right-6 top-8 rotate-12">
+          <Sprig className="h-12 w-10 animate-sway opacity-80 [animation-delay:-2.5s]" />
+        </div>
         <div className="relative text-center">
           <h2 className="whitespace-nowrap font-serif text-[28px] leading-tight text-forest sm:text-[36px]">
-            Together we can
+            <SplitWords text="Together we can" />
             <br />
-            make a difference
+            <SplitWords text="make a difference" delay={0.21} />
           </h2>
           <ul className="mt-6 grid grid-cols-3 divide-x divide-ink/15">
-            {pillars.map(({ title, body, icon }) => (
-              <li key={title} className="group px-2 sm:px-3">
-                <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-cream text-forest ring-1 ring-forest/15 transition duration-300 group-hover:-translate-y-1 group-hover:bg-forest group-hover:text-white">
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true" {...glyph}>
+            {pillars.map(({ title, body, icon }, i) => (
+              <li key={title} className="impact-pillar group px-2 sm:px-3" style={{ '--i': i }}>
+                <span className="impact-badge mx-auto grid h-11 w-11 place-items-center rounded-full bg-cream text-forest ring-1 ring-forest/15 transition duration-300 group-hover:-translate-y-1 group-hover:bg-forest group-hover:text-white">
+                  <svg viewBox="0 0 24 24" className={`h-5 w-5 impact-icon-${i}`} aria-hidden="true" {...glyph}>
                     {icon}
                   </svg>
                 </span>
@@ -55,13 +60,20 @@ export default function Impact() {
               </li>
             ))}
           </ul>
-          <Link to="/register" className="btn-primary group mt-6 px-6 py-3 text-sm">
+          <Link to="/register" className="impact-cta btn-primary group mt-6 px-6 py-3 text-sm">
             Join the movement
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            <ArrowRight className="impact-cta-arrow h-4 w-4" />
           </Link>
         </div>
       </div>
-      <GoGreenIllustration className="-ml-4 hidden w-36 shrink-0 animate-float sm:block lg:w-28 xl:w-40" />
+      <img
+        src={goGreenImg}
+        alt="A girl in gardening gloves holding a Go Green sign in a sunny park"
+        width="440"
+        height="647"
+        loading="lazy"
+        className="impact-girl -ml-4 hidden w-36 shrink-0 drop-shadow-md sm:block lg:w-28 xl:w-40"
+      />
     </div>
   )
 }

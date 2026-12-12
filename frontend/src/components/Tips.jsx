@@ -1,5 +1,6 @@
 import { Bag, Compost, Jar, Recycle, Sprig } from './icons'
 import { BigLeaf } from './illustrations'
+import { Highlight, SplitWords } from './AnimatedText'
 
 const tips = [
   { icon: Jar, text: 'Use reusable containers' },
@@ -19,8 +20,12 @@ export default function Tips() {
 
       <div className="container-x relative grid items-center gap-8 py-10 lg:grid-cols-[1.15fr_2fr]">
         <div className="reveal md:pl-20">
-          <h2 className="font-serif text-3xl text-forest sm:text-[34px]">Sustainable Living Tips</h2>
-          <p className="mt-1 text-sm text-ink/70">Small changes in your daily life can make a big difference.</p>
+          <h2 className="font-serif text-3xl text-forest sm:text-[34px]">
+            <SplitWords text="Sustainable Living Tips" />
+          </h2>
+          <p className="para mt-1 text-sm text-ink/70">
+            Small changes in your daily life can make a <Highlight>big difference</Highlight>.
+          </p>
         </div>
         <ul className="reveal grid grid-cols-2 gap-6 md:grid-cols-4 [transition-delay:120ms]">
           {tips.map(({ icon: Icon, text }) => (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { SplitWords } from './AnimatedText'
 
 // Centred card shell shared by the login and register pages.
 // `wide` gives the register form room for its two-column rows.
@@ -13,7 +14,9 @@ export default function AuthLayout({ eyebrow, title, subtitle, wide = false, chi
       <div className={`w-full ${wide ? 'max-w-xl' : 'max-w-[450px]'} rounded-2xl bg-cream shadow-card ring-1 ring-ink/10`}>
         <section className="p-6 sm:p-8">
           <p className="eyebrow">{eyebrow}</p>
-          <h1 className="mt-2 font-serif text-3xl text-forest sm:text-[34px]">{title}</h1>
+          <h1 className="mt-2 font-serif text-3xl text-forest sm:text-[34px]">
+            <SplitWords key={title} text={title} delay={0.1} />
+          </h1>
           <p className="mt-1.5 text-sm text-ink/70">{subtitle}</p>
           <div className="mt-6">{children}</div>
         </section>

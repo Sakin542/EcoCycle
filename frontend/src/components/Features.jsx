@@ -1,3 +1,5 @@
+import { Highlight, SplitWords } from './AnimatedText'
+
 const features = [
   {
     tag: 'AI',
@@ -37,10 +39,12 @@ export default function Features() {
       <div className="container-x">
         <div className="reveal mx-auto max-w-2xl text-center">
           <p className="eyebrow">One platform · Every step</p>
-          <h2 className="mt-3 font-serif text-4xl text-forest sm:text-[44px]">Smart tools for a circular future</h2>
-          <p className="mt-4 leading-relaxed text-ink/75">
-            EcoCycle brings together artificial intelligence, connected sensors and spatial data so that every person and organization
-            in the waste lifecycle can make better decisions, faster.
+          <h2 className="mt-3 font-serif text-4xl text-forest sm:text-[44px]">
+            <SplitWords text="Smart tools for a circular future" />
+          </h2>
+          <p className="para mt-4 leading-relaxed text-ink/75">
+            EcoCycle brings together <Highlight>artificial intelligence, connected sensors and spatial data</Highlight> so that every
+            person and organization in the waste lifecycle can make <Highlight delay={0.8}>better decisions, faster</Highlight>.
           </p>
         </div>
 

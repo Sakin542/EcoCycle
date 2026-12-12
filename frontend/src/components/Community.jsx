@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import sceneImg from '../assets/cleanup-scene.webp'
 import { ArrowRight } from './icons'
+import { Highlight, SplitWords } from './AnimatedText'
 
 const points = [
   { title: 'Find a cleanup near you', body: 'Browse local events on the map and register in one tap.' },
@@ -65,10 +66,12 @@ export default function Community() {
     <section id="community" className="container-x py-16 sm:py-20">
       <div className="reveal mb-8 text-center">
         <p className="eyebrow">Community &amp; Cleanup</p>
-        <h2 className="mt-2 font-serif text-4xl text-forest sm:text-[44px]">Clean communities start with you</h2>
-        <p className="mx-auto mt-3 max-w-2xl leading-relaxed text-ink/75">
-          Join neighbours, schools and businesses for local cleanup days. Every bag collected is sorted, weighed and sent for
-          recycling, and every volunteer earns rewards for helping.
+        <h2 className="mt-2 font-serif text-4xl text-forest sm:text-[44px]">
+          <SplitWords text="Clean communities start with you" />
+        </h2>
+        <p className="para mx-auto mt-3 max-w-2xl leading-relaxed text-ink/75">
+          Join neighbours, schools and businesses for <Highlight>local cleanup days</Highlight>. Every bag collected is sorted, weighed
+          and sent for recycling, and <Highlight delay={0.7}>every volunteer earns rewards</Highlight> for helping.
         </p>
       </div>
 

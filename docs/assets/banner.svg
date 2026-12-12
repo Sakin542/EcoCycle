@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="EcoCycle: Smart AI-powered waste management and recycling platform">
+  <style>
+    .serif { font-family: 'DM Serif Display', Georgia, 'Times New Roman', serif; }
+    .sans { font-family: 'Segoe UI', Inter, Helvetica, Arial, sans-serif; }
+    .hand { font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; }
+    .triad { transform-origin: 170px 170px; animation: turn 6s cubic-bezier(.6,0,.3,1) infinite; }
+    @keyframes turn { 0%,22% { transform: rotate(0) } 33%,55% { transform: rotate(120deg) } 66%,88% { transform: rotate(240deg) } 100% { transform: rotate(360deg) } }
+    .ring { stroke-dasharray: 6 10; animation: dash 18s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -320 } }
+    .rise { opacity: 0; animation: rise .9s cubic-bezier(.2,.7,.2,1) forwards; }
+    .d1 { animation-delay: .2s } .d2 { animation-delay: .45s } .d3 { animation-delay: .7s } .d4 { animation-delay: 1.6s }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
+    .underline { stroke-dasharray: 420; stroke-dashoffset: 420; animation: draw 1.2s ease-out 1s forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0 } }
+    .leaf { animation: fall linear infinite; }
+    @keyframes fall { 0% { transform: translate(0,-40px) rotate(0); opacity: 0 } 10%,85% { opacity: .9 } 100% { transform: translate(70px,380px) rotate(260deg); opacity: 0 } }
+    .bob { animation: bob 4s ease-in-out infinite alternate; }
+    @keyframes bob { from { transform: translateY(-5px) } to { transform: translateY(6px) } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important } }
+  </style>
+
+  <defs>
+    <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#1C2A20" opacity=".05"/></pattern>
+    <path id="lf" d="M5 21C3 10 10 3 21 3c0 11-7 18-16 18z"/>
+    <clipPath id="card"><rect x="0" y="0" width="1200" height="340" rx="28"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <rect width="1200" height="340" fill="#F4F2EA"/>
+    <rect width="1200" height="340" fill="url(#dots)"/>
+    <!-- painted brush shape behind the logo -->
+    <path d="M70 90C110 40 220 40 270 80s40 120 0 170-160 60-210 10S30 140 70 90z" fill="#DCE5CC"/>
+
+    <!-- drifting leaves -->
+    <g stroke="#1C2A20" stroke-width="1.4" stroke-linejoin="round">
+      <use href="#lf" x="430" y="0" fill="#8FB07A" class="leaf" style="animation-duration:11s;animation-delay:-2s"/>
+      <use href="#lf" x="640" y="0" fill="#5C8A4E" class="leaf" style="animation-duration:14s;animation-delay:-7s"/>
+      <use href="#lf" x="880" y="0" fill="#8FB07A" class="leaf" style="animation-duration:12s;animation-delay:-4s"/>
+      <use href="#lf" x="1060" y="0" fill="#22A045" class="leaf" style="animation-duration:15s;animation-delay:-10s"/>
+      <use href="#lf" x="300" y="0" fill="#5C8A4E" class="leaf" style="animation-duration:13s;animation-delay:-9s"/>
+    </g>
+
+    <!-- logo: leaf triad -->
+    <circle cx="170" cy="170" r="104" fill="none" stroke="#1F4A2E" stroke-width="2" class="ring" opacity=".45"/>
+    <g transform="translate(74 74) scale(4)">
+      <g class="triad" style="transform-origin:24px 25px">
+        <path d="M24 23C17 18 17 9 24 3c7 6 7 15 0 20z" fill="#1F4A2E"/>
+        <path d="M24 23C17 18 17 9 24 3c7 6 7 15 0 20z" fill="#22A045" transform="rotate(120 24 25)"/>
+        <path d="M24 23C17 18 17 9 24 3c7 6 7 15 0 20z" fill="#8FB07A" transform="rotate(240 24 25)"/>
+        <circle cx="24" cy="25" r="2.4" fill="#F4F2EA"/>
+      </g>
+    </g>
+
+    <!-- words -->
+    <text x="330" y="96" class="sans rise d1" font-size="15" font-weight="700" letter-spacing="3.5" fill="#1F4A2E">CLEANER TODAY  →  GREENER TOMORROW</text>
+    <text x="326" y="186" class="serif rise d2" font-size="96" fill="#1F4A2E">Eco<tspan fill="#2E7D3E">Cycle</tspan></text>
+    <path d="M330 206C430 194 560 190 700 200" fill="none" stroke="#22A045" stroke-width="7" stroke-linecap="round" class="underline"/>
+    <text x="330" y="250" class="sans rise d3" font-size="24" fill="#3B4A3F">Smart AI-powered waste management &amp; recycling platform</text>
+    <text x="330" y="292" class="sans rise d3" font-size="17" font-weight="600" fill="#5C8A4E">Report waste  ·  Optimize collection  ·  Recover resources  ·  Build a circular future</text>
+
+    <!-- handwritten note -->
+    <g class="rise d4"><g class="bob">
+      <text transform="translate(1000 110) rotate(-10)" class="hand" font-size="30" fill="#1F4A2E">
+        <tspan x="0" y="0">Reduce</tspan><tspan x="14" y="36">Reuse</tspan><tspan x="28" y="72">Recycle</tspan>
+      </text>
+    </g></g>
+  </g>
+  <rect x="1" y="1" width="1198" height="338" rx="27" fill="none" stroke="#1C2A20" stroke-opacity=".12" stroke-width="2"/>
+</svg>
