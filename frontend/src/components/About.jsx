@@ -1,4 +1,5 @@
 import { Sprig } from './icons'
+import { Highlight, SplitWords } from './AnimatedText'
 
 const lifecycle = ['Reported', 'Collected', 'Sorted', 'Recycled', 'Reused', 'Recovered', 'Monitored']
 
@@ -15,21 +16,22 @@ export default function About() {
         <div className="reveal">
           <p className="eyebrow">About EcoCycle</p>
           <h2 className="mt-3 font-serif text-4xl leading-tight text-forest sm:text-[44px]">
-            From waste management
-            <br className="hidden sm:block" /> to resource management
+            <SplitWords text="From waste management" />
+            <br className="hidden sm:block" /> <SplitWords text="to resource management" delay={0.21} />
           </h2>
-          <p className="mt-6 text-[17px] leading-relaxed text-ink/80">
-            EcoCycle is a unified environmental platform that connects <strong className="font-semibold text-ink">citizens, collectors,
-            recyclers, businesses and municipalities</strong> to manage the complete waste lifecycle in one place.
+          <p className="para drop-cap mt-6 text-[17px] leading-relaxed text-ink/80">
+            EcoCycle is a unified environmental platform that connects{' '}
+            <Highlight>citizens, collectors, recyclers, businesses and municipalities</Highlight> to manage the complete waste lifecycle
+            in one place.
           </p>
-          <p className="mt-4 leading-relaxed text-ink/75">
-            Instead of treating waste as a simple collection problem, we treat it as a data-driven journey. Every report, pickup and
-            recycling transaction is tracked, so communities can see exactly where their waste goes and how much of it comes back as
-            a useful resource.
+          <p className="para mt-4 leading-relaxed text-ink/75">
+            Instead of treating waste as a simple collection problem, we treat it as a <Highlight delay={0.7}>data-driven journey</Highlight>.
+            Every report, pickup and recycling transaction is tracked, so communities can see exactly where their waste goes and how
+            much of it comes back as a useful resource.
           </p>
-          <p className="mt-4 leading-relaxed text-ink/75">
+          <p className="para mt-4 leading-relaxed text-ink/75">
             Using AI, smart bins, live maps and real-time analytics, EcoCycle helps cities collect smarter, helps recyclers find the
-            materials they need, and rewards every household that does its part.
+            materials they need, and <Highlight delay={0.9}>rewards every household</Highlight> that does its part.
           </p>
 
           <ol className="mt-8 flex flex-wrap items-center gap-2" aria-label="The EcoCycle waste lifecycle">

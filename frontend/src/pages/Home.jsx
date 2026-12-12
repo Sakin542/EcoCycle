@@ -10,7 +10,10 @@ import Features from '../components/Features'
 import Vision from '../components/Vision'
 import Community from '../components/Community'
 import Tips from '../components/Tips'
+import { Marquee } from '../components/AnimatedText'
 import { useScrollReveal } from '../hooks'
+
+const ribbon = ['Reduce', 'Reuse', 'Recycle', 'Restore', 'Report waste', 'Earn Eco Points', 'Join a cleanup']
 
 export default function Home() {
   const { hash, key } = useLocation()
@@ -36,6 +39,7 @@ export default function Home() {
         <Impact />
       </section>
       <Features />
+      <Marquee items={ribbon} />
       <Community />
       <Vision />
       <Tips />

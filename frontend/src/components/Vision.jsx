@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Sprig } from './icons'
+import { Highlight, SplitWords } from './AnimatedText'
 
 const roles = [
   { title: 'For citizens', body: 'Report waste, book pickups, deposit recyclables and earn rewards for every verified action.' },
@@ -14,15 +15,19 @@ export default function Vision() {
         <div className="reveal relative">
           <Sprig className="absolute -left-2 -top-8 h-14 w-12 -rotate-12" />
           <blockquote className="font-serif text-3xl leading-snug text-forest sm:text-4xl">
-            “Waste isn't something to throw away. It's a resource waiting for its next life.”
+            <span className="quote-mark ml-10 mt-4" aria-hidden="true">
+              “
+            </span>
+            <SplitWords text="Waste isn't something to throw away. It's a resource waiting for its next life." delay={0.4} stagger={0.05} />
           </blockquote>
-          <p className="mt-6 leading-relaxed text-ink/75">
-            Our vision is a world where nothing is wasted: where every bottle, box and banana peel is sorted, collected and
-            transformed into something new, and where the data behind it helps communities make smarter decisions every day.
+          <p className="para mt-6 leading-relaxed text-ink/75">
+            Our vision is a world where <Highlight delay={1.1}>nothing is wasted</Highlight>: where every bottle, box and banana peel
+            is sorted, collected and transformed into something new, and where the data behind it helps communities make smarter
+            decisions every day.
           </p>
-          <p className="mt-4 leading-relaxed text-ink/75">
+          <p className="para mt-4 leading-relaxed text-ink/75">
             Whether you are a household, a school, a business or a city, EcoCycle gives you the tools to play your part, and shows
-            you the difference it makes.
+            you <Highlight delay={1.3}>the difference it makes</Highlight>.
           </p>
           <Link to="/register" className="btn-primary group mt-8 px-7 py-4 text-base">
             Join EcoCycle

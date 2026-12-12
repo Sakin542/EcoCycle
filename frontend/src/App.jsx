@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import Splash from './components/Splash'
+import SketchBackground from './components/SketchBackground'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -16,6 +17,7 @@ function Shell() {
 
   return (
     <>
+      <SketchBackground />
       <Splash />
       {publicPage && <Navbar />}
       <Routes>

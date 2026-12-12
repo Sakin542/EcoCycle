@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Sprig } from './icons'
 import BinShowcase from './BinShowcase'
+import { Highlight, Typewriter } from './AnimatedText'
+
+// typed one after another under the headline (kept outside the component so the effect doesn't restart)
+const typedWords = ['reduce waste', 'recycle smarter', 'reuse more', 'restore our planet']
 
 // [left %, size px, duration s, delay s] for the leaves drifting down behind the hero
 const drifting = [
@@ -58,8 +62,12 @@ export default function Hero() {
               </span>
             </span>
           </h1>
-          <p className="rise mt-6 max-w-md text-[17px] leading-relaxed text-ink/80" style={delay(0.65)}>
-            EcoCycle is a smart <strong className="font-semibold text-ink">waste management</strong> platform that connects you with
+          <p className="rise mt-5 font-hand text-[28px] leading-tight text-ink/70 sm:text-[32px]" style={delay(0.6)}>
+            Together, let&apos;s{' '}
+            <Typewriter words={typedWords} startDelay={1400} className="text-[#2E7D3E]" />
+          </p>
+          <p className="rise mt-4 max-w-md text-[17px] leading-relaxed text-ink/80" style={delay(0.7)}>
+            EcoCycle is a smart <Highlight delay={1.6} afterIntro>waste management</Highlight> platform that connects you with
             recycling services, helps you reduce waste and builds a cleaner, greener community.
           </p>
           <div className="rise mt-8 flex flex-wrap gap-4" style={delay(0.8)}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
+import { SplitWords } from '../components/AnimatedText'
 import Sidebar from '../components/dashboard/Sidebar'
 import Topbar from '../components/dashboard/Topbar'
 import WasteChart from '../components/dashboard/WasteChart'
@@ -74,7 +75,7 @@ export default function Dashboard() {
   const progress = Math.min(100, (rewards.points / rewards.nextAt) * 100)
 
   return (
-    <div className="min-h-screen bg-cream lg:pl-[255px]">
+    <div className="min-h-screen lg:pl-[255px]">
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} active={active} onNavigate={goTo} />
 
       <div className="min-w-0">
@@ -87,7 +88,7 @@ export default function Dashboard() {
             <section className="dash-rise relative grid items-center gap-2 md:grid-cols-[1fr_auto]">
               <div>
                 <h1 className="font-serif text-4xl capitalize text-forest sm:text-[44px]">
-                  Hello, {firstName}!
+                  <SplitWords text={`Hello, ${firstName}!`} stagger={0.12} />
                 </h1>
                 <p className="mt-1 text-lg text-ink">Together we can make a cleaner, greener tomorrow.</p>
                 <p className="mt-4 max-w-md text-sm leading-relaxed text-ink/70">
