@@ -1,0 +1,233 @@
+openapi: 3.1.0
+info:
+  title: EcoCycle API
+  version: 1.0.0
+  description: |
+    Starter OpenAPI spec for the EcoCycle REST API. It covers health and auth;
+    see docs/API.md for the full reference. Extend this file module by module
+    (or generate it, e.g. with dedoc/scramble) and serve it with Swagger UI.
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: Local development
+tags:
+  - name: Health
+  - name: Auth
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: API and database status
+      security: []
+      responses:
+        '200':
+          description: API and database are up
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: Database unreachable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Create a Resident account and sign in
+      description: A `role` field is ignored; public sign-up always creates a Resident.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/AuthToken' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in and receive a Bearer token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthToken' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/user:
+    get:
+      tags: [Auth]
+      summary: The signed-in user, with roles and permissions
+      responses:
+        '200':
+          description: Authenticated user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Swap the current token for a new one
+      responses:
+        '200': { $ref: '#/components/responses/AuthToken' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current token
+      responses:
+        '200':
+          description: Signed out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Sanctum personal access token, e.g. `1|Xb3...`
+
+  schemas:
+    Envelope:
+      type: object
+      required: [success, message, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        message: { type: string }
+        data: {}
+        meta: { type: [object, 'null'] }
+
+    Error:
+      type: object
+      required: [success, message]
+      properties:
+        success: { type: boolean, const: false }
+        message: { type: string }
+        errors:
+          type: object
+          description: Field name to list of messages (validation errors only)
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    Health:
+      type: object
+      properties:
+        success: { type: boolean }
+        message: { type: string, examples: ['EcoCycle API is running'] }
+        database: { type: string, enum: [connected, disconnected] }
+        version: { type: string, examples: [v1] }
+        timestamp: { type: string, format: date-time }
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password, password_confirmation]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 255 }
+        phone: { type: [string, 'null'], maxLength: 30 }
+        password: { type: string, minLength: 8, description: Letters and numbers }
+        password_confirmation: { type: string }
+        device_name: { type: [string, 'null'], maxLength: 100 }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+        remember: { type: boolean, description: 30-day token instead of 24-hour }
+        device_name: { type: [string, 'null'], maxLength: 100 }
+
+    Role:
+      type: object
+      properties:
+        slug:
+          type: string
+          enum: [super_admin, admin, recycling_center_manager, collection_agent, resident]
+        name: { type: string }
+
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: [string, 'null'] }
+        status: { type: string, enum: [active, suspended] }
+        role: { type: [string, 'null'], description: Highest-level role slug }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/Role' }
+        permissions:
+          type: array
+          description: Present on the signed-in user's own profile
+          items: { type: string }
+        email_verified_at: { type: [string, 'null'], format: date-time }
+        last_login_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AuthToken:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        token: { type: string, description: Shown only once; store it securely }
+        token_type: { type: string, const: Bearer }
+        expires_at: { type: string, format: date-time }
+
+  responses:
+    AuthToken:
+      description: Signed in; a new token was issued
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AuthToken' }
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthenticated:
+      description: Missing, invalid or expired token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Not allowed, or account suspended
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: Rate limit exceeded; see the Retry-After header
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
