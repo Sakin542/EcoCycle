@@ -282,8 +282,8 @@ Any signed-in user. Paginated; only active categories unless you can manage them
 
 Item:
 ```json
-{ "id": 1, "name": "Plastic", "slug": "plastic", "description": "...", "unit": "kg",
-  "is_recyclable": true, "points_per_unit": 10, "is_active": true, "sort_order": 10,
+{ "id": 1, "name": "Plastic", "slug": "plastic", "description": "...", "icon": "bottle", "unit": "kg",
+  "is_recyclable": true, "is_biodegradable": false, "points_per_unit": 10, "is_active": true, "sort_order": 10,
   "created_at": "...", "updated_at": "..." }
 ```
 
@@ -300,7 +300,9 @@ Permission `waste-categories.manage`. `201` on success.
 | `name` | required, 2–100 chars, unique (including deleted categories) |
 | `unit` | required: `kg`, `item` or `liter` |
 | `description` | optional, max 1000 |
+| `icon` | optional icon name, lowercase letters, digits and `-` (e.g. `bottle`), max 50 |
 | `is_recyclable` | optional boolean, default `true` |
+| `is_biodegradable` | optional boolean, default `false` |
 | `points_per_unit` | optional, 0–10000, default 0 |
 | `is_active` | optional boolean, default `true` |
 | `sort_order` | optional integer 0–65535 |

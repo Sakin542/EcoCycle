@@ -5,6 +5,7 @@ Laravel 12 · PHP 8.2+ · MySQL 8 · Laravel Sanctum · Docker · Mailpit.
 
 - API reference: [docs/API.md](docs/API.md)
 - OpenAPI 3.1 spec: [docs/openapi.yaml](docs/openapi.yaml)
+- Database: [architecture](docs/database-architecture.md) · [relationships and ER diagram](docs/database-relationships.md) · [setup, migrations and seeders](docs/database-setup.md)
 
 | Service | URL | Notes |
 | --- | --- | --- |
@@ -199,10 +200,12 @@ app/
 │   ├── Requests/           Form Request validation (Auth/, Profile/, User/, WasteCategory/)
 │   ├── Resources/          API Resources: the only fields that leave the server
 │   └── Responses/          ApiResponse: { success, message, data, meta }
-├── Models/                 User, Role, Permission, Address, WasteCategory
+├── Models/                 27 Eloquent models (see docs/database-relationships.md)
+│   └── Concerns/           RecordsAudit: automatic audit_logs entries
 ├── Notifications/          Email templates
 ├── Policies/               UserPolicy (role hierarchy), WasteCategoryPolicy
-└── Services/               AuthService, EmailService, RoleService, UserService, ...
+└── Services/               AuthService, EmailService, RoleService, UserService,
+                            WasteBankService, RewardService, CollectionAgentService, ...
 config/ecocycle.php         Token lifetimes, rate limits, frontend URLs, pagination
 routes/api.php              /api/v1 routes, grouped by access level
 docker/                     backend Dockerfile + entrypoint, MySQL init script (project root)

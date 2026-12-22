@@ -1,0 +1,235 @@
+# EcoCycle database relationships
+
+How the 32 tables connect, as foreign keys and as Eloquent relationships.
+Columns and constraints: [database-architecture.md](database-architecture.md).
+
+## Entity–relationship diagram
+
+Crow's-foot notation: `||` exactly one, `o|` zero or one, `|{` one or more, `o{` zero or more.
+Only keys and a few defining columns are shown per table.
+
+```mermaid
+erDiagram
+    users ||--o{ role_user : "has"
+    roles ||--o{ role_user : "granted to"
+    roles ||--o{ permission_role : "has"
+    permissions ||--o{ permission_role : "granted to"
+    users ||--o{ personal_access_tokens : "signs in with"
+
+    users ||--o{ addresses : "owns"
+    users ||--o{ waste_reports : "reports"
+    users ||--o{ collection_requests : "books"
+    users |o--o| collectors : "works as"
+    users |o--o{ recycling_centers : "manages"
+    users ||--o| waste_banks : "holds"
+    users ||--o{ rewards : "earns"
+    users ||--o{ reward_redemptions : "redeems"
+    users ||--o{ waste_transactions : "generates"
+    users ||--o{ user_notifications : "receives"
+    users ||--o{ complaints : "files"
+    users ||--o{ organization_users : "member of"
+    users ||--o{ cleanup_event_participants : "joins"
+    users |o--o{ audit_logs : "acts in"
+
+    waste_categories ||--o{ waste_items : "contains"
+    waste_categories |o--o{ waste_reports : "classifies"
+    waste_categories |o--o{ smart_bins : "accepted by"
+    waste_categories ||--o{ recycling_transactions : "processed as"
+    waste_categories ||--o{ waste_transactions : "measured as"
+    waste_items |o--o{ waste_transactions : "itemises"
+
+    addresses ||--o{ collection_requests : "pickup at"
+    addresses |o--o{ waste_reports : "located at"
+    addresses |o--o{ smart_bins : "placed at"
+    addresses |o--o{ recycling_centers : "located at"
+    addresses |o--o{ organizations : "located at"
+
+    collection_requests ||--o{ collections : "fulfilled by"
+    collection_requests |o--o{ complaints : "subject of"
+    collectors ||--o{ collections : "performs"
+    vehicles |o--o{ collections : "used in"
+    collectors ||--o{ collector_vehicle_assignments : "assigned"
+    vehicles ||--o{ collector_vehicle_assignments : "assigned"
+    collections ||--o{ waste_tracking : "tracked by"
+    collections |o--o{ recycling_transactions : "delivered as"
+    collections |o--o{ rewards : "earns"
+    collections |o--o{ waste_bank_transactions : "credits"
+    collections |o--o{ waste_transactions : "records"
+
+    smart_bins ||--o{ smart_bin_readings : "reports"
+    recycling_centers ||--o{ recycling_transactions : "receives"
+    waste_banks ||--o{ waste_bank_transactions : "ledger"
+    rewards |o--o| reward_redemptions : "pays for"
+
+    organizations ||--o{ organization_users : "has members"
+    organizations |o--o{ cleanup_events : "organises"
+    cleanup_events ||--o{ cleanup_event_participants : "has"
+
+    users {
+        bigint id PK
+        string email UK
+        string phone UK
+        string status
+        datetime email_verified_at
+    }
+    roles {
+        bigint id PK
+        string slug UK
+        int level
+    }
+    addresses {
+        bigint id PK
+        bigint user_id FK
+        string division
+        string district
+        string upazila
+        decimal latitude
+        decimal longitude
+    }
+    waste_categories {
+        bigint id PK
+        string slug UK
+        boolean is_recyclable
+        boolean is_biodegradable
+    }
+    waste_items {
+        bigint id PK
+        bigint waste_category_id FK
+        decimal estimated_price
+    }
+    collection_requests {
+        bigint id PK
+        string request_code UK
+        bigint user_id FK
+        bigint address_id FK
+        date requested_date
+        string status
+    }
+    collectors {
+        bigint id PK
+        bigint user_id FK "unique"
+        string employee_code UK
+    }
+    vehicles {
+        bigint id PK
+        string vehicle_code UK
+        string registration_number UK
+    }
+    collections {
+        bigint id PK
+        bigint collection_request_id FK
+        bigint collector_id FK
+        bigint vehicle_id FK
+        decimal actual_weight
+    }
+    recycling_centers {
+        bigint id PK
+        string registration_number UK
+        bigint manager_id FK
+    }
+    recycling_transactions {
+        bigint id PK
+        bigint recycling_center_id FK
+        bigint collection_id FK
+        decimal received_weight
+        decimal recycled_weight
+    }
+    waste_banks {
+        bigint id PK
+        bigint user_id FK "unique"
+        decimal current_balance
+    }
+    waste_bank_transactions {
+        bigint id PK
+        bigint waste_bank_id FK
+        string direction
+        decimal amount
+        decimal balance_after
+    }
+    rewards {
+        bigint id PK
+        bigint user_id FK
+        string transaction_type
+        int points
+    }
+    smart_bins {
+        bigint id PK
+        string bin_code UK
+        int current_fill_percentage
+    }
+    audit_logs {
+        bigint id PK
+        bigint user_id FK
+        string entity_type
+        bigint entity_id
+        json old_values
+        json new_values
+    }
+```
+
+## Eloquent relationships
+
+`(N:M via table)` marks many-to-many relations with their pivot columns.
+
+| Model | Relationship → target |
+| --- | --- |
+| **User** | `roles()` N:M Role via role_user · `addresses()` · `defaultAddress()` hasOne · `wasteReports()` · `collectionRequests()` · `collector()` hasOne · `managedRecyclingCenters()` · `wasteBank()` hasOne · `rewards()` · `rewardRedemptions()` · `wasteTransactions()` · `appNotifications()` (user_notifications) · `complaints()` · `organizations()` N:M via organization_users (role, joined_at) · `cleanupEvents()` N:M via cleanup_event_participants (status, registered_at) · `auditLogs()` |
+| **Role** | `users()` N:M User · `permissions()` N:M Permission |
+| **Permission** | `roles()` N:M Role |
+| **Address** | `user()` · `collectionRequests()` · `wasteReports()` |
+| **WasteCategory** | `wasteItems()` · `wasteReports()` · `smartBins()` · `recyclingTransactions()` · `wasteTransactions()` |
+| **WasteItem** | `category()` · `wasteTransactions()` |
+| **WasteReport** | `user()` · `address()` · `category()` |
+| **CollectionRequest** | `user()` · `address()` (includes soft-deleted) · `collections()` · `complaints()` |
+| **Collection** | `collectionRequest()` · `collector()` · `vehicle()` · `trackingEvents()` (WasteTracking, oldest first) · `recyclingTransactions()` · `rewards()` · `wasteTransactions()` |
+| **Collector** | `user()` · `collections()` · `vehicleAssignments()` · `vehicles()` N:M via collector_vehicle_assignments · `currentVehicle()` helper |
+| **Vehicle** | `collections()` · `assignments()` · `collectors()` N:M via collector_vehicle_assignments |
+| **CollectorVehicleAssignment** | `collector()` · `vehicle()` |
+| **WasteTracking** | `collection()` |
+| **SmartBin** | `category()` · `address()` · `readings()` |
+| **SmartBinReading** | `smartBin()` |
+| **RecyclingCenter** | `address()` · `manager()` (User) · `recyclingTransactions()` |
+| **RecyclingTransaction** | `recyclingCenter()` · `collection()` · `category()` |
+| **WasteBank** | `user()` · `transactions()` (newest first) |
+| **WasteBankTransaction** | `wasteBank()` · `collection()` |
+| **Reward** | `user()` · `collection()` · `redemption()` hasOne |
+| **RewardRedemption** | `user()` · `reward()` (its debit) |
+| **WasteTransaction** | `user()` · `category()` · `item()` · `collection()` |
+| **Notification** | `user()` |
+| **Complaint** | `user()` · `collectionRequest()` |
+| **Organization** | `address()` · `cleanupEvents()` · `members()` N:M User via organization_users |
+| **CleanupEvent** | `organization()` · `participants()` N:M User via cleanup_event_participants |
+| **AuditLog** | `user()` |
+
+Every unmarked relationship is `belongsTo` on the side holding the foreign key and `hasMany` on the other.
+
+## Query scopes and helpers
+
+| Model | Scopes / helpers |
+| --- | --- |
+| Address | `default()`, `inDistrict($district)`, `formatted` (one-line address) |
+| WasteCategory | `active()`, `recyclable()` |
+| WasteItem | `active()` |
+| WasteReport | `status($enum)` |
+| CollectionRequest | `status($enum)`, `open()`; `request_code` generated on create (`CR-YYYYMMDD-XXXXXX`) |
+| Collection | `status($enum)` |
+| Collector / Vehicle | `available()` |
+| CollectorVehicleAssignment | `current()` |
+| SmartBin | `needsEmptying($threshold = 80)`, `recordReading(...)` |
+| RecyclingCenter / Organization | `active()` |
+| RecyclingTransaction | `between($from, $to)`, `recoveryRate()` |
+| Reward | `approved()`, `credits()`, `debits()` |
+| Notification | `unread()`, `markAsRead()`, `isRead()` |
+| Complaint | `open()` |
+| CleanupEvent | `upcoming()`, `hasCapacity()` |
+| WasteTransaction | `forUser($user)` |
+| AuditLog | `forEntity($model)`, `AuditLog::record(...)` |
+| User | `rewardPointsBalance()` (from the ledger) |
+
+## Services that write related records together
+
+| Service | Method | Writes, in one transaction |
+| --- | --- | --- |
+| `WasteBankService` | `deposit`, `withdraw`, `accountFor` | ledger row + cached balances (account row locked) |
+| `RewardService` | `award`, `redeem` | credit row; or debit row + redemption (user row locked) |
+| `CollectionAgentService` | `assignVehicle` | closes open assignments of the collector and vehicle, opens a new one |
