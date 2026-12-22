@@ -100,9 +100,10 @@ class DevelopmentDataSeeder extends Seeder
     private function addresses($users): array
     {
         $rows = [
-            'resident@ecocycle.test' => ['Dhaka', 'Dhaka', 'Dhanmondi', 'Road 27', 'House 12, Road 27', '1209', 23.7461, 90.3742],
-            'resident2@ecocycle.test' => ['Dhaka', 'Dhaka', 'Mirpur', 'Section 10', 'House 5, Lane 3', '1216', 23.8069, 90.3687],
-            'resident3@ecocycle.test' => ['Chattogram', 'Chattogram', 'Panchlaish', 'O.R. Nizam Road', 'House 9, Road 2', '4203', 22.3634, 91.8195],
+            // City neighbourhoods are not upazilas: they go in `area`, upazila stays empty.
+            'resident@ecocycle.test' => ['Dhaka', 'Dhaka', null, 'Dhanmondi', 'House 12, Road 27', '1209', 23.7461, 90.3742],
+            'resident2@ecocycle.test' => ['Dhaka', 'Dhaka', null, 'Mirpur Section 10', 'House 5, Lane 3', '1216', 23.8069, 90.3687],
+            'resident3@ecocycle.test' => ['Chattogram', 'Chattogram', null, 'Panchlaish', 'House 9, Road 2', '4203', 22.3634, 91.8195],
         ];
 
         $out = [];
@@ -157,13 +158,13 @@ class DevelopmentDataSeeder extends Seeder
     {
         $centers = [];
         foreach ([
-            ['RC-DEV-0001', 'Tejgaon Green Recycling Centre', 'Dhaka', 'Dhaka', 'Tejgaon', 'Plot 18, Tejgaon I/A', 23.7639, 90.3925, 10000],
-            ['RC-DEV-0002', 'Gazipur Circular Materials', 'Dhaka', 'Gazipur', 'Tongi', 'Kalmeshwar Road 4', 23.8915, 90.4023, 5000],
-            ['RC-DEV-0003', 'Chattogram Port Recyclers', 'Chattogram', 'Chattogram', 'Double Mooring', 'Agrabad C/A, Lane 6', 22.3263, 91.8123, 8000],
-        ] as $i => [$reg, $name, $division, $district, $upazila, $street, $lat, $lng, $capacity]) {
+            ['RC-DEV-0001', 'Tejgaon Green Recycling Centre', 'Dhaka', 'Dhaka', null, 'Tejgaon I/A', 'Plot 18, Tejgaon I/A', 23.7639, 90.3925, 10000],
+            ['RC-DEV-0002', 'Gazipur Circular Materials', 'Dhaka', 'Gazipur', 'Gazipur Sadar', 'Tongi', 'Kalmeshwar Road 4', 23.8915, 90.4023, 5000],
+            ['RC-DEV-0003', 'Chattogram Port Recyclers', 'Chattogram', 'Chattogram', null, 'Agrabad', 'Agrabad C/A, Lane 6', 22.3263, 91.8123, 8000],
+        ] as $i => [$reg, $name, $division, $district, $upazila, $area, $street, $lat, $lng, $capacity]) {
             $address = Address::updateOrCreate(
                 ['user_id' => $manager->id, 'street_address' => $street],
-                ['address_type' => AddressType::Business, 'division' => $division, 'district' => $district, 'upazila' => $upazila, 'latitude' => $lat, 'longitude' => $lng, 'is_default' => false],
+                ['address_type' => AddressType::Business, 'division' => $division, 'district' => $district, 'upazila' => $upazila, 'area' => $area, 'latitude' => $lat, 'longitude' => $lng, 'is_default' => false],
             );
 
             $centers[] = RecyclingCenter::updateOrCreate(['registration_number' => $reg], [

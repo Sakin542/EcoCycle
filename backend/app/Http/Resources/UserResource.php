@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Services\ProfileService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -27,6 +28,7 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'phone' => $this->phone,
+            'profile_image_url' => app(ProfileService::class)->imageUrl($this->profile_image_path),
             'status' => $this->status?->value,
             // Highest-level role slug, for display; `roles` is the full list.
             'role' => $this->whenLoaded('roles', fn () => $this->primaryRole()?->slug),

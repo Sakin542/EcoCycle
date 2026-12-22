@@ -44,6 +44,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('verification', fn (Request $request) => Limit::perMinute(config('ecocycle.rate_limits.verification'))
             ->by('verify|'.($request->user()?->id ?: $request->ip())));
 
+        // Address lookups from the map: per user (Nominatim itself is limited app-wide in ReverseGeocoder).
+        RateLimiter::for('geocode', fn (Request $request) => Limit::perMinute(20)->by('geocode|'.($request->user()?->id ?: $request->ip())));
+
         // Forgot/reset password, per email+IP. The password broker also allows
         // only one reset email per address every 60 seconds (config/auth.php).
         RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinute(config('ecocycle.rate_limits.password_reset'))

@@ -21,7 +21,7 @@ class AddressOwnershipTest extends TestCase
         $address = $user->addresses()->create([
             'address_type' => AddressType::Home,
             'division' => 'Dhaka', 'district' => 'Dhaka', 'upazila' => 'Dhanmondi', 'area' => 'Road 27',
-            'street_address' => 'House 12', 'postal_code' => '1209', 'is_default' => true,
+            'street_address' => 'House 12', 'postal_code' => '1209',
         ]);
 
         $this->assertTrue($address->user->is($user));

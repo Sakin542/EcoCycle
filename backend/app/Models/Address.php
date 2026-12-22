@@ -21,9 +21,13 @@ class Address extends Model
     /** @use HasFactory<AddressFactory> */
     use HasFactory, SoftDeletes;
 
-    /** user_id is set through the owner: $user->addresses()->create([...]). */
+    /**
+     * user_id comes from the owner relation and is_default from AddressService
+     * (one default per user), so neither is mass assignable.
+     */
     protected $fillable = [
         'address_type',
+        'label',
         'division',
         'district',
         'upazila',
@@ -32,7 +36,6 @@ class Address extends Model
         'postal_code',
         'latitude',
         'longitude',
-        'is_default',
     ];
 
     protected function casts(): array
@@ -58,6 +61,12 @@ class Address extends Model
     public function wasteReports(): HasMany
     {
         return $this->hasMany(WasteReport::class);
+    }
+
+    /** e.g. "Home" or "Home · Parents' house". */
+    protected function displayLabel(): Attribute
+    {
+        return Attribute::get(fn () => trim(($this->address_type?->label() ?? 'Address').($this->label ? ' · '.$this->label : '')));
     }
 
     /** One line for emails and lists: "House 12, Road 5, Dhanmondi, Dhaka 1205". */

@@ -3,7 +3,7 @@ import { Logo } from '../icons'
 import DIcon from './DashIcons'
 import { SidebarPlants } from './DashArt'
 
-// Each item scrolls to the dashboard panel it belongs to.
+// Items with `target` scroll to a panel on the dashboard; items with `to` open their own page.
 export const navItems = [
   { label: 'Dashboard', icon: 'home', target: 'top' },
   { label: 'Schedule Pickup', icon: 'calendar', target: 'pickups' },
@@ -13,7 +13,8 @@ export const navItems = [
   { label: 'Impact', icon: 'leaf', target: 'impact' },
   { label: 'History', icon: 'clock', target: 'history' },
   { label: 'Notifications', icon: 'bell', target: 'history', badge: 3 },
-  { label: 'Profile & Settings', icon: 'gear', target: 'top' },
+  { label: 'My Addresses', icon: 'pin', to: '/dashboard/addresses' },
+  { label: 'Profile & Settings', icon: 'gear', to: '/dashboard/profile' },
 ]
 
 // The website's own logo, on a cream card so its dark leaf stays visible against the green sidebar.
@@ -51,21 +52,31 @@ export default function Sidebar({ open, onClose, active, onNavigate }) {
         </div>
 
         <nav className="mt-8 shrink-0 space-y-1 px-4">
-          {navItems.map(({ label, icon, target, badge }, i) => {
+          {navItems.map(({ label, icon, target, to, badge }, i) => {
             const isActive = active === label
-            return (
-              <button
-                key={label}
-                onClick={() => onNavigate(label, target)}
-                className={`dash-rise group flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-sm transition ${
-                  isActive ? 'bg-[#3E7A4A] font-semibold shadow-inner' : 'text-white/90 hover:bg-white/10'
-                }`}
-                style={{ animationDelay: `${0.05 * i}s` }}
-                aria-current={isActive ? 'page' : undefined}
-              >
+            const className = `dash-rise group flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-sm transition ${
+              isActive ? 'bg-[#3E7A4A] font-semibold shadow-inner' : 'text-white/90 hover:bg-white/10'
+            }`
+            const content = (
+              <>
                 <DIcon name={icon} className="h-5 w-5 shrink-0 transition-transform group-hover:scale-110" />
                 <span className="flex-1">{label}</span>
                 {badge && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#E9A23B] px-1.5 text-[11px] font-bold">{badge}</span>}
+              </>
+            )
+            return to ? (
+              <Link key={label} to={to} onClick={onClose} className={className} style={{ animationDelay: `${0.05 * i}s` }} aria-current={isActive ? 'page' : undefined}>
+                {content}
+              </Link>
+            ) : (
+              <button
+                key={label}
+                onClick={() => onNavigate(label, target)}
+                className={className}
+                style={{ animationDelay: `${0.05 * i}s` }}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                {content}
               </button>
             )
           })}

@@ -10,6 +10,9 @@ import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import VerifyEmail from './pages/VerifyEmail'
 import Dashboard from './pages/Dashboard'
+import Profile from './pages/Profile'
+import Addresses from './pages/Addresses'
+import { ToastProvider } from './components/ui/Toast'
 import { AuthProvider, RequireAuth } from './auth'
 
 // The dashboard has its own sidebar shell, so the public navbar and footer are left out there.
@@ -37,6 +40,22 @@ function Shell() {
             </RequireAuth>
           }
         />
+        <Route
+          path="/dashboard/profile"
+          element={
+            <RequireAuth>
+              <Profile />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/dashboard/addresses"
+          element={
+            <RequireAuth>
+              <Addresses />
+            </RequireAuth>
+          }
+        />
         <Route path="*" element={<Home />} />
       </Routes>
       {publicPage && <Footer />}
@@ -48,7 +67,9 @@ export default function App() {
   return (
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
-        <Shell />
+        <ToastProvider>
+          <Shell />
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   )

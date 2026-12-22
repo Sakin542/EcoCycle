@@ -33,6 +33,8 @@ final class ApiExceptionRenderer
                 'The given data was invalid.', 422, $e->errors()
             ),
             $e instanceof AuthenticationException => ApiResponse::error('Unauthenticated.', 401),
+            // Policies may deny as 404 (Response::denyAsNotFound) so ids can't be probed.
+            $e instanceof AuthorizationException && $e->status() === 404 => ApiResponse::error('The requested resource was not found.', 404),
             // Laravel converts AuthorizationException to AccessDeniedHttpException before rendering.
             $e instanceof AuthorizationException, $e instanceof AccessDeniedHttpException => ApiResponse::error(
                 $this->forbiddenMessage($e), 403
@@ -83,7 +85,11 @@ final class ApiExceptionRenderer
     {
         $message = $e instanceof Throwable ? $e->getMessage() : '';
 
-        return $message !== '' ? $message : match ($e->getStatusCode()) {
+        if ($e->getStatusCode() === 404) {
+            return 'The requested resource was not found.';
+        }
+
+        return $message !== '' && $message !== 'This action is unauthorized.' ? $message : match ($e->getStatusCode()) {
             403 => 'You are not allowed to perform this action.',
             405 => 'This HTTP method is not supported for this endpoint.',
             503 => 'The service is temporarily unavailable.',

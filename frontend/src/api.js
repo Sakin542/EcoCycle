@@ -23,17 +23,20 @@ export const setUnauthorizedHandler = (fn) => {
   onUnauthorized = fn
 }
 
-async function request(method, path, body) {
+// `withMeta` resolves to { data, meta } instead of data alone (lists with counts).
+async function request(method, path, body, { withMeta = false } = {}) {
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
   let res
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers: {
         Accept: 'application/json',
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        // FormData sets its own multipart boundary header.
+        ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
         ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
     throw new Error("We couldn't reach the EcoCycle server. Please check your connection and try again.")
@@ -52,8 +55,9 @@ async function request(method, path, body) {
     throw err
   }
 
-  return payload.data ?? null
+  return withMeta ? { data: payload.data ?? null, meta: payload.meta ?? null } : payload.data ?? null
 }
+
 
 const demo = (result) => new Promise((resolve) => setTimeout(() => resolve(result), 900))
 const demoUser = ({ name, email, phone }) => ({
@@ -102,3 +106,54 @@ export const resetPassword = ({ token, email, password }) =>
   isDemoMode
     ? demo(null)
     : request('POST', '/auth/reset-password', { token, email, password, password_confirmation: password })
+
+// --- Profile (STEP 06) -----------------------------------------------------
+
+export const getProfile = () => request('GET', '/profile')
+
+/**
+ * `fields`: { name?, phone? }. `image`: a File to upload, or null to keep the
+ * current one. `removeImage`: true to delete it. Files need multipart, which
+ * PHP only parses on POST, so this sends POST with _method=PUT.
+ */
+export function updateProfile(fields, { image = null, removeImage = false } = {}) {
+  if (!image && !removeImage) return request('PUT', '/profile', fields)
+  const form = new FormData()
+  form.append('_method', 'PUT')
+  Object.entries(fields).forEach(([k, v]) => v != null && form.append(k, v))
+  if (image) form.append('profile_image', image)
+  if (removeImage) form.append('remove_profile_image', '1')
+  return request('POST', '/profile', form)
+}
+
+export const changePassword = ({ currentPassword, newPassword }) =>
+  request('PUT', '/profile/password', {
+    current_password: currentPassword,
+    new_password: newPassword,
+    new_password_confirmation: newPassword,
+  })
+
+// --- Addresses ---------------------------------------------------------------
+
+/** Resolves to { data: Address[], meta: { count, max } }. */
+export const listAddresses = () => request('GET', '/addresses', undefined, { withMeta: true })
+export const createAddress = (address) => request('POST', '/addresses', address)
+export const updateAddress = (id, address) => request('PUT', `/addresses/${id}`, address)
+export const deleteAddress = (id) => request('DELETE', `/addresses/${id}`)
+export const setDefaultAddress = (id) => request('PATCH', `/addresses/${id}/default`)
+
+// --- Locations ---------------------------------------------------------------
+
+let locationsPromise = null
+/** Divisions › districts › upazilas, fetched once per page load. */
+export function getBangladeshLocations() {
+  locationsPromise ??= request('GET', '/locations/bangladesh').catch((e) => {
+    locationsPromise = null
+    throw e
+  })
+  return locationsPromise
+}
+
+/** Suggested address for a map point (server-side OpenStreetMap lookup). */
+export const reverseGeocode = (lat, lng) =>
+  request('GET', `/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`)

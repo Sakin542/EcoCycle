@@ -131,27 +131,6 @@ class AuthService
         $user->tokens()->whereKey($tokenId)->firstOrFail()->delete();
     }
 
-    /** @param array{name?: string, phone?: string} $data */
-    public function updateProfile(User $user, array $data): User
-    {
-        $user->fill(array_intersect_key($data, array_flip(['name', 'phone'])))->save();
-
-        return $user->refresh()->load('roles.permissions');
-    }
-
-    /** Changes the password and signs out every other device. */
-    public function changePassword(User $user, string $newPassword): void
-    {
-        DB::transaction(function () use ($user, $newPassword) {
-            $user->forceFill(['password' => $newPassword, 'remember_token' => Str::random(60)])->save();
-
-            $current = $user->currentAccessToken();
-            $user->tokens()
-                ->when($current instanceof PersonalAccessToken, fn ($q) => $q->whereKeyNot($current->id))
-                ->delete();
-        });
-    }
-
     /** @return bool true if a link was sent, false if the email was already verified */
     public function resendVerification(User $user): bool
     {

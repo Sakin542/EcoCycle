@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Http\Requests\Profile;
+namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
-class ChangePasswordRequest extends FormRequest
+class UpdatePasswordRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -16,7 +16,7 @@ class ChangePasswordRequest extends FormRequest
     {
         return [
             'current_password' => ['required', 'string', 'current_password:sanctum'],
-            'password' => ['required', 'string', 'max:255', 'confirmed', 'different:current_password', Password::defaults()],
+            'new_password' => ['required', 'string', 'max:255', 'confirmed', 'different:current_password', Password::defaults()],
         ];
     }
 
@@ -24,7 +24,7 @@ class ChangePasswordRequest extends FormRequest
     {
         return [
             'current_password.current_password' => 'Your current password is incorrect.',
-            'password.different' => 'Choose a password different from your current one.',
+            'new_password.different' => 'Choose a password different from your current one.',
         ];
     }
 }

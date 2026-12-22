@@ -2,13 +2,19 @@
 
 namespace App\Enums;
 
-/** Where an address is used. Stored as a string column; validate with Rule::enum(). */
+/** What kind of place an address is; shown as the address label in the UI. */
 enum AddressType: string
 {
     case Home = 'home';
-    case Work = 'work';
+    case Office = 'office';
+    case School = 'school';
     case Business = 'business';
     case Other = 'other';
+
+    public function label(): string
+    {
+        return ucfirst($this->value);
+    }
 
     /** @return list<string> */
     public static function values(): array

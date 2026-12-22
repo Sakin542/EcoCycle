@@ -34,11 +34,17 @@ class DomainEnumsTest extends TestCase
 
     public function test_sample_locations_are_valid_bangladeshi_places(): void
     {
+        $divisions = BangladeshLocations::divisions();
+        $this->assertCount(8, $divisions);
+        $this->assertSame(64, array_sum(array_map(fn ($d) => count($d['districts']), $divisions)));
+
         for ($i = 0; $i < 50; $i++) {
             $place = BangladeshLocations::random();
+            $division = collect($divisions)->firstWhere('name', $place['division']);
+            $district = collect($division['districts'])->firstWhere('name', $place['district']);
 
-            $this->assertArrayHasKey($place['division'], BangladeshLocations::DIVISIONS);
-            $this->assertArrayHasKey($place['district'], BangladeshLocations::DIVISIONS[$place['division']]);
+            $this->assertNotNull($district, 'district belongs to division');
+            $this->assertContains($place['upazila'], array_column($district['upazilas'], 'name'));
             $this->assertGreaterThan(20.5, $place['latitude']);
             $this->assertLessThan(26.7, $place['latitude']);
             $this->assertGreaterThan(88.0, $place['longitude']);
