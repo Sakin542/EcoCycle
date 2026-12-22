@@ -1,0 +1,102 @@
+# EcoCycle local development stack.
+#   docker compose up -d          start everything
+#   docker compose ps             status (mysql should show "healthy")
+#   docker compose logs -f        follow logs
+#   docker compose down           stop (data volumes are kept)
+#
+# Host URLs:  API http://127.0.0.1:8080/api/v1 · phpMyAdmin http://127.0.0.1:8081
+#             Mailpit http://127.0.0.1:8025 · MySQL 127.0.0.1:3307
+#
+# Development credentials only. Never reuse root/root123 in production.
+
+name: ecocycle
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ecocycle-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      MYSQL_DATABASE: ecocycle
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "127.0.0.1:3307:3306"   # host 3307 -> container 3306; 3306 is not published
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [ecocycle]
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: ecocycle-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql          # service name + internal port, not the host port
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 64M
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [ecocycle]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ecocycle-mailpit
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 5000
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"   # web dashboard
+    volumes:
+      - mailpit-data:/data
+    networks: [ecocycle]
+
+  backend:
+    build:
+      context: ./docker/backend   # app code is bind-mounted below, not baked in
+    container_name: ecocycle-backend
+    restart: unless-stopped
+    working_dir: /var/www/html
+    # Values here override backend/.env inside the container, so the same .env
+    # also works for running Laravel directly on the host. Mail is NOT
+    # overridden: MAIL_* in backend/.env decides (Mailpit or a real SMTP server).
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      APP_URL: http://127.0.0.1:8080
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [ecocycle]
+
+volumes:
+  mysql-data:
+  mailpit-data:
+
+networks:
+  ecocycle:
+    name: ecocycle-network

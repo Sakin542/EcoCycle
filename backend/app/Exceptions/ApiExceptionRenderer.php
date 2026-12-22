@@ -35,7 +35,7 @@ final class ApiExceptionRenderer
             $e instanceof AuthenticationException => ApiResponse::error('Unauthenticated.', 401),
             // Laravel converts AuthorizationException to AccessDeniedHttpException before rendering.
             $e instanceof AuthorizationException, $e instanceof AccessDeniedHttpException => ApiResponse::error(
-                'You are not allowed to perform this action.', 403
+                $this->forbiddenMessage($e), 403
             ),
             $e instanceof ApiException => ApiResponse::error($e->getMessage(), $e->status()),
             $e instanceof ModelNotFoundException => ApiResponse::error('The requested resource was not found.', 404),
@@ -63,6 +63,20 @@ final class ApiExceptionRenderer
         }
 
         return $body;
+    }
+
+    /**
+     * Policies and the `verified` middleware give specific, safe reasons
+     * ("Your email address is not verified."); keep those, but replace
+     * Laravel's generic default with ours.
+     */
+    private function forbiddenMessage(Throwable $e): string
+    {
+        $message = $e->getMessage();
+
+        return $message === '' || $message === 'This action is unauthorized.'
+            ? 'You are not allowed to perform this action.'
+            : $message;
     }
 
     private function httpMessage(HttpExceptionInterface $e): string

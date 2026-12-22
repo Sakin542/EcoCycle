@@ -3,14 +3,22 @@
 namespace App\Http\Requests\User;
 
 use App\Enums\UserStatus;
+use App\Http\Requests\Concerns\NormalizesPhone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateUserRequest extends FormRequest
 {
+    use NormalizesPhone;
+
     public function authorize(): bool
     {
-        return true; // Route middleware checks users.manage; UserService checks the hierarchy.
+        return true; // UserPolicy checks permission and hierarchy in the controller.
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizePhone();
     }
 
     public function rules(): array
@@ -19,7 +27,7 @@ class UpdateUserRequest extends FormRequest
 
         return [
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:120'],
-            'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^\+?[0-9\s\-()]{7,30}$/',
+            'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:'.self::PHONE_REGEX,
                 Rule::unique('users', 'phone')->ignore($userId)],
             'status' => ['sometimes', 'required', Rule::enum(UserStatus::class)],
         ];

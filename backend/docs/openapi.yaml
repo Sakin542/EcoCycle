@@ -3,11 +3,12 @@ info:
   title: EcoCycle API
   version: 1.0.0
   description: |
-    Starter OpenAPI spec for the EcoCycle REST API. It covers health and auth;
+    Starter OpenAPI spec for the EcoCycle REST API. It covers health and the
+    authentication endpoints (sign-in, email verification, password reset);
     see docs/API.md for the full reference. Extend this file module by module
     (or generate it, e.g. with dedoc/scramble) and serve it with Swagger UI.
 servers:
-  - url: http://127.0.0.1:8000/api/v1
+  - url: http://127.0.0.1:8080/api/v1
     description: Local development
 tags:
   - name: Health
@@ -104,6 +105,95 @@ paths:
               schema: { $ref: '#/components/schemas/Envelope' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
 
+  /auth/email/verification-notification:
+    post:
+      tags: [Auth]
+      summary: Send or re-send the verification email
+      responses:
+        '200':
+          description: Link sent, or the email was already verified (nothing sent)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          description: Mail server unreachable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/email/verify/{id}/{hash}:
+    get:
+      tags: [Auth]
+      summary: Verify an email from the signed link
+      description: Called by the React /verify-email page with the values from the emailed link.
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: hash, in: path, required: true, schema: { type: string } }
+        - { name: expires, in: query, required: true, schema: { type: integer } }
+        - { name: signature, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Verified (or already verified)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Email a password reset link
+      description: Same response whether or not the account exists.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Generic confirmation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Set a new password with the emailed token
+      description: Revokes every existing token for the account. Tokens expire after 60 minutes and work once.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, email, password, password_confirmation]
+              properties:
+                token: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                password_confirmation: { type: string }
+      responses:
+        '200':
+          description: Password reset
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -145,12 +235,15 @@ components:
 
     RegisterRequest:
       type: object
-      required: [name, email, password, password_confirmation]
+      required: [name, email, phone, password, password_confirmation]
       properties:
         name: { type: string, minLength: 2, maxLength: 120 }
         email: { type: string, format: email, maxLength: 255 }
-        phone: { type: [string, 'null'], maxLength: 30 }
-        password: { type: string, minLength: 8, description: Letters and numbers }
+        phone:
+          type: string
+          description: Optional "+" then 7-15 digits; spaces, dashes and brackets are stripped
+          examples: ['+8801711000000']
+        password: { type: string, minLength: 8, description: Upper- and lowercase letters and a number }
         password_confirmation: { type: string }
         device_name: { type: [string, 'null'], maxLength: 100 }
 
@@ -160,7 +253,7 @@ components:
       properties:
         email: { type: string, format: email }
         password: { type: string }
-        remember: { type: boolean, description: 30-day token instead of 24-hour }
+        remember: { type: boolean, description: 7-day token instead of 24-hour }
         device_name: { type: [string, 'null'], maxLength: 100 }
 
     Role:
@@ -179,6 +272,7 @@ components:
         email: { type: string, format: email }
         phone: { type: [string, 'null'] }
         status: { type: string, enum: [active, suspended] }
+        email_verified: { type: boolean }
         role: { type: [string, 'null'], description: Highest-level role slug }
         roles:
           type: array

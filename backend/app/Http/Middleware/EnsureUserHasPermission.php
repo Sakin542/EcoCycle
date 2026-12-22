@@ -9,8 +9,10 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Route middleware: `permission:users.view,users.manage` passes only if the
- * user has ALL listed permissions. Super Admins always pass.
+ * Route middleware. Commas mean ALL, pipes mean ANY:
+ *   permission:users.view,users.manage        needs both
+ *   permission:pickups.create|pickups.manage  needs either
+ * Super Admins always pass.
  */
 class EnsureUserHasPermission
 {
@@ -18,8 +20,10 @@ class EnsureUserHasPermission
     {
         $user = $request->user() ?? throw new AuthenticationException;
 
-        foreach ($permissions as $permission) {
-            if (! $user->hasPermission($permission)) {
+        foreach ($permissions as $anyOf) {
+            $options = explode('|', $anyOf);
+
+            if (! collect($options)->contains(fn (string $p) => $user->hasPermission($p))) {
                 throw new AuthorizationException;
             }
         }

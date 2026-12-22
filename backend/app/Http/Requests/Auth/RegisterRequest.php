@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Http\Requests\Concerns\NormalizesPhone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -11,6 +12,8 @@ use Illuminate\Validation\Rules\Password;
  */
 class RegisterRequest extends FormRequest
 {
+    use NormalizesPhone;
+
     public function authorize(): bool
     {
         return true;
@@ -22,6 +25,7 @@ class RegisterRequest extends FormRequest
             'name' => is_string($this->name) ? trim($this->name) : $this->name,
             'email' => is_string($this->email) ? strtolower(trim($this->email)) : $this->email,
         ]);
+        $this->normalizePhone();
     }
 
     public function rules(): array
@@ -29,7 +33,7 @@ class RegisterRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9\s\-()]{7,30}$/', 'unique:users,phone'],
+            'phone' => ['required', 'string', 'regex:'.self::PHONE_REGEX, 'unique:users,phone'],
             'password' => ['required', 'string', 'max:255', 'confirmed', Password::defaults()],
             'device_name' => ['nullable', 'string', 'max:100'],
         ];
@@ -40,7 +44,7 @@ class RegisterRequest extends FormRequest
         return [
             'email.unique' => 'An account with this email already exists.',
             'phone.unique' => 'An account with this phone number already exists.',
-            'phone.regex' => 'Enter a valid phone number.',
+            'phone.regex' => 'Enter a valid phone number (7 to 15 digits, optionally starting with +).',
         ];
     }
 }

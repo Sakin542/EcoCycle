@@ -8,7 +8,7 @@ class AssignRolesRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // Route middleware checks roles.assign; UserService checks the hierarchy.
+        return true; // UserPolicy::assignRoles checks permission and hierarchy in the controller.
     }
 
     public function rules(): array

@@ -3,25 +3,83 @@
 namespace App\Enums;
 
 /**
- * Fine-grained abilities checked by the `permission` middleware. Add a case
- * here, then grant it to roles in RolePermissionSeeder.
+ * Fine-grained abilities, checked by the `permission` middleware and by
+ * policies. Grants per role live in RolePermissionSeeder::GRANTS.
+ *
+ * Permissions for modules that are not built yet (pickups, recycling, ...)
+ * are defined now so the role matrix is complete and routes can be gated.
  */
 enum PermissionSlug: string
 {
+    // Platform (Super Admin)
+    case AdminsManage = 'admins.manage';
+    case SettingsManage = 'settings.manage';
+    case AnalyticsViewPlatform = 'analytics.view-platform';
+
+    // Administration
     case UsersView = 'users.view';
     case UsersManage = 'users.manage';
     case RolesAssign = 'roles.assign';
     case WasteCategoriesManage = 'waste-categories.manage';
+    case PickupsManage = 'pickups.manage';
+    case RecyclingCentersManage = 'recycling-centers.manage';
+    case ReportsView = 'reports.view';
     case DashboardViewSystem = 'dashboard.view-system';
+
+    // Every signed-in role
+    case ProfileManage = 'profile.manage';
+
+    // Resident
+    case PickupsCreate = 'pickups.create';
+    case CollectionsViewOwn = 'collections.view-own';
+    case RewardsViewOwn = 'rewards.view-own';
+    case ImpactViewOwn = 'impact.view-own';
+    case FeedbackCreate = 'feedback.create';
+
+    // Collection Agent
+    case PickupsViewAssigned = 'pickups.view-assigned';
+    case CollectionsUpdateStatus = 'collections.update-status';
+    case MeasurementsRecord = 'measurements.record';
+    case EvidenceUpload = 'evidence.upload';
+    case RoutesViewAssigned = 'routes.view-assigned';
+
+    // Recycling Center Manager
+    case RecyclingCenterManageOwn = 'recycling-center.manage-own';
+    case IncomingWasteView = 'incoming-waste.view';
+    case RecyclingRecord = 'recycling.record';
+    case ProcessingUpdateStatus = 'processing.update-status';
+    case RecyclingRecordsView = 'recycling-records.view';
 
     public function label(): string
     {
         return match ($this) {
+            self::AdminsManage => 'Manage administrators',
+            self::SettingsManage => 'Manage platform settings',
+            self::AnalyticsViewPlatform => 'View platform-wide analytics',
             self::UsersView => 'View users',
             self::UsersManage => 'Update users and their status',
             self::RolesAssign => 'Assign roles to users',
             self::WasteCategoriesManage => 'Create, update and delete waste categories',
+            self::PickupsManage => 'Manage all pickup requests',
+            self::RecyclingCentersManage => 'Manage recycling centers',
+            self::ReportsView => 'View administrative reports',
             self::DashboardViewSystem => 'View system-wide dashboard statistics',
+            self::ProfileManage => 'Manage own profile',
+            self::PickupsCreate => 'Create pickup requests',
+            self::CollectionsViewOwn => 'Track own collections',
+            self::RewardsViewOwn => 'View own rewards',
+            self::ImpactViewOwn => 'View own environmental impact',
+            self::FeedbackCreate => 'Submit feedback',
+            self::PickupsViewAssigned => 'View assigned pickups',
+            self::CollectionsUpdateStatus => 'Update collection status',
+            self::MeasurementsRecord => 'Record collected waste measurements',
+            self::EvidenceUpload => 'Upload collection evidence',
+            self::RoutesViewAssigned => 'View assigned routes',
+            self::RecyclingCenterManageOwn => 'Manage own recycling center information',
+            self::IncomingWasteView => 'View incoming waste',
+            self::RecyclingRecord => 'Record recycling activities',
+            self::ProcessingUpdateStatus => 'Update processing status',
+            self::RecyclingRecordsView => 'View recycling records',
         };
     }
 

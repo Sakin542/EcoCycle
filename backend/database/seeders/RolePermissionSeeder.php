@@ -16,8 +16,10 @@ use Illuminate\Support\Facades\DB;
 class RolePermissionSeeder extends Seeder
 {
     /**
-     * Permissions per role. Super Admin is not listed: it passes every
-     * permission check (see User::hasPermission) and is synced to all below.
+     * Permissions per role. Super Admin is not listed: it is granted every
+     * permission (and User::hasPermission passes it for any future ones).
+     * Only Super Admin holds admins.manage, settings.manage and
+     * analytics.view-platform.
      *
      * @var array<string, list<PermissionSlug>>
      */
@@ -27,11 +29,36 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::UsersManage,
             PermissionSlug::RolesAssign,
             PermissionSlug::WasteCategoriesManage,
+            PermissionSlug::PickupsManage,
+            PermissionSlug::RecyclingCentersManage,
+            PermissionSlug::ReportsView,
             PermissionSlug::DashboardViewSystem,
+            PermissionSlug::ProfileManage,
         ],
-        'recycling_center_manager' => [],
-        'collection_agent' => [],
-        'resident' => [],
+        'recycling_center_manager' => [
+            PermissionSlug::ProfileManage,
+            PermissionSlug::RecyclingCenterManageOwn,
+            PermissionSlug::IncomingWasteView,
+            PermissionSlug::RecyclingRecord,
+            PermissionSlug::ProcessingUpdateStatus,
+            PermissionSlug::RecyclingRecordsView,
+        ],
+        'collection_agent' => [
+            PermissionSlug::ProfileManage,
+            PermissionSlug::PickupsViewAssigned,
+            PermissionSlug::CollectionsUpdateStatus,
+            PermissionSlug::MeasurementsRecord,
+            PermissionSlug::EvidenceUpload,
+            PermissionSlug::RoutesViewAssigned,
+        ],
+        'resident' => [
+            PermissionSlug::ProfileManage,
+            PermissionSlug::PickupsCreate,
+            PermissionSlug::CollectionsViewOwn,
+            PermissionSlug::RewardsViewOwn,
+            PermissionSlug::ImpactViewOwn,
+            PermissionSlug::FeedbackCreate,
+        ],
     ];
 
     public function run(): void
@@ -56,6 +83,9 @@ class RolePermissionSeeder extends Seeder
 
                 $role->permissions()->sync($granted->pluck('id'));
             }
+
+            // Drop permissions that were removed from the enum.
+            Permission::whereNotIn('slug', $permissions->keys())->delete();
         });
     }
 }

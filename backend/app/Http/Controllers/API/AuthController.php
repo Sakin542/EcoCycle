@@ -20,7 +20,11 @@ class AuthController extends Controller
     {
         $token = $this->auth->register($request->validated(), $request->validated('device_name'));
 
-        return ApiResponse::success(new AuthTokenResource($token), 'Account created successfully', 201);
+        return ApiResponse::success(
+            new AuthTokenResource($token),
+            'Registration successful. Please check your email to verify your address.',
+            201,
+        );
     }
 
     public function login(LoginRequest $request): JsonResponse
@@ -32,21 +36,28 @@ class AuthController extends Controller
             $request->validated('device_name'),
         );
 
-        return ApiResponse::success(new AuthTokenResource($token), 'Signed in successfully');
+        return ApiResponse::success(new AuthTokenResource($token), 'Login successful');
     }
 
     public function logout(Request $request): JsonResponse
     {
         $this->auth->logout($request->user());
 
-        return ApiResponse::success(null, 'Signed out successfully');
+        return ApiResponse::success(null, 'Logged out successfully');
+    }
+
+    public function logoutEverywhere(Request $request): JsonResponse
+    {
+        $count = $this->auth->logoutEverywhere($request->user());
+
+        return ApiResponse::success(['revoked_tokens' => $count], 'Logged out of all devices');
     }
 
     public function user(Request $request): JsonResponse
     {
         $user = $request->user()->load('roles.permissions');
 
-        return ApiResponse::success((new UserResource($user))->withPermissions(), 'Authenticated user retrieved successfully');
+        return ApiResponse::success((new UserResource($user))->withPermissions(), 'Authenticated user retrieved');
     }
 
     public function refresh(Request $request): JsonResponse

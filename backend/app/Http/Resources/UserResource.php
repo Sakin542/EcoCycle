@@ -35,6 +35,7 @@ class UserResource extends JsonResource
                 ->map(fn (Role $role) => ['slug' => $role->slug, 'name' => $role->name])
                 ->values()),
             'permissions' => $this->when($this->includePermissions, fn () => $this->permissionSlugs()),
+            'email_verified' => $this->email_verified_at !== null,
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'last_login_at' => $this->last_login_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
