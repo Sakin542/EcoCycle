@@ -11,19 +11,23 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * LOCAL ONLY: one verified test account per non-super role, for trying the
- * role dashboards. Refuses to run outside APP_ENV=local. Existing accounts are
+ * LOCAL ONLY: verified test accounts for every role (plus a few extra
+ * residents and agents for sample data). Refuses to run outside APP_ENV=local. Existing accounts are
  * left untouched (their passwords are never reset).
  *
  * Password: DEV_SEED_PASSWORD from .env, or a random one printed once.
  */
 class DevelopmentUserSeeder extends Seeder
 {
-    private const ACCOUNTS = [
+    public const ACCOUNTS = [
+        'superadmin@ecocycle.test' => ['Dev Super Admin', RoleSlug::SuperAdmin, '+8801700000000'],
         'admin@ecocycle.test' => ['EcoCycle Admin', RoleSlug::Admin, '+8801700000001'],
         'manager@ecocycle.test' => ['Recycling Center Manager', RoleSlug::RecyclingCenterManager, '+8801700000002'],
         'agent@ecocycle.test' => ['Collection Agent', RoleSlug::CollectionAgent, '+8801700000003'],
         'resident@ecocycle.test' => ['Test Resident', RoleSlug::Resident, '+8801700000004'],
+        'agent2@ecocycle.test' => ['Second Collection Agent', RoleSlug::CollectionAgent, '+8801700000005'],
+        'resident2@ecocycle.test' => ['Second Resident', RoleSlug::Resident, '+8801700000006'],
+        'resident3@ecocycle.test' => ['Third Resident', RoleSlug::Resident, '+8801700000007'],
     ];
 
     public function run(): void

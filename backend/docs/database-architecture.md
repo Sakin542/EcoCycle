@@ -1,0 +1,661 @@
+# EcoCycle database architecture
+
+MySQL 8.0 (InnoDB, `utf8mb4_unicode_ci`), managed with Laravel 12 migrations.
+32 application tables, 47 foreign keys. Relationships and the ER diagram:
+[database-relationships.md](database-relationships.md). Running it: [database-setup.md](database-setup.md).
+
+## Conventions
+
+| Topic | Rule |
+| --- | --- |
+| Primary keys | `id` BIGINT UNSIGNED AUTO_INCREMENT on every table (Laravel `id()`): narrow, monotonic, InnoDB-friendly. |
+| Foreign keys | `foreignId()->constrained()` with an explicit `onDelete` rule (see below). Every FK column is indexed. |
+| Money | `DECIMAL(12,2)` for balances, `DECIMAL(10,2)` for prices, in BDT. Calculated with `bcmath`, never floats. |
+| Weights | `DECIMAL(10,2)` kilograms. Capacities: kg (vehicles, centres per day), litres (smart bins). |
+| Coordinates | `DECIMAL(10,7)` latitude/longitude (~1 cm precision), indexed together where searched. |
+| Statuses | `VARCHAR(20)` + a PHP backed enum in `app/Enums` cast on the model. No MySQL `ENUM`: new states need no `ALTER TABLE`, and the enum still rejects invalid values in code. |
+| Business times | `DATETIME` (`reported_at`, `transaction_date`, `recorded_at`, ...): no 2038 limit, no timezone conversion. Laravel's `created_at`/`updated_at` stay `TIMESTAMP`. All times are UTC. |
+| Flexible data | `JSON` only where the shape varies: `user_notifications.data`, `audit_logs.old_values/new_values`. |
+| Soft deletes | On records people may need to restore and that history points at: users, addresses, waste categories and items, waste reports, collection requests, collectors, vehicles, smart bins, recycling centres, complaints, organisations, cleanup events. |
+| No soft deletes | Ledgers and history (rewards, waste bank transactions, waste/recycling transactions, tracking, sensor readings, audit logs): they are never deleted, only corrected by new rows. |
+| Identifiers | Unique: user email/phone, `request_code`, `employee_code`, `vehicle_code`, vehicle/centre/organisation `registration_number`, `bin_code`, category slug/name. |
+| Index names | Explicit where Laravel's generated name would exceed MySQL's 64-character limit (`recycling_tx_*`). |
+| Composite indexes | Equality column first, then the range/sort column, e.g. `(user_id, status)`, `(status, requested_date)`, `(smart_bin_id, recorded_at)`. |
+
+## Delete rules
+
+Nothing financial, reward-related or audited is cascade-deleted.
+
+| Rule | Used for | Why |
+| --- | --- | --- |
+| `cascade` | addresses, notifications, organisation/event memberships → user; tracking → collection; sensor readings → bin | Pure child data with no meaning on its own. |
+| `restrict` | collection requests, collections, complaints, waste reports, rewards, waste bank + ledger, waste/recycling transactions, collectors | History. Deleting the parent fails instead of erasing records. Parents are soft-deleted instead. |
+| `set null` | `audit_logs.user_id`, optional links (address of a centre/organisation/bin/report, organiser of an event, reward → collection, waste item on a transaction) | The record stays; only the optional link is cleared. |
+
+Because users are soft-deleted, these rules only matter for a deliberate hard delete. They are the last line of defence, tested in `tests/Feature/Database/AddressOwnershipTest.php` and `ConstraintsTest.php`.
+
+## Design decisions
+
+1. **Roles stay many-to-many** (`role_user`, from STEP 03/04). The STEP 05 brief listed a `users.role_id` column; adding it would duplicate `role_user` and break the RBAC (role levels, multiple roles, permissions). `Role::users()` provides "role has many users". `User::primaryRole()` gives the single display role.
+2. **Waste categories keep their STEP 03 columns.** The brief's `recyclable` and `status` already exist as `is_recyclable` and `is_active`, which the live API uses. STEP 05 added `icon` and `is_biodegradable`. Renamed categories (Paper & Cardboard → Paper, E-Waste → Electronic) were updated in place, keeping their ids.
+3. **Addresses follow Bangladesh's hierarchy**: division › district › upazila › area › street. The table was empty when reshaped, so nothing was migrated.
+4. **In-app notifications live in `user_notifications`** (model `App\Models\Notification`, relation `User::appNotifications()`). Laravel reserves the `notifications` table and `User::notifications()` for its database notification channel.
+5. **Balances are caches of ledgers.**
+   - *Waste bank* (money): `waste_banks` holds `current_balance`, `total_deposited`, `total_redeemed`; every change is an immutable `waste_bank_transactions` row with `balance_after`. Only `WasteBankService` writes them, inside a transaction with the account row locked (`SELECT … FOR UPDATE`), so `current_balance` always equals the ledger sum.
+   - *Reward points*: `rewards` is the ledger (`transaction_type` credit/debit, positive `points`); the balance is computed from approved rows (`User::rewardPointsBalance()`). Spending creates a `reward_redemptions` row and its debit together (`RewardService::redeem`, user row locked against double spending).
+   - Ledger rows cannot be updated or deleted: the models throw on `updating`/`deleting`. Corrections are new rows (`reversal`, `adjustment`).
+6. **A request can have several collections** (a failed run is retried), so `collections.collection_request_id` is not unique.
+7. **Collector ↔ vehicle is a history**, not a column: `collector_vehicle_assignments` with `released_at` NULL for the current assignment. `CollectionAgentService::assignVehicle` closes the previous assignment of both the collector and the vehicle.
+8. **Smart bins hold the latest reading**; every report is kept in `smart_bin_readings` (`SmartBin::recordReading`).
+9. **Audit logging is automatic** for collection requests, collections, recycling centres and transactions, complaints and organisations (`RecordsAudit` trait): created/updated (old + new values of changed columns only)/deleted/restored, with the acting user, IP and user agent. Hidden attributes (passwords, tokens) are never logged. `audit_logs` is append-only.
+10. **Mass assignment is locked down.** Ownership (`user_id`), statuses set by staff, codes, balances and points are not `$fillable`; they are set explicitly by services. In non-production, strict mode turns any attempt into an exception.
+11. **Recycling centres have an optional `manager_id`**, linking the Recycling Center Manager account to the centre they run (not in the brief; needed for that role's permissions).
+
+## Status values
+
+| Column | Enum (`app/Enums`) | Values |
+| --- | --- | --- |
+| `addresses.address_type` | AddressType | home, work, business, other |
+| `waste_reports.status` | WasteReportStatus | pending, under_review, resolved, rejected |
+| `collection_requests.status` | CollectionRequestStatus | pending, scheduled, assigned, in_progress, completed, cancelled |
+| `collection_requests.preferred_time` | TimeSlot | morning, afternoon, evening |
+| `collectors.availability_status` | CollectorAvailability | available, on_duty, off_duty, on_leave |
+| `collectors.verification_status` | VerificationStatus | pending, verified, rejected |
+| `vehicles.vehicle_type` | VehicleType | van, truck, pickup, rickshaw_van, electric_cart |
+| `vehicles.current_status` | VehicleStatus | available, in_service, maintenance, retired |
+| `collections.collection_status` | CollectionStatus | scheduled, en_route, collected, delivered, failed, cancelled |
+| `waste_tracking.status` | TrackingStatus | assigned, en_route, arrived, collected, in_transit, delivered, processed |
+| `smart_bins.status` | SmartBinStatus | active, full, maintenance, offline, inactive |
+| `recycling_transactions.processing_status` | ProcessingStatus | received, sorting, processing, completed, rejected |
+| centres, organisations, waste banks `status` | RecordStatus | active, inactive, suspended |
+| `waste_bank_transactions.transaction_type` | BankTransactionType | deposit, withdrawal, adjustment, reversal |
+| `direction`, `rewards.transaction_type` | LedgerDirection | credit, debit |
+| `rewards.reward_type` | RewardType | collection, recycling, waste_report, cleanup_event, referral, redemption, adjustment |
+| `rewards.status` | RewardStatus | pending, approved, cancelled |
+| `reward_redemptions.status` | RedemptionStatus | pending, approved, fulfilled, rejected, cancelled |
+| `waste_transactions.transaction_type` | WasteTransactionType | collection, drop_off, sale, adjustment |
+| `user_notifications.type` | NotificationType | info, pickup, reward, complaint, system, alert |
+| `complaints.priority` / `status` | ComplaintPriority / ComplaintStatus | low, medium, high, urgent / open, in_progress, resolved, closed, rejected |
+| `cleanup_events.status` | CleanupEventStatus | draft, published, ongoing, completed, cancelled |
+| `cleanup_event_participants.status` | ParticipantStatus | registered, attended, cancelled, no_show |
+| `organizations.organization_type` | OrganizationType | ngo, business, government, school, community, recycler |
+| `organization_users.role` | OrganizationMemberRole | owner, admin, member |
+| units (`waste_items`, `waste_transactions`, categories) | WasteUnit | kg, item, liter |
+
+## Supporting tables
+
+The brief asked which supporting tables are needed. All seven are, for a correct relational design:
+
+| Table | Why it exists |
+| --- | --- |
+| `cleanup_event_participants` | Many-to-many users ↔ events, with registration status. Unique per (event, user). |
+| `organization_users` | Many-to-many users ↔ organisations, with the member's role. Unique per (organisation, user). |
+| `collector_vehicle_assignments` | Who drove which vehicle, when. A single `vehicle_id` on collectors would lose history. |
+| `waste_bank_transactions` | The money ledger behind `waste_banks` balances. |
+| `reward_redemptions` | What points were spent on and its fulfilment state; linked 1:1 to its debit in `rewards`. |
+| `smart_bin_readings` | Sensor history for fill-level trends and predictions. |
+| `waste_tracking` | Collection journey checkpoints (also model 17 in the brief). |
+
+## Table reference
+
+Generated from the live schema; after a migration, run `python docs/tools/gen_schema_doc.py docs/tables.tmp.md` and replace this section.
+
+### Users and access
+
+#### `users`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `name` | varchar(255) | no |  |  |
+| `email` | varchar(255) | no |  |  |
+| `phone` | varchar(30) | yes |  |  |
+| `email_verified_at` | timestamp | yes |  |  |
+| `password` | varchar(255) | no |  |  |
+| `status` | varchar(20) | no | `active` |  |
+| `last_login_at` | timestamp | yes |  |  |
+| `remember_token` | varchar(100) | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (status), unique (email), unique (phone)
+
+#### `roles`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `name` | varchar(100) | no |  |  |
+| `slug` | varchar(100) | no |  |  |
+| `description` | varchar(255) | yes |  |  |
+| `level` | smallint unsigned | no | `0` |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (level), unique (slug)
+
+#### `permissions`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `name` | varchar(150) | no |  |  |
+| `slug` | varchar(150) | no |  |  |
+| `group` | varchar(50) | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (group), unique (slug)
+
+#### `role_user`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `role_id` | bigint unsigned | no |  | PK; FK → `roles` (on delete cascade) |
+| `user_id` | bigint unsigned | no |  | PK; FK → `users` (on delete cascade) |
+| `assigned_at` | timestamp | no | `CURRENT_TIMESTAMP` |  |
+
+Indexes: (user_id)
+
+#### `permission_role`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `permission_id` | bigint unsigned | no |  | PK; FK → `permissions` (on delete cascade) |
+| `role_id` | bigint unsigned | no |  | PK; FK → `roles` (on delete cascade) |
+
+Indexes: (role_id)
+
+#### `personal_access_tokens`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `tokenable_type` | varchar(255) | no |  |  |
+| `tokenable_id` | bigint unsigned | no |  |  |
+| `name` | text | no |  |  |
+| `token` | varchar(64) | no |  |  |
+| `abilities` | text | yes |  |  |
+| `last_used_at` | timestamp | yes |  |  |
+| `expires_at` | timestamp | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (expires_at), (tokenable_type,tokenable_id), unique (token)
+
+### Addresses and waste catalogue
+
+#### `addresses`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
+| `address_type` | varchar(20) | no | `home` |  |
+| `division` | varchar(50) | no |  |  |
+| `district` | varchar(60) | no |  |  |
+| `upazila` | varchar(60) | yes |  |  |
+| `area` | varchar(100) | yes |  |  |
+| `street_address` | varchar(255) | no |  |  |
+| `postal_code` | varchar(20) | yes |  |  |
+| `latitude` | decimal(10,7) | yes |  |  |
+| `longitude` | decimal(10,7) | yes |  |  |
+| `is_default` | tinyint(1) | no | `0` |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (division,district), (latitude,longitude), (user_id,is_default)
+
+#### `waste_categories`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `name` | varchar(100) | no |  |  |
+| `slug` | varchar(120) | no |  |  |
+| `description` | text | yes |  |  |
+| `icon` | varchar(50) | yes |  |  |
+| `unit` | varchar(10) | no | `kg` |  |
+| `is_recyclable` | tinyint(1) | no | `1` |  |
+| `is_biodegradable` | tinyint(1) | no | `0` |  |
+| `points_per_unit` | decimal(8,2) | no | `0.00` |  |
+| `is_active` | tinyint(1) | no | `1` |  |
+| `sort_order` | smallint unsigned | no | `0` |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (is_active), (is_biodegradable), (is_recyclable), unique (name), unique (slug)
+
+#### `waste_items`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `waste_category_id` | bigint unsigned | no |  | FK → `waste_categories` (on delete restrict) |
+| `name` | varchar(120) | no |  |  |
+| `description` | text | yes |  |  |
+| `unit` | varchar(10) | no | `kg` |  |
+| `estimated_price` | decimal(10,2) | no | `0.00` | BDT per unit |
+| `is_recyclable` | tinyint(1) | no | `1` |  |
+| `is_active` | tinyint(1) | no | `1` |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (is_active,waste_category_id), unique (waste_category_id,name)
+
+#### `waste_reports`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
+| `address_id` | bigint unsigned | yes |  | FK → `addresses` (on delete set null) |
+| `waste_category_id` | bigint unsigned | yes |  | FK → `waste_categories` (on delete restrict) |
+| `title` | varchar(150) | no |  |  |
+| `description` | text | yes |  |  |
+| `image_path` | varchar(255) | yes |  |  |
+| `latitude` | decimal(10,7) | yes |  |  |
+| `longitude` | decimal(10,7) | yes |  |  |
+| `status` | varchar(20) | no | `pending` |  |
+| `reported_at` | datetime | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (latitude,longitude), (status,reported_at), (user_id,reported_at)
+
+### Collection
+
+#### `collection_requests`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `request_code` | varchar(30) | no |  |  |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
+| `address_id` | bigint unsigned | no |  | FK → `addresses` (on delete restrict) |
+| `requested_date` | date | no |  |  |
+| `preferred_time` | varchar(20) | yes |  |  |
+| `status` | varchar(20) | no | `pending` |  |
+| `notes` | text | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (status,requested_date), (user_id,status), unique (request_code)
+
+#### `collectors`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
+| `employee_code` | varchar(30) | no |  |  |
+| `availability_status` | varchar(20) | no | `off_duty` |  |
+| `verification_status` | varchar(20) | no | `pending` |  |
+| `joining_date` | date | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (availability_status), (verification_status), unique (employee_code), unique (user_id)
+
+#### `vehicles`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `vehicle_code` | varchar(30) | no |  |  |
+| `registration_number` | varchar(40) | no |  |  |
+| `vehicle_type` | varchar(20) | no |  |  |
+| `capacity` | decimal(10,2) | no |  | kg |
+| `current_status` | varchar(20) | no | `available` |  |
+| `current_latitude` | decimal(10,7) | yes |  |  |
+| `current_longitude` | decimal(10,7) | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (current_status), (vehicle_type), unique (registration_number), unique (vehicle_code)
+
+#### `collector_vehicle_assignments`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `collector_id` | bigint unsigned | no |  | FK → `collectors` (on delete restrict) |
+| `vehicle_id` | bigint unsigned | no |  | FK → `vehicles` (on delete restrict) |
+| `assigned_at` | datetime | no |  |  |
+| `released_at` | datetime | yes |  |  |
+| `notes` | varchar(255) | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (collector_id,released_at), (vehicle_id,released_at)
+
+#### `collections`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `collection_request_id` | bigint unsigned | no |  | FK → `collection_requests` (on delete restrict) |
+| `collector_id` | bigint unsigned | no |  | FK → `collectors` (on delete restrict) |
+| `vehicle_id` | bigint unsigned | yes |  | FK → `vehicles` (on delete restrict) |
+| `actual_collection_date` | datetime | yes |  |  |
+| `actual_weight` | decimal(10,2) | yes |  | kg |
+| `collection_status` | varchar(20) | no | `scheduled` |  |
+| `notes` | text | yes |  |  |
+| `proof_image_path` | varchar(255) | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (collection_status,actual_collection_date), (collector_id,collection_status)
+
+#### `waste_tracking`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `collection_id` | bigint unsigned | no |  | FK → `collections` (on delete cascade) |
+| `status` | varchar(20) | no |  |  |
+| `latitude` | decimal(10,7) | yes |  |  |
+| `longitude` | decimal(10,7) | yes |  |  |
+| `location_description` | varchar(255) | yes |  |  |
+| `recorded_at` | datetime | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (collection_id,recorded_at)
+
+#### `smart_bins`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `bin_code` | varchar(30) | no |  |  |
+| `waste_category_id` | bigint unsigned | yes |  | FK → `waste_categories` (on delete restrict) |
+| `address_id` | bigint unsigned | yes |  | FK → `addresses` (on delete set null) |
+| `latitude` | decimal(10,7) | no |  |  |
+| `longitude` | decimal(10,7) | no |  |  |
+| `capacity` | decimal(8,2) | no |  | litres |
+| `current_fill_percentage` | tinyint unsigned | no | `0` |  |
+| `status` | varchar(20) | no | `active` |  |
+| `last_sensor_update` | datetime | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (latitude,longitude), (status), (status,current_fill_percentage), unique (bin_code)
+
+#### `smart_bin_readings`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `fill_percentage` | tinyint unsigned | no |  |  |
+| `battery_level` | tinyint unsigned | yes |  |  |
+| `temperature` | decimal(5,2) | yes |  | degrees C |
+| `recorded_at` | datetime | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+
+Indexes: (smart_bin_id,recorded_at)
+
+### Recycling, waste bank and rewards
+
+#### `recycling_centers`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `name` | varchar(150) | no |  |  |
+| `registration_number` | varchar(60) | no |  |  |
+| `address_id` | bigint unsigned | yes |  | FK → `addresses` (on delete set null) |
+| `manager_id` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `contact_person` | varchar(120) | no |  |  |
+| `phone` | varchar(30) | no |  |  |
+| `email` | varchar(255) | yes |  |  |
+| `latitude` | decimal(10,7) | yes |  |  |
+| `longitude` | decimal(10,7) | yes |  |  |
+| `processing_capacity` | decimal(12,2) | no | `0.00` | kg per day |
+| `status` | varchar(20) | no | `active` |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (latitude,longitude), (status), unique (registration_number)
+
+#### `recycling_transactions`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `recycling_center_id` | bigint unsigned | no |  | FK → `recycling_centers` (on delete restrict) |
+| `collection_id` | bigint unsigned | yes |  | FK → `collections` (on delete restrict) |
+| `waste_category_id` | bigint unsigned | no |  | FK → `waste_categories` (on delete restrict) |
+| `received_weight` | decimal(10,2) | no |  | kg |
+| `recycled_weight` | decimal(10,2) | no | `0.00` | kg |
+| `rejected_weight` | decimal(10,2) | no | `0.00` | kg |
+| `processing_status` | varchar(20) | no | `received` |  |
+| `transaction_date` | datetime | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (processing_status,transaction_date), (recycling_center_id,transaction_date)
+
+#### `waste_banks`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
+| `current_balance` | decimal(12,2) | no | `0.00` | BDT |
+| `total_deposited` | decimal(12,2) | no | `0.00` |  |
+| `total_redeemed` | decimal(12,2) | no | `0.00` |  |
+| `status` | varchar(20) | no | `active` |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (status), unique (user_id)
+
+#### `waste_bank_transactions`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `waste_bank_id` | bigint unsigned | no |  | FK → `waste_banks` (on delete restrict) |
+| `transaction_type` | varchar(20) | no |  |  |
+| `direction` | varchar(10) | no |  | credit | debit |
+| `amount` | decimal(12,2) | no |  |  |
+| `balance_after` | decimal(12,2) | no |  |  |
+| `collection_id` | bigint unsigned | yes |  | FK → `collections` (on delete restrict) |
+| `description` | varchar(255) | yes |  |  |
+| `transacted_at` | datetime | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+
+Indexes: (waste_bank_id,transacted_at)
+
+#### `rewards`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
+| `collection_id` | bigint unsigned | yes |  | FK → `collections` (on delete set null) |
+| `reward_type` | varchar(20) | no |  |  |
+| `points` | int unsigned | no |  |  |
+| `description` | varchar(255) | yes |  |  |
+| `transaction_type` | varchar(10) | no |  | credit | debit |
+| `status` | varchar(20) | no | `approved` |  |
+| `awarded_at` | datetime | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (user_id,awarded_at), (user_id,status,transaction_type)
+
+#### `reward_redemptions`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
+| `reward_id` | bigint unsigned | yes |  | FK → `rewards` (on delete restrict) |
+| `points` | int unsigned | no |  |  |
+| `redeemed_for` | varchar(150) | no |  |  |
+| `status` | varchar(20) | no | `pending` |  |
+| `requested_at` | datetime | no |  |  |
+| `fulfilled_at` | datetime | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (user_id,status), unique (reward_id)
+
+#### `waste_transactions`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
+| `waste_category_id` | bigint unsigned | no |  | FK → `waste_categories` (on delete restrict) |
+| `waste_item_id` | bigint unsigned | yes |  | FK → `waste_items` (on delete set null) |
+| `collection_id` | bigint unsigned | yes |  | FK → `collections` (on delete restrict) |
+| `quantity` | decimal(10,2) | no |  |  |
+| `unit` | varchar(10) | no | `kg` |  |
+| `transaction_type` | varchar(20) | no |  |  |
+| `transaction_date` | datetime | no |  |  |
+| `notes` | text | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (user_id,transaction_date), (waste_category_id,transaction_date)
+
+### Communication and community
+
+#### `user_notifications`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
+| `title` | varchar(150) | no |  |  |
+| `message` | text | no |  |  |
+| `type` | varchar(20) | no | `info` |  |
+| `data` | json | yes |  |  |
+| `read_at` | datetime | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (user_id,created_at), (user_id,read_at)
+
+#### `complaints`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
+| `collection_request_id` | bigint unsigned | yes |  | FK → `collection_requests` (on delete set null) |
+| `subject` | varchar(150) | no |  |  |
+| `description` | text | no |  |  |
+| `image_path` | varchar(255) | yes |  |  |
+| `priority` | varchar(10) | no | `medium` |  |
+| `status` | varchar(20) | no | `open` |  |
+| `resolution_notes` | text | yes |  |  |
+| `resolved_at` | datetime | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (status,priority), (user_id,status)
+
+#### `organizations`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `name` | varchar(150) | no |  |  |
+| `organization_type` | varchar(20) | no |  |  |
+| `registration_number` | varchar(60) | yes |  |  |
+| `contact_person` | varchar(120) | yes |  |  |
+| `email` | varchar(255) | yes |  |  |
+| `phone` | varchar(30) | yes |  |  |
+| `address_id` | bigint unsigned | yes |  | FK → `addresses` (on delete set null) |
+| `description` | text | yes |  |  |
+| `status` | varchar(20) | no | `active` |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (organization_type), (status), unique (email), unique (registration_number)
+
+#### `organization_users`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `organization_id` | bigint unsigned | no |  | FK → `organizations` (on delete cascade) |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
+| `role` | varchar(20) | no | `member` |  |
+| `joined_at` | datetime | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (user_id), unique (organization_id,user_id)
+
+#### `cleanup_events`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `organization_id` | bigint unsigned | yes |  | FK → `organizations` (on delete set null) |
+| `title` | varchar(150) | no |  |  |
+| `description` | text | yes |  |  |
+| `location` | varchar(255) | no |  |  |
+| `latitude` | decimal(10,7) | yes |  |  |
+| `longitude` | decimal(10,7) | yes |  |  |
+| `event_date` | date | no |  |  |
+| `start_time` | time | no |  |  |
+| `end_time` | time | yes |  |  |
+| `participant_limit` | int unsigned | yes |  |  |
+| `status` | varchar(20) | no | `draft` |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+| `deleted_at` | timestamp | yes |  |  |
+
+Indexes: (status,event_date)
+
+#### `cleanup_event_participants`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `cleanup_event_id` | bigint unsigned | no |  | FK → `cleanup_events` (on delete cascade) |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
+| `status` | varchar(20) | no | `registered` |  |
+| `registered_at` | datetime | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+| `updated_at` | timestamp | yes |  |  |
+
+Indexes: (user_id), unique (cleanup_event_id,user_id)
+
+### Security
+
+#### `audit_logs`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `action` | varchar(50) | no |  |  |
+| `entity_type` | varchar(100) | no |  |  |
+| `entity_id` | bigint unsigned | yes |  |  |
+| `old_values` | json | yes |  |  |
+| `new_values` | json | yes |  |  |
+| `ip_address` | varchar(45) | yes |  |  |
+| `user_agent` | varchar(500) | yes |  |  |
+| `created_at` | datetime | no | `CURRENT_TIMESTAMP` |  |
+
+Indexes: (action,created_at), (entity_type,entity_id), (user_id,created_at)
