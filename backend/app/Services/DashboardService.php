@@ -21,6 +21,7 @@ class DashboardService
             'user' => [
                 'role' => $user->primaryRole()?->slug,
                 'member_since' => $user->created_at?->toIso8601String(),
+                'email_verified' => $user->hasVerifiedEmail(),
             ],
             'waste_categories' => [
                 'active' => WasteCategory::active()->count(),

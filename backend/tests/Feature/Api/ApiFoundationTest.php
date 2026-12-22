@@ -69,7 +69,7 @@ class ApiFoundationTest extends TestCase
 
     public function test_planned_modules_answer_501_instead_of_fake_data(): void
     {
-        $this->withTokenFor($this->userWithRole(RoleSlug::Resident));
+        $this->withTokenFor($this->userWithRole(RoleSlug::Admin));
 
         foreach (['pickup-requests', 'collection-agents', 'recycling-centers', 'recycling-records', 'rewards', 'notifications', 'feedback'] as $module) {
             $this->getJson("/api/v1/{$module}")

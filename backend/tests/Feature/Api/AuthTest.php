@@ -4,8 +4,10 @@ namespace Tests\Feature\Api;
 
 use App\Enums\RoleSlug;
 use App\Models\User;
+use App\Notifications\VerifyEmailNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
@@ -18,6 +20,7 @@ class AuthTest extends TestCase
         return array_merge([
             'name' => 'Amina Rahman',
             'email' => 'amina@example.com',
+            'phone' => '+880 1711-000000',
             'password' => 'GreenCity2026',
             'password_confirmation' => 'GreenCity2026',
         ], $overrides);
@@ -25,11 +28,16 @@ class AuthTest extends TestCase
 
     public function test_a_resident_can_register_and_receives_a_token(): void
     {
+        Notification::fake();
+
         $response = $this->postJson('/api/v1/auth/register', $this->registrationPayload())
             ->assertCreated()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.user.email', 'amina@example.com')
+            ->assertJsonPath('message', 'Registration successful. Please check your email to verify your address.')
             ->assertJsonPath('data.user.role', 'resident')
+            ->assertJsonPath('data.user.phone', '+8801711000000')
+            ->assertJsonPath('data.user.email_verified', false)
             ->assertJsonPath('data.token_type', 'Bearer')
             ->assertJsonStructure(['success', 'message', 'data' => ['user' => ['id', 'name', 'roles', 'permissions'], 'token', 'expires_at'], 'meta']);
 
@@ -38,6 +46,7 @@ class AuthTest extends TestCase
         $this->assertNotSame('GreenCity2026', $user->getRawOriginal('password'));
         $this->assertTrue($user->hasRole(RoleSlug::Resident));
         $this->assertStringNotContainsString('password', $response->getContent());
+        Notification::assertSentToTimes($user, VerifyEmailNotification::class, 1);
 
         // The returned token works.
         $this->withToken($response->json('data.token'))->getJson('/api/v1/auth/user')->assertOk();
@@ -60,7 +69,27 @@ class AuthTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonPath('success', false)
             ->assertJsonPath('message', 'The given data was invalid.')
-            ->assertJsonValidationErrors(['name', 'email', 'password']);
+            ->assertJsonValidationErrors(['name', 'email', 'phone', 'password']);
+    }
+
+    public function test_registration_rejects_weak_passwords_and_invalid_phones(): void
+    {
+        $this->postJson('/api/v1/auth/register', $this->registrationPayload([
+            'phone' => '12ab',
+            'password' => 'alllowercase1',
+            'password_confirmation' => 'alllowercase1',
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['phone', 'password']);
+    }
+
+    public function test_registration_rejects_a_duplicate_phone_in_any_format(): void
+    {
+        User::factory()->create(['phone' => '+8801711000000']);
+
+        $this->postJson('/api/v1/auth/register', $this->registrationPayload(['phone' => '+880 (1711) 000-000']))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.phone.0', 'An account with this phone number already exists.');
     }
 
     public function test_registration_rejects_a_duplicate_email_case_insensitively(): void
@@ -78,6 +107,7 @@ class AuthTest extends TestCase
 
         $this->postJson('/api/v1/auth/login', ['email' => 'Amina@Example.com', 'password' => 'GreenCity2026'])
             ->assertOk()
+            ->assertJsonPath('message', 'Login successful')
             ->assertJsonPath('data.user.id', $user->id)
             ->assertJsonPath('data.user.role', 'resident');
 
@@ -146,7 +176,10 @@ class AuthTest extends TestCase
         $this->withTokenFor($admin)->getJson('/api/v1/auth/user')
             ->assertOk()
             ->assertJsonPath('data.id', $admin->id)
+            ->assertJsonPath('message', 'Authenticated user retrieved')
             ->assertJsonPath('data.role', 'admin')
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.email_verified', true)
             ->assertJsonFragment(['users.manage'])
             ->assertJsonMissingPath('data.password')
             ->assertJsonMissingPath('data.remember_token');
@@ -157,7 +190,10 @@ class AuthTest extends TestCase
         $user = $this->userWithRole(RoleSlug::Resident);
         $token = $user->createToken('test')->plainTextToken;
 
-        $this->withToken($token)->postJson('/api/v1/auth/logout')->assertOk()->assertJsonPath('success', true);
+        $this->withToken($token)->postJson('/api/v1/auth/logout')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'Logged out successfully');
         $this->assertSame(0, PersonalAccessToken::count());
 
         $this->forgetAuthenticatedUser();

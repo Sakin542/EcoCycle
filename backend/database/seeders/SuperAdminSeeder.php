@@ -19,7 +19,7 @@ class SuperAdminSeeder extends Seeder
         $config = config('ecocycle.super_admin');
 
         if (blank($config['email']) || blank($config['password'])) {
-            $this->command?->warn('SUPER_ADMIN_EMAIL or SUPER_ADMIN_PASSWORD is not set; skipping Super Admin.');
+            $this->command?->warn('SUPER_ADMIN_EMAIL or SUPER_ADMIN_PASSWORD is not set; skipping Super Admin (optional).');
 
             return;
         }

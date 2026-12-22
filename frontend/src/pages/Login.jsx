@@ -36,7 +36,7 @@ export default function Login() {
     setLoading(true)
     try {
       const data = await login(form.email.trim(), form.password, form.remember)
-      signIn({ ...data.user, role: data.user.role || form.role || 'citizen' })
+      signIn({ ...data.user, role: data.user.role || 'citizen' }, data.token)
       navigate('/dashboard')
     } catch (err) {
       setFormError(err.message)

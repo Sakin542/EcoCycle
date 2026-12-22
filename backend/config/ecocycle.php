@@ -9,6 +9,9 @@ return [
 
     'api_version' => 'v1',
 
+    // Base URL of the React app; email links (verify, reset password) point here.
+    'frontend_app_url' => rtrim((string) env('FRONTEND_APP_URL', 'http://localhost:5173'), '/'),
+
     'frontend_urls' => array_values(array_filter(array_map(
         'trim',
         explode(',', (string) env('FRONTEND_URLS', 'http://localhost:5173,http://127.0.0.1:5173'))
@@ -18,18 +21,25 @@ return [
         // Minutes a token issued by login/register/refresh stays valid.
         'token_ttl' => (int) env('AUTH_TOKEN_TTL', 1440),
         // Minutes a token stays valid when the user logs in with "remember me".
-        'remember_token_ttl' => (int) env('AUTH_REMEMBER_TOKEN_TTL', 43200),
+        'remember_token_ttl' => (int) env('AUTH_REMEMBER_TOKEN_TTL', 10080),
+        // Minutes an email verification link stays valid.
+        'verification_link_ttl' => (int) env('VERIFICATION_LINK_TTL', 60),
     ],
 
     'rate_limits' => [
         'api' => (int) env('API_RATE_LIMIT', 60),
         'auth' => (int) env('AUTH_RATE_LIMIT', 5),
+        'verification' => (int) env('VERIFICATION_RATE_LIMIT', 6),
+        'password_reset' => (int) env('PASSWORD_RESET_RATE_LIMIT', 5),
     ],
 
     'pagination' => [
         'default_per_page' => 15,
         'max_per_page' => 100,
     ],
+
+    // Local-only test accounts (DevelopmentUserSeeder).
+    'dev_seed_password' => env('DEV_SEED_PASSWORD'),
 
     'super_admin' => [
         'name' => env('SUPER_ADMIN_NAME', 'EcoCycle Super Admin'),

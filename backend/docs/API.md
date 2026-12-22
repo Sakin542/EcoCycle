@@ -1,13 +1,26 @@
 # EcoCycle API v1 Reference
 
-Base URL (local): `http://127.0.0.1:8000/api/v1`
+Base URL (local): `http://127.0.0.1:8080/api/v1`
 
 ## Conventions
 
 **Authentication.** Protected endpoints need `Authorization: Bearer <token>`. Tokens come
-from `register`, `login` and `refresh`. They expire after 24 hours, or 30 days with
+from `register`, `login` and `refresh`. They expire after 24 hours, or 7 days with
 `remember: true` (`AUTH_TOKEN_TTL` / `AUTH_REMEMBER_TOKEN_TTL`). Suspended accounts get `403`
 even with a valid token.
+
+**Access levels**, marked on each endpoint below:
+
+| Mark | Meaning |
+| --- | --- |
+| Public | No token |
+| Token | Signed in, active account (email may be unverified) |
+| Verified | Signed in, active, **email verified**; otherwise `403 "Your email address is not verified."` |
+| `perm` | Also needs that permission (`a \| b` = either). Super Admin has every permission |
+
+**CORS.** Browsers may call the API from the origins in `FRONTEND_URLS`
+(default `http://localhost:5173`, `http://127.0.0.1:5173`). Auth uses the `Authorization`
+header, not cookies, so requests need no credentials mode or CSRF token.
 
 **Headers.** Send `Content-Type: application/json`. Responses are always JSON.
 
@@ -40,7 +53,7 @@ prefix `-` for descending, e.g. `-created_at`), plus the filters listed per endp
 `errors` appears only for validation failures (422).
 
 | Status | Meaning |
-|---|---|
+| --- | --- |
 | 200 / 201 | OK / created |
 | 401 | Missing, invalid or expired token: `"Unauthenticated."` |
 | 403 | Signed in but not allowed, or account suspended |
@@ -52,8 +65,10 @@ prefix `-` for descending, e.g. `-created_at`), plus the filters listed per endp
 | 501 | Module planned but not built yet |
 | 503 | Health check: database unreachable |
 
-**Rate limits.** 60 requests/minute per user (or per IP when signed out). `register` and
-`login`: 5 attempts/minute per email + IP.
+**Rate limits.** 60 requests/minute per user (or per IP when signed out). `register`,
+`login` and `PUT /auth/password`: 5/minute per email + IP. Verification emails and link
+checks: 6/minute per user. `forgot-password` / `reset-password`: 5/minute per email + IP, and
+at most one reset email per address per minute.
 
 ---
 
@@ -73,87 +88,150 @@ Public. Checks that the API and database are up.
 
 ## Auth
 
-### `POST /auth/register`
+### `POST /auth/register` · Public
 
-Public, rate limited. Creates a **Resident** account and signs it in.
+Creates a **Resident** account, signs it in and emails a verification link.
 
 | Field | Rules |
-|---|---|
-| `name` | required, 2–120 chars |
-| `email` | required, valid email, unique (case-insensitive) |
-| `password` | required, min 8, letters and numbers |
-| `password_confirmation` | required, must match `password` |
-| `phone` | optional, 7–30 digits/spaces/`+-()`, unique |
+| --- | --- |
+| `name` | required, 2-120 chars |
+| `email` | required, valid, unique (case-insensitive) |
+| `phone` | required, optional `+` then 7-15 digits; spaces, dashes and brackets are stripped; unique |
+| `password` | required, min 8, upper- and lowercase letters and a number |
+| `password_confirmation` | required, must match |
 | `device_name` | optional, labels the token (e.g. "Chrome on Windows") |
 
-A `role` field is **ignored**: public sign-up cannot choose a role. Admins grant other roles.
+A `role` field is **ignored**: public sign-up can never choose a role.
 
 `201`
 ```json
 {
   "success": true,
-  "message": "Account created successfully",
+  "message": "Registration successful. Please check your email to verify your address.",
   "data": {
     "user": {
-      "id": 1, "name": "Amina Rahman", "email": "amina@example.com", "phone": null,
+      "id": 1, "name": "Amina Rahman", "email": "amina@example.com", "phone": "+8801711000000",
       "status": "active", "role": "resident",
       "roles": [ { "slug": "resident", "name": "Resident" } ],
-      "permissions": [],
-      "email_verified_at": null, "last_login_at": "2026-12-22T20:31:29+00:00",
-      "created_at": "2026-12-22T20:31:29+00:00", "updated_at": "2026-12-22T20:31:29+00:00"
+      "permissions": ["collections.view-own", "feedback.create", "impact.view-own", "pickups.create", "profile.manage", "rewards.view-own"],
+      "email_verified": false, "email_verified_at": null,
+      "last_login_at": "2026-12-23T10:00:00+00:00",
+      "created_at": "2026-12-23T10:00:00+00:00", "updated_at": "2026-12-23T10:00:00+00:00"
     },
     "token": "1|Xb3...",
     "token_type": "Bearer",
-    "expires_at": "2026-12-23T20:31:29+00:00"
+    "expires_at": "2026-12-24T10:00:00+00:00"
   },
   "meta": null
 }
 ```
-Errors: `422` (validation, e.g. email taken), `429`.
+Errors: `422` (validation, email or phone taken), `429`.
 
-### `POST /auth/login`
-
-Public, rate limited.
+### `POST /auth/login` · Public
 
 | Field | Rules |
-|---|---|
+| --- | --- |
 | `email` | required |
 | `password` | required |
-| `remember` | optional boolean: 30-day token instead of 24-hour |
+| `remember` | optional boolean: 7-day token instead of 24-hour |
 | `device_name` | optional |
 
-`200`: same `data` shape as register.
-Errors: `422` with `errors.email: ["These credentials do not match our records."]` (identical
-for unknown email and wrong password), `403` if suspended, `429`.
+`200` `"Login successful"`, same `data` shape as register. Unverified users can log in
+(`user.email_verified` is `false`); verified-only routes stay closed to them.
+Errors: `422` with `errors.email: ["These credentials do not match our records."]`, identical for
+an unknown email and a wrong password; `403` if suspended; `429`.
 
-### `GET /auth/user`
+### `POST /auth/logout` · Token
 
-Token required. Returns the signed-in user, including `roles` and `permissions`.
-Errors: `401`, `403` (suspended).
+Revokes the current token only. `200` `"Logged out successfully"`.
 
-### `POST /auth/refresh`
+### `POST /auth/logout-all` · Token
 
-Token required. Issues a new token with the same lifetime and revokes the one used for
-the call. Expired tokens cannot be refreshed: sign in again.
-`200`: same `data` shape as login. Errors: `401`, `403`.
+Revokes every token the user holds. `200`, `data: { "revoked_tokens": 3 }`.
 
-### `POST /auth/logout`
+### `GET /auth/user` · Token
 
-Token required. Revokes only the current token (other devices stay signed in).
-`200`: `{ "success": true, "message": "Signed out successfully", "data": null, "meta": null }`
+`200` `"Authenticated user retrieved"`, `data` is the user object above (with `role`, `roles`,
+`permissions`, `status`, `email_verified`). Never includes password or token data.
+
+### `PATCH /auth/user` · Token · `profile.manage`
+
+Update your own `name` and/or `phone` (same rules as register). Email and role cannot be changed here.
+
+### `PUT /auth/password` · Token
+
+| Field | Rules |
+| --- | --- |
+| `current_password` | required, must be correct |
+| `password` | required, strong, confirmed, different from current |
+| `password_confirmation` | required |
+
+Signs out every other device. `422` if the current password is wrong.
+
+### `POST /auth/refresh` · Token
+
+New token with the same lifetime; the old one stops working immediately. Expired tokens cannot
+be refreshed (log in again).
+
+### `GET /auth/tokens` · Token
+
+Your active sessions: `[{ "id", "name", "current", "last_used_at", "expires_at", "created_at" }]`.
+Token values are never returned.
+
+### `DELETE /auth/tokens/{id}` · Token
+
+Revokes one of your sessions. Another user's token id answers `404`.
+
+### `POST /auth/email/verification-notification` · Token
+
+Sends (or re-sends) the verification email. If already verified, sends nothing and answers
+`200 "Your email address is already verified."` with `data.email_verified: true`.
+`503` if the mail server is unreachable, `429` after 6 per minute.
+
+### `GET /auth/email/verify/{id}/{hash}?expires=&signature=` · Public (signed)
+
+Called by the React page `/verify-email` with the values from the emailed link
+`http://localhost:5173/verify-email?id=&hash=&expires=&signature=`. No token needed.
+
+`200` `"Email verified successfully. Welcome to EcoCycle!"` (sends the Welcome email), or
+`"Your email address is already verified."` on a repeat visit.
+`403` if the signature is wrong or expired (60 minutes), or the email changed since the link was sent.
+
+### `POST /auth/forgot-password` · Public
+
+`{ "email": "amina@example.com" }`. Always `200`
+`"If an account exists for that email, a password reset link has been sent."`, whether or not
+the account exists. The email links to `http://localhost:5173/reset-password?token=&email=`.
+
+### `POST /auth/reset-password` · Public
+
+| Field | Rules |
+| --- | --- |
+| `token` | required, from the email link |
+| `email` | required, from the email link |
+| `password` | required, strong, confirmed |
+| `password_confirmation` | required |
+
+`200` and every existing token for the account is revoked. Tokens expire after 60 minutes and
+work once. `422` with `errors.email: ["This password reset link is invalid or has expired."]`
+for any bad token or email (one message, so emails can't be discovered).
 
 ---
 
 ## Users (administration)
 
-All require a token from an active account.
+All are **Verified** endpoints. Role-hierarchy rules come from `UserPolicy`.
+
+### `GET /roles` · `roles.assign`
+
+Every role with its level and permissions, highest first, for role-assignment screens.
 
 ### `GET /users`
 
 Permission `users.view`. Paginated.
 
 | Query | Values |
-|---|---|
+| --- | --- |
 | `search` | matches name or email |
 | `role` | role slug, e.g. `collection_agent` |
 | `status` | `active` or `suspended` |
@@ -188,14 +266,15 @@ Errors: `403`, `404`, `422` (unknown role slug).
 
 ## Waste categories
 
-All require a token.
+Reading is a **Token** endpoint (unverified users included). Writing is **Verified** and needs
+`waste-categories.manage`.
 
 ### `GET /waste-categories`
 
 Any signed-in user. Paginated; only active categories unless you can manage them.
 
 | Query | Values |
-|---|---|
+| --- | --- |
 | `search` | matches name or description |
 | `is_recyclable` | `true` / `false` |
 | `include_inactive` | `true` to include inactive (managers only; ignored otherwise) |
@@ -217,7 +296,7 @@ Inactive or deleted categories return `404` to users who cannot manage them.
 Permission `waste-categories.manage`. `201` on success.
 
 | Field | Rules |
-|---|---|
+| --- | --- |
 | `name` | required, 2–100 chars, unique (including deleted categories) |
 | `unit` | required: `kg`, `item` or `liter` |
 | `description` | optional, max 1000 |
@@ -250,7 +329,7 @@ Any signed-in user. Figures are computed from live data.
   "success": true,
   "message": "Dashboard data retrieved successfully",
   "data": {
-    "user": { "role": "resident", "member_since": "2026-12-22T20:31:29+00:00" },
+    "user": { "role": "resident", "member_since": "2026-12-22T20:31:29+00:00", "email_verified": true },
     "waste_categories": { "active": 7 }
   },
   "meta": null
@@ -271,11 +350,18 @@ Users with `dashboard.view-system` (Admin, Super Admin) also get `data.system`:
 
 ## Planned modules
 
-These routes exist and require a token, but answer `501 Not Implemented` until each module
-is built:
+These routes exist and are permission-gated now, but answer `501 Not Implemented` until each
+module is built. All are **Verified** endpoints except `notifications` (Token).
 
-`GET /pickup-requests`, `/collection-agents`, `/recycling-centers`, `/recycling-records`,
-`/rewards`, `/notifications`, `/feedback`
+| Endpoint | Who gets through (others get 403) |
+| --- | --- |
+| `GET /pickup-requests` | `pickups.create` \| `pickups.view-assigned` \| `pickups.manage` (Resident, Agent, Admin) |
+| `GET /collection-agents` | `pickups.manage` (Admin) |
+| `GET /recycling-centers` | `recycling-centers.manage` \| `recycling-center.manage-own` (Admin, Manager) |
+| `GET /recycling-records` | `recycling-records.view` \| `reports.view` (Manager, Admin) |
+| `GET /rewards` | `rewards.view-own` \| `reports.view` (Resident, Admin) |
+| `GET /feedback` | `feedback.create` \| `reports.view` (Resident, Admin) |
+| `GET /notifications` | any signed-in user |
 
 ```json
 { "success": false, "message": "The Rewards module is not available yet. It is planned for a future release." }

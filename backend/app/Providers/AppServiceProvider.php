@@ -23,8 +23,8 @@ class AppServiceProvider extends ServiceProvider
         Model::shouldBeStrict(! $this->app->isProduction());
 
         Password::defaults(fn () => $this->app->isProduction()
-            ? Password::min(8)->letters()->numbers()->uncompromised()
-            : Password::min(8)->letters()->numbers());
+            ? Password::min(8)->mixedCase()->numbers()->uncompromised()
+            : Password::min(8)->mixedCase()->numbers());
 
         $this->configureRateLimiting();
     }
@@ -39,5 +39,14 @@ class AppServiceProvider extends ServiceProvider
         // without letting an attacker lock that account out from other IPs.
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(config('ecocycle.rate_limits.auth'))
             ->by(Str::lower((string) $request->input('email')).'|'.$request->ip()));
+
+        // Verification emails and link checks: per user when signed in, otherwise per IP.
+        RateLimiter::for('verification', fn (Request $request) => Limit::perMinute(config('ecocycle.rate_limits.verification'))
+            ->by('verify|'.($request->user()?->id ?: $request->ip())));
+
+        // Forgot/reset password, per email+IP. The password broker also allows
+        // only one reset email per address every 60 seconds (config/auth.php).
+        RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinute(config('ecocycle.rate_limits.password_reset'))
+            ->by('reset|'.Str::lower((string) $request->input('email')).'|'.$request->ip()));
     }
 }

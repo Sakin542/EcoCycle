@@ -1064,17 +1064,21 @@ npm install
 npm run dev
 ```
 
-### 3. Backend
+### 3. Backend (Docker)
+
+MySQL, phpMyAdmin, Mailpit and the Laravel API run with Docker Compose from the project root:
 
 ```bash
-cd backend
-composer install
-cp .env.example .env
-php artisan key:generate
-php artisan migrate
-php artisan db:seed
-php artisan serve
+cp backend/.env.example backend/.env
+docker compose run --rm --no-deps --entrypoint "" backend composer install
+docker compose run --rm --no-deps --entrypoint "" backend php artisan key:generate
+docker compose up -d          # migrations and seeders run automatically
+docker compose ps             # all four services should be up; mysql "healthy"
 ```
+
+The API is then at `http://127.0.0.1:8080/api/v1` (check `/api/v1/health`). To run Laravel on
+the host instead, start only the services (`docker compose up -d mysql phpmyadmin mailpit`)
+and run `php artisan serve --port=8080` in `backend/`. Full guide: [backend/README.md](backend/README.md).
 
 ### 4. Redis & Queue
 
@@ -1124,7 +1128,7 @@ uvicorn main:app --reload --port 8001
 <summary><b>Frontend</b> (<code>frontend/.env</code>)</summary>
 
 ```env
-VITE_API_URL=http://localhost:8000/api/v1
+VITE_API_URL=http://127.0.0.1:8080/api/v1
 ```
 
 > [!TIP]
@@ -1139,23 +1143,27 @@ VITE_API_URL=http://localhost:8000/api/v1
 APP_NAME=EcoCycle
 APP_ENV=local
 APP_DEBUG=true
-APP_URL=http://localhost:8000
+APP_URL=http://127.0.0.1:8080
 
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
-DB_PORT=3306
+DB_PORT=3307            # Docker MySQL (container port 3306)
 DB_DATABASE=ecocycle
 DB_USERNAME=root
-DB_PASSWORD=
+DB_PASSWORD=root123     # development only
 
-CACHE_STORE=redis
-QUEUE_CONNECTION=redis
+MAIL_MAILER=smtp
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025          # Mailpit
+MAIL_FROM_ADDRESS="noreply@ecocycle.local"
 
-REDIS_HOST=127.0.0.1
-REDIS_PORT=6379
-
-ML_SERVICE_URL=http://127.0.0.1:8001
+FRONTEND_APP_URL=http://localhost:5173
+FRONTEND_URLS=http://localhost:5173,http://127.0.0.1:5173
 ```
+
+Inside the backend container, `docker-compose.yml` overrides the hosts to `mysql:3306` and
+`mailpit:1025`. Every variable is documented in `backend/.env.example`. Redis
+(`CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`) and `ML_SERVICE_URL` come in later steps.
 
 </details>
 
@@ -1171,10 +1179,12 @@ ML_SERVICE_URL=http://127.0.0.1:8001
 | Service | Local address |
 | :-- | :-- |
 | **React** | `http://localhost:5173` |
-| **Laravel** | `http://localhost:8000` |
-| **ML Service** | `http://localhost:8001` |
-| **MySQL** | `localhost:3306` |
-| **Redis** | `localhost:6379` |
+| **Laravel API** | `http://127.0.0.1:8080/api/v1` |
+| **phpMyAdmin** | `http://127.0.0.1:8081` |
+| **Mailpit** (local email) | `http://127.0.0.1:8025` (SMTP `1025`) |
+| **MySQL** | `127.0.0.1:3307` |
+| **ML Service** | `http://localhost:8001` (planned) |
+| **Redis** | `localhost:6379` (planned) |
 
 </div>
 
@@ -1259,6 +1269,18 @@ flowchart TD
 ```
 
 EcoCycle can be containerized as **Frontend, Backend, MySQL, Redis, Nginx, ML Service, Queue Worker, Horizon** and **MQTT**.
+
+**Running today** (`docker-compose.yml`): `ecocycle-mysql` (MySQL 8.0), `ecocycle-phpmyadmin`,
+`ecocycle-mailpit` and `ecocycle-backend` (Laravel), on the `ecocycle-network` network with
+persistent `mysql-data` and `mailpit-data` volumes.
+
+```bash
+docker compose up -d                          # start
+docker compose ps                             # status
+docker compose logs -f backend                # follow logs
+docker compose exec backend php artisan test  # run Artisan / Composer inside the container
+docker compose down                           # stop (keeps data; never add -v in normal use)
+```
 
 ---
 

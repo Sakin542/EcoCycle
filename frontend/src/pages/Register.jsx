@@ -6,6 +6,8 @@ import AuthLayout, { Field, FormError, PasswordInput, SubmitButton, inputClass }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+const PHONE_RE = /^\+?[0-9]{7,15}$/ // same rule as the API
+
 const roles = [
   { value: 'citizen', label: 'Citizen', body: 'Report waste & recycle' },
   { value: 'collector', label: 'Collector', body: 'Manage pickups & routes' },
@@ -27,7 +29,7 @@ function passwordStrength(pw) {
 }
 
 export default function Register() {
-  const [form, setForm] = useState({ name: '', email: '', role: 'citizen', password: '', confirm: '', terms: false })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'citizen', password: '', confirm: '', terms: false })
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -46,6 +48,9 @@ export default function Register() {
     if (form.name.trim().length < 2) er.name = 'Please enter your full name.'
     if (!form.email.trim()) er.email = 'Please enter your email address.'
     else if (!EMAIL_RE.test(form.email)) er.email = 'That doesn’t look like a valid email address.'
+    const phoneDigits = form.phone.replace(/[\s\-().]/g, '')
+    if (!phoneDigits) er.phone = 'Please enter your phone number.'
+    else if (!PHONE_RE.test(phoneDigits)) er.phone = 'Enter a valid phone number, e.g. 01712345678 or +8801712345678.'
     if (form.password.length < 8) er.password = 'Use at least 8 characters.'
     else if (strength < 2) er.password = 'Add uppercase letters, numbers or symbols to strengthen it.'
     if (form.confirm !== form.password) er.confirm = 'Passwords don’t match.'
@@ -60,8 +65,9 @@ export default function Register() {
     if (!validate()) return
     setLoading(true)
     try {
-      const data = await register({ ...form, name: form.name.trim(), email: form.email.trim() })
-      signIn({ ...data.user, role: data.user.role || form.role || 'citizen' })
+      // The account is always created as a Resident; the role picker only personalises onboarding for now.
+      const data = await register({ ...form, name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() })
+      signIn({ ...data.user, role: data.user.role || form.role || 'citizen' }, data.token)
       navigate('/dashboard')
     } catch (err) {
       setFormError(err.message)
@@ -121,6 +127,21 @@ export default function Register() {
             />
           </Field>
         </div>
+
+        <Field label="Phone number" id="phone" error={errors.phone}>
+          <input
+            id="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="01712345678"
+            value={form.phone}
+            onChange={set('phone')}
+            aria-invalid={!!errors.phone}
+            aria-describedby={errors.phone ? 'phone-error' : undefined}
+            className={inputClass(errors.phone)}
+          />
+        </Field>
 
         <Field label="Password" id="password" error={errors.password}>
           <PasswordInput id="password" value={form.password} onChange={set('password')} error={errors.password} autoComplete="new-password" />
