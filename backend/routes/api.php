@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\API\AddressController;
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\CollectionAgentController;
 use App\Http\Controllers\API\DashboardController;
 use App\Http\Controllers\API\EmailVerificationController;
 use App\Http\Controllers\API\FeedbackController;
 use App\Http\Controllers\API\HealthController;
+use App\Http\Controllers\API\LocationController;
 use App\Http\Controllers\API\NotificationController;
 use App\Http\Controllers\API\PasswordController;
 use App\Http\Controllers\API\PickupRequestController;
@@ -35,6 +37,9 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
 
     Route::get('/health', [HealthController::class, 'index'])->name('health');
 
+    // Public reference data for address forms (divisions › districts › upazilas).
+    Route::get('/locations/bangladesh', [LocationController::class, 'bangladesh'])->name('locations.bangladesh');
+
     // --- Authentication (public) -------------------------------------------
     Route::prefix('auth')->name('auth.')->group(function () {
         Route::middleware('throttle:auth')->group(function () {
@@ -59,8 +64,6 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
 
             Route::middleware('active')->group(function () {
                 Route::get('/user', [AuthController::class, 'user'])->name('user');
-                Route::patch('/user', [ProfileController::class, 'update'])->middleware('permission:profile.manage')->name('user.update');
-                Route::put('/password', [PasswordController::class, 'change'])->middleware('throttle:auth')->name('password.change');
                 Route::post('/refresh', [AuthController::class, 'refresh'])->name('refresh');
                 Route::post('/logout-all', [AuthController::class, 'logoutEverywhere'])->name('logout-all');
                 Route::get('/tokens', [TokenController::class, 'index'])->name('tokens.index');
@@ -74,6 +77,11 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
 
     // --- Signed in, active: available before email verification -----------
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
+        // Own profile (STEP 06). Image uploads: POST with _method=PUT (multipart).
+        Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
+        Route::put('/profile', [ProfileController::class, 'update'])->middleware('permission:profile.manage')->name('profile.update');
+        Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:auth')->name('profile.password');
+
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('/waste-categories', [WasteCategoryController::class, 'index'])->name('waste-categories.index');
         Route::get('/waste-categories/{waste_category}', [WasteCategoryController::class, 'show'])->name('waste-categories.show');
@@ -82,6 +90,11 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
 
     // --- Signed in, active and email verified -------------------------------
     Route::middleware(['auth:sanctum', 'active', 'verified'])->group(function () {
+
+        // Own addresses (STEP 06); AddressPolicy enforces ownership.
+        Route::apiResource('addresses', AddressController::class);
+        Route::patch('/addresses/{address}/default', [AddressController::class, 'setDefault'])->name('addresses.default');
+        Route::get('/geocode/reverse', [LocationController::class, 'reverse'])->middleware('throttle:geocode')->name('geocode.reverse');
 
         // Administration: Admin, Super Admin
         Route::get('/roles', [RoleController::class, 'index'])->middleware('permission:roles.assign')->name('roles.index');

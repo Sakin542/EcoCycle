@@ -38,10 +38,15 @@ return [
             'report' => false,
         ],
 
+        // Served by Laravel at /media/{path} ('serve' => true), so no
+        // `storage:link` symlink is needed (symlinks break across Windows and
+        // Docker). Public visibility: files are readable without a signature;
+        // uploads through the route still require a server-signed URL.
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/media',
+            'serve' => true,
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

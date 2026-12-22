@@ -5,7 +5,6 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
-use App\Http\Requests\Profile\ChangePasswordRequest;
 use App\Http\Responses\ApiResponse;
 use App\Services\AuthService;
 use Illuminate\Http\JsonResponse;
@@ -27,12 +26,5 @@ class PasswordController extends Controller
         $this->auth->resetPassword($request->only('email', 'token', 'password', 'password_confirmation'));
 
         return ApiResponse::success(null, 'Your password has been reset. Please log in with your new password.');
-    }
-
-    public function change(ChangePasswordRequest $request): JsonResponse
-    {
-        $this->auth->changePassword($request->user(), $request->validated('password'));
-
-        return ApiResponse::success(null, 'Password changed. Other devices have been signed out.');
     }
 }

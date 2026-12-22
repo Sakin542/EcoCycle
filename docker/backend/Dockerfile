@@ -1,9 +1,12 @@
 # EcoCycle Laravel API - development image.
 FROM php:8.2-cli-bookworm
 
+# gd (JPEG/PNG/WebP): image handling for profile photos, and fake images in tests.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip curl libzip-dev libicu-dev \
-    && docker-php-ext-install pdo_mysql zip intl bcmath opcache \
+        libpng-dev libjpeg62-turbo-dev libwebp-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install pdo_mysql zip intl bcmath opcache gd \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

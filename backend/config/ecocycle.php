@@ -33,6 +33,14 @@ return [
         'password_reset' => (int) env('PASSWORD_RESET_RATE_LIMIT', 5),
     ],
 
+    // Reverse geocoding (OpenStreetMap Nominatim, server-side). Nominatim's policy
+    // requires a User-Agent that identifies the application; set a contact URL or
+    // address in production via GEOCODING_USER_AGENT.
+    'geocoding' => [
+        'reverse_url' => env('GEOCODING_REVERSE_URL', 'https://nominatim.openstreetmap.org/reverse'),
+        'user_agent' => env('GEOCODING_USER_AGENT', 'EcoCycle/1.0 (development)'),
+    ],
+
     'pagination' => [
         'default_per_page' => 15,
         'max_per_page' => 100,

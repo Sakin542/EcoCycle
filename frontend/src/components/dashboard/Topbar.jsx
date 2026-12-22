@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Logo } from '../icons'
 import DIcon from './DashIcons'
 
@@ -14,6 +14,11 @@ const initials = (name) =>
 export default function Topbar({ user, onMenu, onSignOut }) {
   const [open, setOpen] = useState(false)
   const menuRef = useRef(null)
+  const navigate = useNavigate()
+  const go = (path) => {
+    setOpen(false)
+    navigate(path)
+  }
 
   // close the profile menu on outside click or Escape
   useEffect(() => {
@@ -32,7 +37,8 @@ export default function Topbar({ user, onMenu, onSignOut }) {
     }
   }, [open])
 
-  const role = user.role ? user.role[0].toUpperCase() + user.role.slice(1) : 'User'
+  // API roles are slugs like recycling_center_manager: show them as words.
+  const role = user.role ? user.role.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()) : 'User'
 
   return (
     <header className="sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-ink/10 bg-cream/90 px-4 backdrop-blur-md sm:px-6">
@@ -68,9 +74,13 @@ export default function Topbar({ user, onMenu, onSignOut }) {
             aria-expanded={open}
             aria-haspopup="menu"
           >
-            <span className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-[#4E9A5B] to-forest font-semibold text-white ring-2 ring-white">
-              {initials(user.name || 'U')}
-            </span>
+            {user.profile_image_url ? (
+              <img src={user.profile_image_url} alt="" className="h-11 w-11 rounded-full object-cover ring-2 ring-white" />
+            ) : (
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-[#4E9A5B] to-forest font-semibold text-white ring-2 ring-white">
+                {initials(user.name || 'U')}
+              </span>
+            )}
             <span className="hidden text-left sm:block">
               <span className="block text-sm font-semibold capitalize text-ink">{user.name}</span>
               <span className="block text-xs text-ink/60">{role}</span>
@@ -84,11 +94,11 @@ export default function Topbar({ user, onMenu, onSignOut }) {
                 <p className="truncate text-sm font-semibold capitalize">{user.name}</p>
                 <p className="truncate text-xs text-ink/60">{user.email}</p>
               </div>
-              <button role="menuitem" className="flex w-full items-center gap-3 px-4 py-2.5 text-sm hover:bg-sage-50" onClick={() => setOpen(false)}>
+              <button role="menuitem" className="flex w-full items-center gap-3 px-4 py-2.5 text-sm hover:bg-sage-50" onClick={() => go('/dashboard/profile')}>
                 <DIcon name="user" className="h-4 w-4" /> Profile
               </button>
-              <button role="menuitem" className="flex w-full items-center gap-3 px-4 py-2.5 text-sm hover:bg-sage-50" onClick={() => setOpen(false)}>
-                <DIcon name="gear" className="h-4 w-4" /> Settings
+              <button role="menuitem" className="flex w-full items-center gap-3 px-4 py-2.5 text-sm hover:bg-sage-50" onClick={() => go('/dashboard/addresses')}>
+                <DIcon name="pin" className="h-4 w-4" /> My addresses
               </button>
               <button role="menuitem" className="flex w-full items-center gap-3 border-t border-ink/10 px-4 py-2.5 text-sm text-red-700 hover:bg-red-50" onClick={onSignOut}>
                 <DIcon name="logout" className="h-4 w-4" /> Log out

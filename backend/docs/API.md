@@ -66,7 +66,7 @@ prefix `-` for descending, e.g. `-created_at`), plus the filters listed per endp
 | 503 | Health check: database unreachable |
 
 **Rate limits.** 60 requests/minute per user (or per IP when signed out). `register`,
-`login` and `PUT /auth/password`: 5/minute per email + IP. Verification emails and link
+`login` and `PUT /profile/password`: 5/minute per email + IP. Verification emails and link
 checks: 6/minute per user. `forgot-password` / `reset-password`: 5/minute per email + IP, and
 at most one reset email per address per minute.
 
@@ -154,20 +154,6 @@ Revokes every token the user holds. `200`, `data: { "revoked_tokens": 3 }`.
 `200` `"Authenticated user retrieved"`, `data` is the user object above (with `role`, `roles`,
 `permissions`, `status`, `email_verified`). Never includes password or token data.
 
-### `PATCH /auth/user` · Token · `profile.manage`
-
-Update your own `name` and/or `phone` (same rules as register). Email and role cannot be changed here.
-
-### `PUT /auth/password` · Token
-
-| Field | Rules |
-| --- | --- |
-| `current_password` | required, must be correct |
-| `password` | required, strong, confirmed, different from current |
-| `password_confirmation` | required |
-
-Signs out every other device. `422` if the current password is wrong.
-
 ### `POST /auth/refresh` · Token
 
 New token with the same lifetime; the old one stops working immediately. Expired tokens cannot
@@ -215,6 +201,14 @@ the account exists. The email links to `http://localhost:5173/reset-password?tok
 `200` and every existing token for the account is revoked. Tokens expire after 60 minutes and
 work once. `422` with `errors.email: ["This password reset link is invalid or has expired."]`
 for any bad token or email (one message, so emails can't be discovered).
+
+---
+
+## Profile and addresses
+
+Own profile (`/profile`, `/profile/password`), saved addresses (`/addresses`), Bangladesh
+location data and reverse geocoding: see [profile-address-management.md](profile-address-management.md).
+These replace STEP 04's `PATCH /auth/user` and `PUT /auth/password`.
 
 ---
 
