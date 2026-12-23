@@ -4,13 +4,14 @@ namespace App\Services;
 
 use App\Enums\NotificationType;
 use App\Models\CollectionRequest;
+use App\Models\CollectionRoute;
 use App\Models\Notification;
 use App\Models\User;
 use App\Models\WasteReport;
 use App\Notifications\WorkflowUpdateNotification;
 
 /**
- * Sends STEP 09 (verification, cleanup) and STEP 10 (collection) notifications through the existing system: an
+ * Sends STEP 09 (verification, cleanup), STEP 10 (collection) and STEP 13 (route) notifications through the existing system: an
  * in-app row in user_notifications plus a queued email. Callers notify only after a real
  * state change has been committed, and the same event (same dedupe key) for the same user
  * and report is never sent twice within DEDUPE_MINUTES (double clicks, retried requests).
@@ -27,7 +28,7 @@ class WorkflowNotifier
      */
     public function send(
         ?User $recipient,
-        WasteReport|CollectionRequest $subject,
+        WasteReport|CollectionRequest|CollectionRoute $subject,
         string $event,
         string $headline,
         string $intro,
@@ -43,9 +44,11 @@ class WorkflowNotifier
             return;
         }
 
-        [$type, $reference, $title] = $subject instanceof CollectionRequest
-            ? ['collection_request', (string) $subject->request_code, $subject->request_type?->label() ?? 'Waste collection']
-            : ['waste_report', (string) $subject->reference_number, $subject->title];
+        [$type, $reference, $title] = match (true) {
+            $subject instanceof CollectionRequest => ['collection_request', (string) $subject->request_code, $subject->request_type?->label() ?? 'Waste collection'],
+            $subject instanceof CollectionRoute => ['collection_route', (string) $subject->route_code, $subject->name],
+            default => ['waste_report', (string) $subject->reference_number, $subject->title],
+        };
         $key = $dedupeKey ?? $event.(isset($data['cleanup_assignment_id']) ? ':'.$data['cleanup_assignment_id'] : '');
         $data = ['event' => $event, 'dedupe_key' => $key, 'subject' => $type, "{$type}_id" => $subject->id, 'reference_number' => $reference, 'path' => $path] + $data;
         if ($this->recentlySent($recipient, $key, $type, $subject->id)) {
@@ -56,7 +59,7 @@ class WorkflowNotifier
             'title' => "{$headline} {$reference}",
             'message' => ucfirst($intro).($reason ? " Note from the team: {$reason}" : ''),
             'type' => match (true) {
-                $type === 'collection_request' => NotificationType::Pickup,
+                $type === 'collection_request', $type === 'collection_route' => NotificationType::Pickup,
                 str_starts_with($event, 'cleanup') => NotificationType::Cleanup,
                 default => NotificationType::Report,
             },

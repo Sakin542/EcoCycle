@@ -50,6 +50,7 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 9. **Audit logging is automatic** for collection requests, collections, recycling centres and transactions, complaints and organisations (`RecordsAudit` trait): created/updated (old + new values of changed columns only)/deleted/restored, with the acting user, IP and user agent. Hidden attributes (passwords, tokens) are never logged. `audit_logs` is append-only.
 10. **Mass assignment is locked down.** Ownership (`user_id`), statuses set by staff, codes, balances and points are not `$fillable`; they are set explicitly by services. In non-production, strict mode turns any attempt into an exception.
 11. **Recycling centres have an optional `manager_id`**, linking the Recycling Center Manager account to the centre they run (not in the brief; needed for that role's permissions).
+12. **Routes group existing pickups (STEP 13).** `collection_route_stops` point at `collection_requests` and, once assigned, their `collections` run; a route never creates runs itself. `active_request_id` (UNIQUE, NULL once the route ends) keeps a pickup on one active route at most. `route_live_positions` keeps only the latest position per route (no history, not audited). See [collection-route-management.md](collection-route-management.md).
 
 ## Status values
 
@@ -69,6 +70,8 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 | `vehicle_fuel_logs.unit` | FuelUnit | litre, m3, kwh |
 | `vehicle_usage_logs.purpose` | UsagePurpose | collection, cleanup, maintenance, other |
 | `collections.collection_status` | CollectionStatus | scheduled, en_route, collected, delivered, failed, cancelled |
+| `collection_routes.status` | RouteStatus | draft, assigned, in_progress, completed, cancelled |
+| `collection_route_stops.status` / `stop_type` | RouteStopStatus / RouteStopType | pending, arrived, done, skipped / pickup (bin in STEP 16) |
 | `waste_tracking.status` | TrackingStatus | assigned, en_route, arrived, collected, in_transit, delivered, processed |
 | `smart_bins.status` | SmartBinStatus | active, full, maintenance, offline, inactive |
 | `recycling_transactions.processing_status` | ProcessingStatus | received, sorting, processing, completed, rejected |
@@ -490,6 +493,102 @@ Indexes: (collection_status,actual_collection_date), (collector_id,collection_st
 | `updated_at` | timestamp | yes | | |
 
 Indexes: (collection_id,recorded_at)
+
+#### `route_templates` (STEP 13)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `name` | varchar(120) | no |  | unique |
+| `weekdays` | json | no |  | ISO days 1–7 |
+| `pickup_time_slot_id` | bigint unsigned | yes |  | FK → `pickup_time_slots` (on delete set null) |
+| `preferred_collector_id` | bigint unsigned | yes |  | FK → `collectors` (on delete set null) |
+| `preferred_vehicle_id` | bigint unsigned | yes |  | FK → `vehicles` (on delete set null) |
+| `start_label` / `end_label` | varchar(150) | yes |  |  |
+| `start_latitude` … `end_longitude` | decimal(10,7) | yes |  |  |
+| `notes` | text | yes |  |  |
+| `is_active` | tinyint(1) | no | `1` |  |
+| `created_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (name), (is_active)
+
+#### `route_template_areas` (STEP 13)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `route_template_id` | bigint unsigned | no |  | FK → `route_templates` (on delete cascade) |
+| `district` | varchar(60) | no |  |  |
+| `upazila` | varchar(60) | yes |  | NULL = whole district |
+| `area` | varchar(120) | yes |  | NULL = every area |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: (route_template_id,district)
+
+#### `collection_routes` (STEP 13)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `route_code` | varchar(30) | no |  | unique, e.g. RT-20270105-4KQ2 |
+| `name` | varchar(120) | no |  |  |
+| `service_date` | date | no |  |  |
+| `pickup_time_slot_id` | bigint unsigned | yes |  | FK → `pickup_time_slots` (on delete set null); NULL = whole day |
+| `collector_id` | bigint unsigned | yes |  | FK → `collectors` (on delete restrict) |
+| `vehicle_id` | bigint unsigned | yes |  | FK → `vehicles` (on delete restrict) |
+| `route_template_id` | bigint unsigned | yes |  | FK → `route_templates` (on delete set null) |
+| `status` | varchar(15) | no | `draft` |  |
+| `start_label` … `end_longitude` | varchar / decimal(10,7) | yes |  |  |
+| `planned_start_at` | datetime | yes |  |  |
+| `planned_distance_km` | decimal(8,2) | yes |  | estimate |
+| `planned_minutes` | int unsigned | yes |  | estimate |
+| `assigned_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `assigned_at` / `started_at` / `completed_at` / `cancelled_at` | datetime | yes |  |  |
+| `cancellation_reason` | varchar(255) | yes |  |  |
+| `location_consent_at` | datetime | yes |  | collector agreed to share location |
+| `created_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `notes` | text | yes |  |  |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (route_code), (service_date,status), (collector_id,service_date), (vehicle_id,service_date), unique (route_template_id,service_date)
+
+#### `collection_route_stops` (STEP 13)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `collection_route_id` | bigint unsigned | no |  | FK → `collection_routes` (on delete cascade) |
+| `stop_type` | varchar(10) | no | `pickup` |  |
+| `collection_request_id` | bigint unsigned | yes |  | FK → `collection_requests` (on delete restrict) |
+| `collection_id` | bigint unsigned | yes |  | FK → `collections` (on delete set null) |
+| `active_request_id` | bigint unsigned | yes |  | unique; = request while the route is active |
+| `position` | smallint unsigned | no |  |  |
+| `latitude` / `longitude` | decimal(10,7) | yes |  | NULL = location missing |
+| `planned_arrival_at` | datetime | yes |  |  |
+| `service_minutes` | smallint unsigned | no | `6` |  |
+| `status` | varchar(10) | no | `pending` |  |
+| `arrived_at` / `finished_at` | datetime | yes |  |  |
+| `skip_reason` | varchar(255) | yes |  |  |
+| `notified_on_way_at` / `notified_near_at` | datetime | yes |  | resident told once |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (active_request_id), (collection_route_id,position), (collection_route_id,status), (collection_request_id)
+
+#### `route_live_positions` (STEP 13)
+
+One row per route: the collector's latest position only, deleted when sharing stops, the route ends, or after 2 hours.
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `collection_route_id` | bigint unsigned | no |  | unique; FK → `collection_routes` (on delete cascade) |
+| `latitude` / `longitude` | decimal(10,7) | no |  |  |
+| `accuracy_m` | decimal(8,1) | yes |  |  |
+| `recorded_at` | datetime | no |  |  |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (collection_route_id), (recorded_at)
 
 #### `smart_bins`
 

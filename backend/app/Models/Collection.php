@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CollectionStatus;
 use App\Enums\VerificationStatus;
 use App\Models\Concerns\RecordsAudit;
+use App\Services\Routing\RouteStopSync;
 use Database\Factories\CollectionFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -59,6 +60,16 @@ class Collection extends Model
             'proof_checks' => 'array',
             'verified_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // STEP 13: route stops follow their run (arrived, done, skipped, removed when it leaves the route).
+        static::updated(function (Collection $run) {
+            if ($run->wasChanged(['collection_status', 'collector_id', 'scheduled_date', 'pickup_time_slot_id'])) {
+                app(RouteStopSync::class)->runChanged($run);
+            }
+        });
     }
 
     public function collectionRequest(): BelongsTo

@@ -10,6 +10,7 @@ use App\Models\CollectionRequest;
 use App\Models\MissedPickupReport;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -198,8 +199,11 @@ class MissedPickupService
 
     public function imageUrl(MissedPickupReport $report): ?string
     {
-        return $report->image_path && Storage::disk('local')->exists($report->image_path)
-            ? Storage::disk('local')->temporaryUrl($report->image_path, now()->addMinutes(30))
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk('local');
+
+        return $report->image_path && $disk->exists($report->image_path)
+            ? $disk->temporaryUrl($report->image_path, now()->addMinutes(30))
             : null;
     }
 

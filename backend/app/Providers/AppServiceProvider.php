@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Contracts\ImageSimilarity;
+use App\Contracts\RouteDistanceCalculator;
 use App\Services\ImageSimilarity\NullImageSimilarity;
+use App\Services\Routing\StraightLineDistanceCalculator;
 use App\Services\VehicleBroadcaster;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +23,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(VehicleBroadcaster::class);
         // Duplicate detection's photo comparison (STEP 09). Swap for a pHash / embedding implementation later.
         $this->app->bind(ImageSimilarity::class, NullImageSimilarity::class);
+        // Route distances and times (STEP 13): a straight-line estimate. Swap for a road-network calculator later (STEP 39).
+        $this->app->bind(RouteDistanceCalculator::class, StraightLineDistanceCalculator::class);
     }
 
     public function boot(): void
@@ -79,6 +83,11 @@ class AppServiceProvider extends ServiceProvider
 
         // CSV exports and document download links (STEP 12), per user.
         RateLimiter::for('vehicle-exports', fn (Request $request) => Limit::perMinute(10)->by('ve|'.($request->user()?->id ?: $request->ip())));
+
+        // Collection routes (STEP 13): the collector's phone sends at most one position per 20 s, and
+        // route pages poll every 20–30 s. Both have their own per-user limits instead of `api`.
+        RateLimiter::for('route-positions', fn (Request $request) => Limit::perMinute((int) config('ecocycle.routes.position_rate_per_minute'))->by('rp|'.($request->user()?->id ?: $request->ip())));
+        RateLimiter::for('route-live', fn (Request $request) => Limit::perMinute((int) config('ecocycle.routes.live_rate_per_minute'))->by('rl|'.($request->user()?->id ?: $request->ip())));
 
         // Forgot/reset password, per email+IP. The password broker also allows
         // only one reset email per address every 60 seconds (config/auth.php).

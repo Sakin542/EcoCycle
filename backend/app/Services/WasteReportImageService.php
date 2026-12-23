@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\AnalyzeWasteReportImage;
 use App\Models\WasteReport;
 use App\Models\WasteReportImage;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -99,7 +100,10 @@ class WasteReportImageService
             return null;
         }
 
-        return Storage::disk(self::DISK)->temporaryUrl($image->file_path, now()->addMinutes(self::URL_TTL_MINUTES));
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk(self::DISK);
+
+        return $disk->temporaryUrl($image->file_path, now()->addMinutes(self::URL_TTL_MINUTES));
     }
 
     /** @return array{0: string, 1: string, 2: int, 3: int, 4: int} path, mime, bytes, width, height */

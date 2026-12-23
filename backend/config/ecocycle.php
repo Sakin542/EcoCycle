@@ -159,4 +159,33 @@ return [
         'file_link_minutes' => 10,
     ],
 
+    /*
+    | Collection routes (STEP 13). Distances and times are ESTIMATES: straight-line distance
+    | × road_factor, at average_speed_kmh, plus service_minutes per stop. They do not use real
+    | roads or traffic (a road-network calculator can replace RouteDistanceCalculator later).
+    | on_time_tolerance_minutes: an arrival this far outside the pickup slot still counts as on time.
+    | Live location (collector's phone browser only): positions older than position_max_age_seconds,
+    |   less accurate than position_max_accuracy_m or outside bangladesh_bounds are refused; one is
+    |   kept per route and deleted after position_retention_hours. Older than position_stale_minutes
+    |   shows "Location not updated recently". near_notice_minutes: the resident is told once.
+    */
+    'routes' => [
+        'road_factor' => (float) env('ROUTE_ROAD_FACTOR', 1.3),
+        'average_speed_kmh' => (float) env('ROUTE_AVERAGE_SPEED_KMH', 20),
+        'service_minutes' => (int) env('ROUTE_SERVICE_MINUTES', 6),
+        'max_stops' => (int) env('ROUTE_MAX_STOPS', 60),
+        'on_time_tolerance_minutes' => (int) env('ROUTE_ON_TIME_TOLERANCE_MINUTES', 10),
+        'position_min_interval_seconds' => 20,
+        'position_max_age_seconds' => (int) env('ROUTE_POSITION_MAX_AGE_SECONDS', 120),
+        'position_max_accuracy_m' => (int) env('ROUTE_POSITION_MAX_ACCURACY_M', 150),
+        'position_stale_minutes' => 3,
+        'position_retention_hours' => 2,
+        'near_notice_minutes' => 15,
+        // [south, west, north, east] around Bangladesh, with a small margin.
+        'bangladesh_bounds' => [20.5, 88.0, 26.7, 92.75],
+        // Per user, per minute. Separate from the general `api` limit (position updates and polling).
+        'position_rate_per_minute' => (int) env('ROUTE_POSITION_RATE_LIMIT', 10),
+        'live_rate_per_minute' => (int) env('ROUTE_LIVE_RATE_LIMIT', 30),
+    ],
+
 ];

@@ -47,6 +47,12 @@ import AdminVehicles from './pages/AdminVehicles'
 import AdminVehicleDetail from './pages/AdminVehicleDetail'
 import AdminVehicleCostReport from './pages/AdminVehicleCostReport'
 import CollectorVehicle from './pages/CollectorVehicle'
+import AdminCollectionRoutes from './pages/AdminCollectionRoutes'
+import AdminRouteBuilder from './pages/AdminRouteBuilder'
+import AdminRouteStatistics from './pages/AdminRouteStatistics'
+import AdminRouteTemplates from './pages/AdminRouteTemplates'
+import CollectorRoutes from './pages/CollectorRoutes'
+import CollectorRouteDetail from './pages/CollectorRouteDetail'
 
 // The dashboard and admin pages have their own sidebar shell, so the public navbar and footer are left out there.
 function Shell() {
@@ -177,6 +183,13 @@ function Shell() {
           ['/collector/pickups', CollectorCollections],
           ['/admin/collectors', AdminCollectors],
           ['/admin/pickup-assignments', AdminPickupAssignments],
+          // STEP 13: collection routes (fixed paths before /:id)
+          ['/admin/collection-routes', AdminCollectionRoutes],
+          ['/admin/collection-routes/statistics', AdminRouteStatistics],
+          ['/admin/collection-routes/templates', AdminRouteTemplates],
+          ['/admin/collection-routes/:id', AdminRouteBuilder],
+          ['/collector/routes', CollectorRoutes],
+          ['/collector/routes/:id', CollectorRouteDetail],
         ].map(([path, Page]) => (
           <Route
             key={path}

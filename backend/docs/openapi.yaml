@@ -15,6 +15,8 @@ tags:
   - name: Auth
   - name: Vehicles
     description: Vehicle management (STEP 12). Full list in API.md; guide in vehicle-management.md.
+  - name: Routes
+    description: Collection routes and live pickup tracking (STEP 13). Distances and times are estimates. Guide in collection-route-management.md.
 security:
   - bearerAuth: []
 
@@ -308,6 +310,154 @@ paths:
       tags: [Vehicles]
       summary: Start a trip with my current vehicle
       responses: { '201': { description: Started }, '409': { description: A trip is already in progress } }
+
+  /admin/collection-routes:
+    get:
+      tags: [Routes]
+      summary: Routes (routes.manage), filterable by date, from, to, status, collector_id, search
+      responses: { '200': { description: Paginated routes } }
+    post:
+      tags: [Routes]
+      summary: Create a draft route from scheduled pickups (location missing goes last)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [service_date]
+              properties:
+                name: { type: string }
+                service_date: { type: string, format: date }
+                pickup_time_slot_id: { type: [integer, 'null'], description: NULL = whole day }
+                collector_id: { type: [integer, 'null'] }
+                vehicle_id: { type: [integer, 'null'] }
+                planned_start_at: { type: [string, 'null'], format: date-time }
+                start_latitude: { type: [number, 'null'] }
+                start_longitude: { type: [number, 'null'] }
+                end_latitude: { type: [number, 'null'] }
+                end_longitude: { type: [number, 'null'] }
+                collection_request_ids: { type: array, items: { type: integer }, maxItems: 60 }
+      responses: { '201': { description: Route with stops }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/collection-routes/unrouted:
+    get:
+      tags: [Routes]
+      summary: Scheduled or assigned pickups on a date (and slot) that are on no active route
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: pickup_time_slot_id, in: query, schema: { type: integer } }
+        - { name: area, in: query, schema: { type: string }, description: 'District, upazila or area' }
+      responses: { '200': { description: Pickups } }
+  /admin/collection-routes/statistics:
+    get:
+      tags: [Routes]
+      summary: On-time rate (arrived inside the slot ±10 min; no arrival = not measured) by collector, route and area
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: collector_id, in: query, schema: { type: integer } }
+      responses: { '200': { description: 'totals, by_collector, by_route, by_area' } }
+  /admin/collection-routes/{route}:
+    parameters: [{ name: route, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Routes]
+      summary: One route with stops, progress and live position
+      responses: { '200': { description: Route }, '404': { description: Not found } }
+    put:
+      tags: [Routes]
+      summary: Change details, add_request_ids, remove_stop_ids (draft and assigned routes)
+      responses: { '200': { description: Route }, '409': { description: Route in progress or finished }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/collection-routes/{route}/optimize:
+    parameters: [{ name: route, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Routes]
+      summary: Suggested order (nearest neighbour + 2-opt), not saved; never longer than the current order
+      responses: { '200': { description: 'before, after, improved, stop_ids, stops with arrival estimates and warnings' } }
+  /admin/collection-routes/{route}/reorder:
+    parameters: [{ name: route, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Routes]
+      summary: Save a stop order (every stop once; in progress only pending stops move)
+      requestBody: { content: { application/json: { schema: { type: object, required: [stop_ids], properties: { stop_ids: { type: array, items: { type: integer } } } } } } }
+      responses: { '200': { description: Route }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/collection-routes/{route}/assign:
+    parameters: [{ name: route, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Routes]
+      summary: Assign every pickup to the collector and vehicle, all or nothing
+      requestBody: { content: { application/json: { schema: { type: object, properties: { collector_id: { type: integer }, vehicle_id: { type: integer } } } } } }
+      responses:
+        '200': { description: Route assigned }
+        '422': { description: 'errors["stops.{id}"] for each pickup that failed; nothing was changed' }
+  /admin/collection-routes/{route}/cancel:
+    parameters: [{ name: route, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Routes]
+      summary: Cancel the route (pickups stay as they are)
+      requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string } } } } } }
+      responses: { '200': { description: Route cancelled } }
+  /admin/collection-routes/{route}/live:
+    parameters: [{ name: route, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Routes]
+      summary: Polled every 20–30 s (rate limit route-live)
+      responses: { '200': { description: 'status, progress, stops, live_position (with stale), location_sharing' } }
+  /admin/collection-routes/templates/{template}/generate:
+    parameters: [{ name: template, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Routes]
+      summary: Make the draft route for a date (never two for the same date)
+      requestBody: { content: { application/json: { schema: { type: object, required: [date], properties: { date: { type: string, format: date } } } } } }
+      responses: { '201': { description: 'Created (created: true)' }, '200': { description: 'Already existed (created: false)' }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /collector/routes/{route}/stops/{stop}:
+    parameters:
+      - { name: route, in: path, required: true, schema: { type: integer } }
+      - { name: stop, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Routes]
+      summary: One stop button, through the STEP 10/11 status flow (own route only, others 404)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [on_my_way, arrived, collected, partial, skip] }
+                reason: { type: string, description: Required for skip }
+                actual_weight: { type: number, description: Required for collected and partial }
+                failure_reason: { type: string, description: Required for partial }
+                photo: { type: string, format: binary, description: Required for collected and partial }
+      responses: { '200': { description: Route }, '404': { description: Not your route }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /collector/routes/{route}/position:
+    parameters: [{ name: route, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Routes]
+      summary: Share the latest position (rate limit route-positions; one row per route, no history)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [latitude, longitude, recorded_at, consent]
+              properties:
+                latitude: { type: number }
+                longitude: { type: number }
+                accuracy: { type: number, description: Metres; at most 150 }
+                recorded_at: { type: string, format: date-time, description: At most 120 s old }
+                consent: { type: boolean, const: true }
+      responses: { '200': { description: 'stored: true, or false when sent within 20 s' }, '409': { description: Route not in progress }, '422': { $ref: '#/components/responses/ValidationError' } }
+    delete:
+      tags: [Routes]
+      summary: Stop sharing; the position is deleted
+      responses: { '200': { description: Stopped } }
+  /collection-requests/{id}/tracking:
+    parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Routes]
+      summary: The resident's own pickup on a route (never the position, the route or other addresses)
+      responses:
+        '200': { description: 'status, stops_before, eta_from, eta_to, last_update_at, location_stale' }
+        '404': { description: Not your pickup }
 
 components:
   securitySchemes:

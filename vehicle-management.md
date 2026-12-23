@@ -5,7 +5,8 @@ collectors, and see what each kilometre costs. Collectors log their trips and fu
 their phone. Every change appears live on every open vehicle page (Reverb WebSockets).
 
 People enter all data: there are no GPS devices, sensors or IoT. `vehicles.current_latitude`
-and `current_longitude` are not used yet (routes and live location come in Step 13).
+and `current_longitude` are not used: live location is shared per route from the collector's phone
+(see [Collection routes](collection-route-management.md), STEP 13).
 
 ## Who can do what
 

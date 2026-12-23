@@ -5,10 +5,12 @@ use App\Http\Controllers\API\AddressController;
 use App\Http\Controllers\API\Admin\CleanupAssignmentController as AdminCleanupAssignmentController;
 use App\Http\Controllers\API\Admin\CleanupCompletionController;
 use App\Http\Controllers\API\Admin\CollectionAssignmentController;
+use App\Http\Controllers\API\Admin\CollectionRouteController;
 use App\Http\Controllers\API\Admin\CollectionSchedulingController;
 use App\Http\Controllers\API\Admin\CollectorController;
 use App\Http\Controllers\API\Admin\MissedPickupManagementController;
 use App\Http\Controllers\API\Admin\PickupTimeSlotController as AdminPickupTimeSlotController;
+use App\Http\Controllers\API\Admin\RouteTemplateController;
 use App\Http\Controllers\API\Admin\VehicleController;
 use App\Http\Controllers\API\Admin\VehicleCostReportController;
 use App\Http\Controllers\API\Admin\VehicleRecordsController;
@@ -22,8 +24,10 @@ use App\Http\Controllers\API\CleanupAssignmentController;
 use App\Http\Controllers\API\CleanupEvidenceController;
 use App\Http\Controllers\API\CollectionHistoryController;
 use App\Http\Controllers\API\CollectionRequestController;
+use App\Http\Controllers\API\CollectionTrackingController;
 use App\Http\Controllers\API\CollectorCollectionController;
 use App\Http\Controllers\API\CollectorProfileController;
+use App\Http\Controllers\API\CollectorRouteController;
 use App\Http\Controllers\API\CollectorVehicleController;
 use App\Http\Controllers\API\DashboardController;
 use App\Http\Controllers\API\EmailVerificationController;
@@ -393,6 +397,48 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::patch('/trips/{log}/end', [CollectorVehicleController::class, 'endTrip'])->whereNumber('log')->name('trips.end');
             Route::patch('/trips/{log}', [CollectorVehicleController::class, 'correctTrip'])->whereNumber('log')->name('trips.correct');
         });
+
+        // --- Collection routes (STEP 13) ----------------------------------------
+        // Position updates and the 20–30 s polling have their own limits instead of the general `api` one.
+        // Staff: plan, assign and follow routes. Fixed paths come before /{collection_route}.
+        Route::prefix('admin/collection-routes')->name('admin.collection-routes.')->middleware('permission:routes.manage')->group(function () {
+            Route::get('/', [CollectionRouteController::class, 'index'])->name('index');
+            Route::get('/unrouted', [CollectionRouteController::class, 'unrouted'])->name('unrouted');
+            Route::get('/statistics', [CollectionRouteController::class, 'statistics'])->name('statistics');
+            Route::get('/templates', [RouteTemplateController::class, 'index'])->name('templates.index');
+            Route::post('/templates', [RouteTemplateController::class, 'store'])->name('templates.store');
+            Route::put('/templates/{route_template}', [RouteTemplateController::class, 'update'])->whereNumber('route_template')->name('templates.update');
+            Route::post('/templates/{route_template}/generate', [RouteTemplateController::class, 'generate'])->whereNumber('route_template')->name('templates.generate');
+            Route::post('/', [CollectionRouteController::class, 'store'])->name('store');
+            Route::get('/{collection_route}', [CollectionRouteController::class, 'show'])->whereNumber('collection_route')->name('show');
+            Route::put('/{collection_route}', [CollectionRouteController::class, 'update'])->whereNumber('collection_route')->name('update');
+            Route::get('/{collection_route}/optimize', [CollectionRouteController::class, 'optimize'])->whereNumber('collection_route')->name('optimize');
+            Route::patch('/{collection_route}/reorder', [CollectionRouteController::class, 'reorder'])->whereNumber('collection_route')->name('reorder');
+            Route::patch('/{collection_route}/assign', [CollectionRouteController::class, 'assign'])->whereNumber('collection_route')->name('assign');
+            Route::patch('/{collection_route}/cancel', [CollectionRouteController::class, 'cancel'])->whereNumber('collection_route')->name('cancel');
+            Route::get('/{collection_route}/progress', [CollectionRouteController::class, 'progress'])->whereNumber('collection_route')->name('progress');
+            Route::get('/{collection_route}/live', [CollectionRouteController::class, 'live'])->whereNumber('collection_route')
+                ->withoutMiddleware('throttle:api')->middleware('throttle:route-live')->name('live');
+        });
+
+        // Collectors: own routes only (CollectionRoutePolicy: 404 for others').
+        Route::prefix('collector/routes')->name('collector.routes.')->middleware('permission:routes.view-assigned')->group(function () {
+            Route::get('/', [CollectorRouteController::class, 'index'])->name('index');
+            Route::get('/{collection_route}', [CollectorRouteController::class, 'show'])->whereNumber('collection_route')->name('show');
+            Route::patch('/{collection_route}/start', [CollectorRouteController::class, 'start'])->whereNumber('collection_route')->name('start');
+            // One stop button (multipart for collected / partial: weight + photo).
+            Route::post('/{collection_route}/stops/{stop}', [CollectorRouteController::class, 'stop'])->whereNumber(['collection_route', 'stop'])
+                ->middleware('throttle:collection-requests')->name('stops.update');
+            Route::post('/{collection_route}/finish', [CollectorRouteController::class, 'finish'])->whereNumber('collection_route')->name('finish');
+            Route::post('/{collection_route}/position', [CollectorRouteController::class, 'position'])->whereNumber('collection_route')
+                ->withoutMiddleware('throttle:api')->middleware('throttle:route-positions')->name('position');
+            Route::delete('/{collection_route}/position', [CollectorRouteController::class, 'stopSharing'])->whereNumber('collection_route')->name('position.destroy');
+        });
+
+        // Residents: tracking of one own pickup (404 for others').
+        Route::get('/collection-requests/{collection_request}/tracking', [CollectionTrackingController::class, 'show'])
+            ->whereNumber('collection_request')->middleware('permission:pickups.create')
+            ->withoutMiddleware('throttle:api')->middleware('throttle:route-live')->name('collection-requests.tracking');
 
         // Planned modules: gated by role permissions now, answer 501 until built.
         // Residents create pickups, agents see assigned ones, admins manage all.

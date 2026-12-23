@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom'
 import { cancelCollectionRequest, getCollection, isDemoMode, updateCollectionRequest } from '../api'
 import { FormError } from '../components/AuthLayout'
 import { Badge, CollectionProgress, CollectionTimeline, errorText, SlotPicker } from '../components/collection/collectionKit'
-import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
+import DashboardShell, { fillColumn, panel } from '../components/dashboard/DashboardShell'
 import DIcon from '../components/dashboard/DashIcons'
 import ReportsMap from '../components/reports/ReportsMap'
+import PickupTracking from '../components/routes/PickupTracking'
 import { formatDate } from '../components/reports/reportKit'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
@@ -92,7 +93,7 @@ export default function CollectionDetail() {
         <div className={`${panel} h-[420px] animate-pulse`} aria-busy="true" />
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-5">
+          <div className={`space-y-5 ${fillColumn}`}>
             <header className={`${panel} space-y-4 p-5 sm:p-6`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -148,6 +149,7 @@ export default function CollectionDetail() {
                 </div>
               )}
             </header>
+            <PickupTracking requestId={c.id} status={c.status} />
 
             <Card title="Collection">
               {!last ? (

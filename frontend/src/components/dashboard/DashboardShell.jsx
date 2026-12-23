@@ -36,3 +36,9 @@ export default function DashboardShell({ active, children }) {
 }
 
 export const panel = 'rounded-2xl bg-[#FBFAF5] shadow-card ring-1 ring-ink/[0.06]'
+
+/**
+ * A column of boxes in a two-column page: on large screens the column fills the row and its
+ * last box stretches, so the boxes of both columns end on the same line.
+ */
+export const fillColumn = 'lg:flex lg:flex-col [&>*:last-child]:grow'

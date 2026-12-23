@@ -500,6 +500,54 @@ export const correctMyFuelLog = (logId, fields) => request('PATCH', `/collector/
 export const startMyTrip = (fields) => request('POST', '/collector/vehicle/trips', fields)
 export const endMyTrip = (logId, fields) => request('PATCH', `/collector/vehicle/trips/${logId}/end`, fields)
 
+// --- Collection routes (STEP 13) -------------------------------------------------
+// Distances and times are estimates (straight line × road factor), not real roads.
+
+// Staff (needs routes.manage).
+export const adminRoutes = (params) => request('GET', `/admin/collection-routes${query(params)}`, undefined, { withMeta: true })
+/** Scheduled pickups on `date` (and slot) that are on no active route; `area` filters district / upazila / area. */
+export const adminUnroutedPickups = (params) => request('GET', `/admin/collection-routes/unrouted${query(params)}`)
+export const adminRoute = (id) => request('GET', `/admin/collection-routes/${id}`)
+/** `fields`: { name, service_date, pickup_time_slot_id?, collector_id?, vehicle_id?, start_*, end_*, planned_start_at?, collection_request_ids[] }. */
+export const adminCreateRoute = (fields) => request('POST', '/admin/collection-routes', fields)
+/** Also { add_request_ids[], remove_stop_ids[] }. */
+export const adminUpdateRoute = (id, fields) => request('PUT', `/admin/collection-routes/${id}`, fields)
+/** The optimiser's suggestion, not saved: { before, after, improved, stop_ids, stops }. Accept with adminReorderRoute. */
+export const adminOptimizeRoute = (id) => request('GET', `/admin/collection-routes/${id}/optimize`)
+export const adminReorderRoute = (id, stopIds) => request('PATCH', `/admin/collection-routes/${id}/reorder`, { stop_ids: stopIds })
+/** All or nothing: a 422 lists every pickup that failed in err.fields['stops.<id>']. */
+export const adminAssignRoute = (id, fields) => request('PATCH', `/admin/collection-routes/${id}/assign`, fields)
+export const adminCancelRoute = (id, reason) => request('PATCH', `/admin/collection-routes/${id}/cancel`, { reason })
+/** Polled every 20–30 s: status, progress, stop statuses and the collector's live position. */
+export const adminRouteLive = (id) => request('GET', `/admin/collection-routes/${id}/live`)
+export const adminRouteStatistics = (params) => request('GET', `/admin/collection-routes/statistics${query(params)}`)
+export const adminRouteTemplates = () => request('GET', '/admin/collection-routes/templates')
+export const adminSaveRouteTemplate = (id, fields) =>
+  id ? request('PUT', `/admin/collection-routes/templates/${id}`, fields) : request('POST', '/admin/collection-routes/templates', fields)
+/** Makes (or returns) the draft route for `date`; the route has `created`: false when it existed already. */
+export const adminGenerateRoute = (id, date) => request('POST', `/admin/collection-routes/templates/${id}/generate`, { date })
+
+// The signed-in collector (needs routes.view-assigned).
+export const collectorRoutes = (params) => request('GET', `/collector/routes${query(params)}`, undefined, { withMeta: true })
+export const collectorRoute = (id) => request('GET', `/collector/routes/${id}`)
+export const startCollectorRoute = (id) => request('PATCH', `/collector/routes/${id}/start`)
+/** `action`: on_my_way | arrived | collected | partial | skip. Collected / partial need actual_weight and a photo. */
+export function collectorStopAction(routeId, stopId, action, fields = {}, photo = null) {
+  const form = new FormData()
+  form.append('action', action)
+  Object.entries(fields).forEach(([k, v]) => v !== undefined && v !== null && v !== '' && form.append(k, v))
+  if (photo) form.append('photo', photo)
+  return request('POST', `/collector/routes/${routeId}/stops/${stopId}`, form)
+}
+/** `reasons`: { [stopId]: reason } for every stop not done. */
+export const finishCollectorRoute = (id, reasons = {}) => request('POST', `/collector/routes/${id}/finish`, { reasons })
+/** { latitude, longitude, accuracy, recorded_at, consent: true }. Resolves to { stored }. */
+export const sendRoutePosition = (id, fields) => request('POST', `/collector/routes/${id}/position`, fields)
+export const stopRouteSharing = (id) => request('DELETE', `/collector/routes/${id}/position`)
+
+// Residents: tracking of one own pickup (no position, no route, no other addresses).
+export const getPickupTracking = (id) => request('GET', `/collection-requests/${id}/tracking`)
+
 // --- My dashboard pages (own data) ---------------------------------------------
 
 /** Points balance, level, where points came from, and the ledger. Resolves to { data, meta }. */

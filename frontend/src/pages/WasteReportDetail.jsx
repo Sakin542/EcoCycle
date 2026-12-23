@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { addWasteReportImages, getWasteReport, isDemoMode, removeWasteReportImage, submitAdditionalEvidence, updateWasteReport, withdrawWasteReport } from '../api'
 import { Field, FormError, inputClass } from '../components/AuthLayout'
-import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
+import DashboardShell, { fillColumn, panel } from '../components/dashboard/DashboardShell'
 import DIcon from '../components/dashboard/DashIcons'
 import ImagePicker, { MAX_IMAGES } from '../components/reports/ImagePicker'
 import ReportsMap from '../components/reports/ReportsMap'
@@ -259,7 +259,7 @@ export default function WasteReportDetail() {
         <div className={`${panel} h-[420px] animate-pulse`} aria-busy="true" aria-label="Loading report" />
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-5">
+          <div className={`space-y-5 ${fillColumn}`}>
             <header className={`${panel} space-y-4 p-5 sm:p-6`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -369,7 +369,7 @@ export default function WasteReportDetail() {
             </section>
           </div>
 
-          <aside className="space-y-5">
+          <aside className={`space-y-5 ${fillColumn}`}>
             <section className={`${panel} overflow-hidden`} aria-labelledby="location-title">
               <div className="h-[240px]">
                 <ReportsMap reports={[report]} />

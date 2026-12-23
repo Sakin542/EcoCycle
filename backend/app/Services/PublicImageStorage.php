@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -36,7 +37,10 @@ class PublicImageStorage
 
     public function url(?string $path): ?string
     {
-        return $path ? Storage::disk(self::DISK)->url($path) : null;
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk(self::DISK);
+
+        return $path ? $disk->url($path) : null;
     }
 
     /**

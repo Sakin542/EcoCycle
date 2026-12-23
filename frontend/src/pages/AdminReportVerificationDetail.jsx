@@ -14,7 +14,7 @@ import {
 import { useAuth } from '../auth'
 import { FormError, inputClass } from '../components/AuthLayout'
 import { CleanupBadge, errorText, ReviewBadge, VerificationBadge } from '../components/cleanup/cleanupKit'
-import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
+import DashboardShell, { fillColumn, panel } from '../components/dashboard/DashboardShell'
 import DIcon from '../components/dashboard/DashIcons'
 import { AiPhotos, AiSuggestion } from '../components/reports/AiAnalysis'
 import ReportsMap from '../components/reports/ReportsMap'
@@ -364,7 +364,7 @@ export default function AdminReportVerificationDetail() {
         <div className={`${panel} h-[480px] animate-pulse`} aria-busy="true" aria-label="Loading report" />
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="space-y-5">
+          <div className={`space-y-5 ${fillColumn}`}>
             <header className={`${panel} space-y-4 p-5 sm:p-6`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -434,7 +434,7 @@ export default function AdminReportVerificationDetail() {
             <Duplicates report={report} />
           </div>
 
-          <aside className="space-y-5">
+          <aside className={`space-y-5 ${fillColumn}`}>
             <Card title="Decision">
               <DecisionPanel report={report} onDone={setReport} />
             </Card>

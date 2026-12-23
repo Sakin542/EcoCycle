@@ -18,6 +18,8 @@ use App\Enums\ParticipantStatus;
 use App\Enums\ProcessingStatus;
 use App\Enums\RecordStatus;
 use App\Enums\RewardType;
+use App\Enums\RouteStatus;
+use App\Enums\RouteStopStatus;
 use App\Enums\SmartBinStatus;
 use App\Enums\TimeSlot;
 use App\Enums\TrackingStatus;
@@ -34,6 +36,8 @@ use App\Models\Address;
 use App\Models\CleanupEvent;
 use App\Models\Collection;
 use App\Models\CollectionRequest;
+use App\Models\CollectionRoute;
+use App\Models\CollectionRouteStop;
 use App\Models\Collector;
 use App\Models\Complaint;
 use App\Models\Notification;
@@ -42,6 +46,7 @@ use App\Models\PickupTimeSlot;
 use App\Models\RecyclingCenter;
 use App\Models\RecyclingTransaction;
 use App\Models\Reward;
+use App\Models\RouteTemplate;
 use App\Models\SmartBin;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -55,6 +60,7 @@ use App\Models\WasteReport;
 use App\Models\WasteTransaction;
 use App\Services\CollectionAgentService;
 use App\Services\RewardService;
+use App\Services\Routing\RouteTimingService;
 use App\Services\VehicleLogService;
 use App\Services\WasteBankService;
 use Illuminate\Database\Eloquent\Model;
@@ -101,6 +107,7 @@ class DevelopmentDataSeeder extends Seeder
             $centers = $this->recyclingCenters($users['manager@ecocycle.test']);
             $this->smartBins($categories);
             $this->collections($users, $addresses, $collectors, $centers, $categories);
+            $this->routes($users, $collectors, $centers, $categories);
             $this->community($users);
             $this->reportsAndComplaints($users, $categories);
         }));
@@ -394,6 +401,82 @@ class DevelopmentDataSeeder extends Seeder
                 $this->banks->deposit($user, bcmul((string) $weight, '6.50', 2), "Recyclables from {$code}", $collection);
             }
         }
+    }
+
+    /**
+     * STEP 13 sample: one route template and one route for TODAY for agent@ (three Dhanmondi
+     * pickups, assigned). Keyed with firstOrCreate on the template and the date, so a container
+     * restart never resets a route staff or the collector have changed; a new day simply gets
+     * its own sample route the first time the stack starts that day.
+     */
+    private function routes($users, array $collectors, array $centers, $categories): void
+    {
+        $tz = config('ecocycle.collection.timezone');
+        $today = today($tz);
+        $collector = $collectors[0];
+        $vehicle = $collector->currentVehicle();
+        $depot = $centers[0];
+
+        $template = RouteTemplate::firstOrCreate(['name' => 'Dhanmondi daily round'], [
+            'weekdays' => [1, 2, 3, 4, 5, 6, 7], 'pickup_time_slot_id' => null,
+            'preferred_collector_id' => $collector->id, 'preferred_vehicle_id' => $vehicle?->id,
+            'start_label' => $depot->name, 'start_latitude' => $depot->latitude, 'start_longitude' => $depot->longitude,
+            'end_label' => $depot->name, 'end_latitude' => $depot->latitude, 'end_longitude' => $depot->longitude,
+            'notes' => 'Sample template: Dhanmondi pickups, back to the Tejgaon centre.', 'is_active' => true,
+            'created_by' => $users['admin@ecocycle.test']->id,
+        ]);
+        if ($template->wasRecentlyCreated) {
+            $template->areas()->create(['district' => 'Dhaka', 'area' => 'Dhanmondi']);
+        }
+
+        $route = CollectionRoute::firstOrCreate(['route_template_id' => $template->id, 'service_date' => $today->toDateString()], [
+            'name' => 'Dhanmondi daily round', 'status' => RouteStatus::Assigned,
+            'collector_id' => $collector->id, 'vehicle_id' => $vehicle?->id,
+            'start_label' => $template->start_label, 'start_latitude' => $template->start_latitude, 'start_longitude' => $template->start_longitude,
+            'end_label' => $template->end_label, 'end_latitude' => $template->end_latitude, 'end_longitude' => $template->end_longitude,
+            'created_by' => $users['admin@ecocycle.test']->id, 'assigned_by' => $users['admin@ecocycle.test']->id, 'assigned_at' => now(),
+            'notes' => 'Sample route for today (development data).',
+        ]);
+        if (! $route->wasRecentlyCreated) {
+            return;
+        }
+
+        $resident = $users['resident@ecocycle.test'];
+        $stops = [
+            // street, lat, lng, slot, category
+            ['House 4, Road 8A', 23.7509, 90.3712, 'Afternoon', 'plastic'],
+            ['House 31, Road 15', 23.7442, 90.3768, 'Late afternoon', 'paper'],
+            ['House 12, Road 27', 23.7461, 90.3742, 'Evening', 'glass'],
+        ];
+        foreach ($stops as $n => [$street, $lat, $lng, $slotName, $slug]) {
+            $address = Address::updateOrCreate(['user_id' => $resident->id, 'street_address' => $street], [
+                'address_type' => AddressType::Home, 'division' => 'Dhaka', 'district' => 'Dhaka', 'area' => 'Dhanmondi',
+                'postal_code' => '1209', 'latitude' => $lat, 'longitude' => $lng,
+            ]);
+            $slotId = PickupTimeSlot::where('name', $slotName)->value('id');
+            $request = CollectionRequest::withTrashed()->firstOrCreate(['request_code' => 'CR-RT'.$today->format('ymd').'-'.($n + 1)], [
+                'user_id' => $resident->id, 'address_id' => $address->id, 'requested_date' => $today->toDateString(),
+                'preferred_time' => TimeSlot::Morning, 'status' => CollectionRequestStatus::Assigned, 'notes' => 'Bags by the gate.',
+                'request_type' => 'recyclable', 'waste_category_id' => $categories[$slug] ?? $categories->first(), 'pickup_time_slot_id' => $slotId,
+                'estimated_quantity' => 5, 'quantity_unit' => 'kg', 'waste_description' => "Sorted {$slug} in bags.", 'scheduled_at' => now(),
+            ]);
+            $run = Collection::firstOrCreate(['collection_request_id' => $request->id], [
+                'collector_id' => $collector->id, 'vehicle_id' => $vehicle?->id, 'collection_status' => CollectionStatus::Assigned,
+                'scheduled_date' => $today->toDateString(), 'pickup_time_slot_id' => $slotId, 'assigned_at' => now(),
+                'assigned_by' => $users['admin@ecocycle.test']->id,
+            ]);
+            if (! $run->trackingEvents()->exists()) {
+                $run->trackingEvents()->create(['status' => TrackingStatus::Assigned, 'recorded_at' => now()]);
+            }
+            if (! CollectionRouteStop::where('active_request_id', $request->id)->exists()) {
+                CollectionRouteStop::create([
+                    'collection_route_id' => $route->id, 'collection_request_id' => $request->id, 'collection_id' => $run->id,
+                    'active_request_id' => $request->id, 'position' => $n + 1, 'latitude' => $lat, 'longitude' => $lng,
+                    'service_minutes' => (int) config('ecocycle.routes.service_minutes'), 'status' => RouteStopStatus::Pending,
+                ]);
+            }
+        }
+        app(RouteTimingService::class)->apply($route->refresh());
     }
 
     private function community($users): void
