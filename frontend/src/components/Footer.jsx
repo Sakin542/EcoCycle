@@ -9,7 +9,7 @@ const columns = [
     title: 'Platform',
     items: [
       ['AI Classification', '/#feature-ai'],
-      ['Smart Bins & IoT', '/#feature-iot'],
+      ['Smart Bins', '/#feature-bins'],
       ['Live Waste Maps', '/#feature-gis'],
       ['Impact Analytics', '/#feature-data'],
     ],

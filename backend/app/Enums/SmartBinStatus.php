@@ -2,13 +2,12 @@
 
 namespace App\Enums;
 
-/** State of an IoT smart bin. Stored as a string column; validate with Rule::enum(). */
+/** State of a smart bin. Stored as a string column; validate with Rule::enum(). */
 enum SmartBinStatus: string
 {
     case Active = 'active';
     case Full = 'full';
     case Maintenance = 'maintenance';
-    case Offline = 'offline';
     case Inactive = 'inactive';
 
     /** @return list<string> */

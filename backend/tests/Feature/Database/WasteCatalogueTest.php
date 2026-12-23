@@ -49,10 +49,10 @@ class WasteCatalogueTest extends TestCase
     {
         $bin = SmartBin::factory()->create(['current_fill_percentage' => 10]);
 
-        $bin->recordReading(55, 80);
+        $bin->recordReading(55);
         $this->assertSame(55, $bin->fresh()->current_fill_percentage);
 
-        $bin->recordReading(100, 79);
+        $bin->recordReading(100);
         $this->assertSame('full', $bin->fresh()->status->value);
         $this->assertSame(2, $bin->readings()->count());
         $this->assertTrue(SmartBin::needsEmptying()->get()->contains($bin));

@@ -13,13 +13,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 
-/** An IoT bin. Holds the latest sensor values; history is in smart_bin_readings. */
+/** A street or community bin. Holds the latest fill level people entered; history is in smart_bin_readings. */
 class SmartBin extends Model
 {
     /** @use HasFactory<SmartBinFactory> */
     use HasFactory, SoftDeletes;
 
-    /** Fill level and last_sensor_update come from sensor readings, not mass assignment. */
+    /** Fill level and last_reading_at come from readings, not mass assignment. */
     protected $fillable = [
         'bin_code',
         'waste_category_id',
@@ -38,7 +38,7 @@ class SmartBin extends Model
             'longitude' => 'decimal:7',
             'capacity' => 'decimal:2',
             'current_fill_percentage' => 'integer',
-            'last_sensor_update' => 'datetime',
+            'last_reading_at' => 'datetime',
         ];
     }
 
@@ -63,21 +63,19 @@ class SmartBin extends Model
         $query->where('current_fill_percentage', '>=', $threshold);
     }
 
-    /** Stores a sensor reading and updates the bin's latest values. */
-    public function recordReading(int $fillPercentage, ?int $batteryLevel = null, ?float $temperature = null, ?\DateTimeInterface $at = null): SmartBinReading
+    /** Stores a fill-level reading and updates the bin's latest values. */
+    public function recordReading(int $fillPercentage, ?\DateTimeInterface $at = null): SmartBinReading
     {
         $at ??= now();
 
         $reading = $this->readings()->create([
             'fill_percentage' => $fillPercentage,
-            'battery_level' => $batteryLevel,
-            'temperature' => $temperature,
             'recorded_at' => $at,
         ]);
 
         $this->forceFill([
             'current_fill_percentage' => $fillPercentage,
-            'last_sensor_update' => $at,
+            'last_reading_at' => $at,
             'status' => $fillPercentage >= 100 ? SmartBinStatus::Full : ($this->status === SmartBinStatus::Full ? SmartBinStatus::Active : $this->status),
         ])->save();
 
