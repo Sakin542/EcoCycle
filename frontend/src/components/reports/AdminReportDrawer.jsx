@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { adminAddReportNote, adminAssignReport, adminGetReport, adminSetReportPriority, adminSetReportStatus } from '../../api'
 import { FormError, inputClass } from '../AuthLayout'
 import { useToast } from '../ui/Toast'
+import { AiPhotos, AiSuggestion } from './AiAnalysis'
 import ReportsMap from './ReportsMap'
-import { formatDate, ImageGallery, PRIORITIES, PriorityBadge, StatusBadge, StatusTimeline } from './reportKit'
+import { formatDate, PRIORITIES, PriorityBadge, StatusBadge, StatusTimeline } from './reportKit'
 
 const ASSIGNABLE = ['verified', 'assigned', 'in_progress']
 
@@ -397,8 +398,11 @@ export default function AdminReportDrawer({ reportId, assignees, onClose, onChan
                 </p>
               </div>
 
+              <Block title="AI analysis">
+                <AiSuggestion suggestion={report.ai_suggestion} reporterCategory={report.category?.name} />
+              </Block>
               <Block title="Photos">
-                <ImageGallery images={report.images} />
+                <AiPhotos images={report.images} />
               </Block>
               <Block title="Status">
                 <StatusActions report={report} onDone={updated} />

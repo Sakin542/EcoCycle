@@ -1,0 +1,43 @@
+{
+  "items": [
+    "plastic_bottle",
+    "plastic_bag",
+    "plastic_other",
+    "metal",
+    "glass",
+    "paper",
+    "organic",
+    "battery",
+    "medical_waste",
+    "light_bulb",
+    "electronics",
+    "circuit_board",
+    "rubble",
+    "wood",
+    "construction_other",
+    "general_trash"
+  ],
+  "item_category": {
+    "plastic_bottle": "plastic",
+    "plastic_bag": "plastic",
+    "plastic_other": "plastic",
+    "metal": "metal",
+    "glass": "glass",
+    "paper": "paper",
+    "organic": "organic",
+    "battery": "hazardous",
+    "medical_waste": "hazardous",
+    "light_bulb": "hazardous",
+    "electronics": "e-waste",
+    "circuit_board": "e-waste",
+    "rubble": "construction",
+    "wood": "construction",
+    "construction_other": "construction",
+    "general_trash": "general-waste"
+  },
+  "imgsz": 640,
+  "test_map50": 0.7879,
+  "test_map50_95": 0.6979,
+  "test_precision": 0.7832,
+  "test_recall": 0.7709
+}

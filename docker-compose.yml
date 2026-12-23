@@ -6,6 +6,8 @@
 #
 # Host URLs:  API http://127.0.0.1:8080/api/v1 · phpMyAdmin http://127.0.0.1:8081
 #             Mailpit http://127.0.0.1:8025 · MySQL 127.0.0.1:3307
+# Internal only: vision service (AI photo analysis) at http://vision:8000.
+# VISION_TOKEN comes from ./.env (git-ignored).
 #
 # Development credentials only. Never reuse root/root123 in production.
 
@@ -76,6 +78,8 @@ services:
       DB_PORT: 3306
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
       APP_URL: http://127.0.0.1:8080
+      VISION_URL: http://vision:8000
+      VISION_TOKEN: ${VISION_TOKEN:-}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -91,6 +95,49 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+    networks: [ecocycle]
+
+  # Runs only the "vision" queue (photo analysis). Report emails stay queued
+  # until you run a worker for the default queue yourself.
+  queue:
+    build:
+      context: ./docker/backend
+    container_name: ecocycle-queue
+    restart: unless-stopped
+    working_dir: /var/www/html
+    entrypoint: ["php", "artisan", "queue:work", "--queue=vision", "--tries=3", "--backoff=30", "--timeout=120", "--sleep=2"]
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      APP_URL: http://127.0.0.1:8080
+      VISION_URL: http://vision:8000
+      VISION_TOKEN: ${VISION_TOKEN:-}
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      backend:
+        condition: service_healthy   # migrations have run
+      vision:
+        condition: service_started
+    networks: [ecocycle]
+
+  # AI photo analysis: the ONNX models trained in ml/ (CPU inference). Not published to the host.
+  vision:
+    build:
+      context: ./ml/service
+    container_name: ecocycle-vision
+    restart: unless-stopped
+    environment:
+      VISION_TOKEN: ${VISION_TOKEN:-}
+    volumes:
+      - ./ml/models:/models:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     networks: [ecocycle]
 
 volumes:

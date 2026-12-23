@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\AnalyzeWasteReportImage;
 use App\Models\WasteReport;
 use App\Models\WasteReportImage;
 use Illuminate\Http\UploadedFile;
@@ -32,6 +33,8 @@ class WasteReportImageService
 
     public const URL_TTL_MINUTES = 30;
 
+    public function __construct(private readonly VisionClient $vision) {}
+
     /** @var array<string, string> mime => extension */
     private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
@@ -51,7 +54,7 @@ class WasteReportImageService
                 [$path, $mime, $size, $width, $height] = $this->storeClean($report, $file, $i);
                 $written[] = $path;
 
-                $report->images()->create([
+                $image = $report->images()->create([
                     'file_path' => $path,
                     'original_filename' => $this->safeName($file->getClientOriginalName()),
                     'mime_type' => $mime,
@@ -60,6 +63,11 @@ class WasteReportImageService
                     'height' => $height,
                     'uploaded_at' => now(),
                 ]);
+
+                // AI analysis (STEP 08b) runs on the queue once the upload is committed.
+                if ($this->vision->enabled()) {
+                    AnalyzeWasteReportImage::dispatch($image->id)->afterCommit();
+                }
             }
         } catch (\Throwable $e) {
             $this->deleteFiles($written);
