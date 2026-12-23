@@ -98,7 +98,7 @@ The brief asked which supporting tables are needed. All seven are, for a correct
 
 ## Table reference
 
-Generated from the live schema; after a migration, run `python docs/tools/gen_schema_doc.py docs/tables.tmp.md` and replace this section.
+Generated from the live schema; after a migration, run `python docs/tools/gen_schema_doc.py docs/tables.tmp.md` from `backend/` and replace this section.
 
 ### Users and access
 

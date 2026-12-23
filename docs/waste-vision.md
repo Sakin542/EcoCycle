@@ -10,8 +10,8 @@ Every waste report photo is analysed by two models trained for EcoCycle:
 The results are **suggestions for staff only**. They never change a report's category,
 priority or status, and reporters never see them.
 
-Training, datasets and accuracy are documented in [`ml/README.md`](../../ml/README.md) and
-[`ml/DATASETS.md`](../../ml/DATASETS.md).
+Training, datasets and accuracy are documented in [`ml/README.md`](../ml/README.md) and
+[`ml/DATASETS.md`](../ml/DATASETS.md).
 
 ## How it runs
 

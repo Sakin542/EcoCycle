@@ -79,7 +79,7 @@ changed. The sample data contains no real people, addresses or credentials.
   add the case to the enum in `app/Enums`.
 - Keep index names under MySQL's 64-character limit (pass a name to `index()` when needed).
 - After changing tables, refresh the table reference in `database-architecture.md`:
-  `python docs/tools/gen_schema_doc.py docs/tables.tmp.md` (reads the live schema through Docker).
+  `python docs/tools/gen_schema_doc.py docs/tables.tmp.md`, run from `backend/` (reads the live schema through Docker).
 
 ## Backup and restore
 

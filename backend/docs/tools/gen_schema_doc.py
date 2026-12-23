@@ -1,4 +1,4 @@
-"""Generates the per-table reference for backend/docs/database-architecture.md
+"""Generates the per-table reference for docs/database-architecture.md
 from the live MySQL schema (information_schema), so the docs match reality.
 Usage: python gen_schema_doc.py <output.md>"""
 import subprocess
