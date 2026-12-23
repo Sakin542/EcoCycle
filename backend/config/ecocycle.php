@@ -62,6 +62,38 @@ return [
         'max_photo_kb' => 5120,
     ],
 
+    // Waste collection scheduling (STEP 10). Dates are service dates in `timezone`;
+    // timestamps are stored in the app timezone (UTC) and shown in `timezone`.
+    'collection' => [
+        'timezone' => env('COLLECTION_TIMEZONE', 'Asia/Dhaka'),
+        // Time slots must lie inside these operating hours.
+        'operating_hours' => [
+            'start' => env('COLLECTION_HOURS_START', '07:00'),
+            'end' => env('COLLECTION_HOURS_END', '20:00'),
+        ],
+        // A slot can be booked until this many hours before it starts.
+        'min_lead_hours' => (int) env('COLLECTION_MIN_LEAD_HOURS', 2),
+        // ... and at most this many days ahead.
+        'max_days_ahead' => (int) env('COLLECTION_MAX_DAYS_AHEAD', 60),
+        // Dates with no collections at all (Y-m-d, comma separated), e.g. public holidays.
+        'holidays' => array_values(array_filter(array_map('trim', explode(',', (string) env('COLLECTION_HOLIDAYS', ''))))),
+        // Workload limits per collector.
+        'collector_max_per_slot' => (int) env('COLLECTOR_MAX_PER_SLOT', 4),
+        'collector_max_per_day' => (int) env('COLLECTOR_MAX_PER_DAY', 16),
+        // Rough weight per unit when checking vehicle capacity for non-kg quantities.
+        'kg_per_item' => 5.0,
+        'kg_per_liter' => 1.0,
+    ],
+
+    // Recurring pickups (STEP 10): `ecocycle:generate-recurring-pickups` runs daily.
+    'recurring_pickups' => [
+        // Requests are created this many days before the pickup date.
+        'generate_days_ahead' => (int) env('RECURRING_GENERATE_DAYS_AHEAD', 3),
+        // When the preferred slot is full or closed: 'next_slot' tries the other active slots
+        // that day, 'skip' records the occurrence as skipped.
+        'on_unavailable' => env('RECURRING_ON_UNAVAILABLE', 'next_slot'),
+    ],
+
     'pagination' => [
         'default_per_page' => 15,
         'max_per_page' => 100,

@@ -3,6 +3,10 @@
 use App\Http\Controllers\API\AddressController;
 use App\Http\Controllers\API\Admin\CleanupAssignmentController as AdminCleanupAssignmentController;
 use App\Http\Controllers\API\Admin\CleanupCompletionController;
+use App\Http\Controllers\API\Admin\CollectionAssignmentController;
+use App\Http\Controllers\API\Admin\CollectionSchedulingController;
+use App\Http\Controllers\API\Admin\MissedPickupManagementController;
+use App\Http\Controllers\API\Admin\PickupTimeSlotController as AdminPickupTimeSlotController;
 use App\Http\Controllers\API\Admin\WasteCategoryManagementController;
 use App\Http\Controllers\API\Admin\WasteItemManagementController;
 use App\Http\Controllers\API\Admin\WasteReportDuplicateController;
@@ -12,15 +16,21 @@ use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\CleanupAssignmentController;
 use App\Http\Controllers\API\CleanupEvidenceController;
 use App\Http\Controllers\API\CollectionAgentController;
+use App\Http\Controllers\API\CollectionHistoryController;
+use App\Http\Controllers\API\CollectionRequestController;
+use App\Http\Controllers\API\CollectorCollectionController;
 use App\Http\Controllers\API\DashboardController;
 use App\Http\Controllers\API\EmailVerificationController;
 use App\Http\Controllers\API\FeedbackController;
 use App\Http\Controllers\API\HealthController;
 use App\Http\Controllers\API\LocationController;
+use App\Http\Controllers\API\MissedPickupController;
 use App\Http\Controllers\API\NotificationController;
 use App\Http\Controllers\API\PasswordController;
 use App\Http\Controllers\API\PickupRequestController;
+use App\Http\Controllers\API\PickupTimeSlotController;
 use App\Http\Controllers\API\ProfileController;
+use App\Http\Controllers\API\RecurringPickupController;
 use App\Http\Controllers\API\RecyclingCenterController;
 use App\Http\Controllers\API\RecyclingRecordController;
 use App\Http\Controllers\API\RewardController;
@@ -220,6 +230,69 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::delete('/waste-items/{waste_item}', [WasteItemManagementController::class, 'destroy'])->whereNumber('waste_item')->name('waste-items.destroy');
             Route::patch('/waste-items/{waste_item}/restore', [WasteItemManagementController::class, 'restore'])
                 ->whereNumber('waste_item')->withTrashed()->name('waste-items.restore');
+        });
+
+        // --- Waste collection (STEP 10) -----------------------------------------
+        // Time slots and their availability: anyone signed in (the booking checks again).
+        Route::get('/pickup-time-slots', [PickupTimeSlotController::class, 'index'])->name('pickup-time-slots.index');
+        Route::get('/pickup-time-slots/availability', [PickupTimeSlotController::class, 'availability'])->name('pickup-time-slots.availability');
+
+        // Residents: own pickups, recurring schedules and missed pickup reports. Policies answer 404 for others'.
+        Route::middleware('permission:pickups.create')->group(function () {
+            Route::get('/collection-requests', [CollectionRequestController::class, 'index'])->name('collection-requests.index');
+            Route::post('/collection-requests', [CollectionRequestController::class, 'store'])->middleware('throttle:collection-requests')->name('collection-requests.store');
+            Route::get('/collection-requests/{collection_request}', [CollectionRequestController::class, 'show'])->whereNumber('collection_request')->name('collection-requests.show');
+            Route::put('/collection-requests/{collection_request}', [CollectionRequestController::class, 'update'])->whereNumber('collection_request')->name('collection-requests.update');
+            Route::delete('/collection-requests/{collection_request}', [CollectionRequestController::class, 'destroy'])->whereNumber('collection_request')->name('collection-requests.destroy');
+
+            Route::get('/recurring-pickups', [RecurringPickupController::class, 'index'])->name('recurring-pickups.index');
+            Route::post('/recurring-pickups', [RecurringPickupController::class, 'store'])->middleware('throttle:collection-requests')->name('recurring-pickups.store');
+            Route::get('/recurring-pickups/{recurring_pickup}', [RecurringPickupController::class, 'show'])->whereNumber('recurring_pickup')->name('recurring-pickups.show');
+            Route::put('/recurring-pickups/{recurring_pickup}', [RecurringPickupController::class, 'update'])->whereNumber('recurring_pickup')->name('recurring-pickups.update');
+            Route::patch('/recurring-pickups/{recurring_pickup}/pause', [RecurringPickupController::class, 'pause'])->whereNumber('recurring_pickup')->name('recurring-pickups.pause');
+            Route::patch('/recurring-pickups/{recurring_pickup}/resume', [RecurringPickupController::class, 'resume'])->whereNumber('recurring_pickup')->name('recurring-pickups.resume');
+            Route::delete('/recurring-pickups/{recurring_pickup}', [RecurringPickupController::class, 'destroy'])->whereNumber('recurring_pickup')->name('recurring-pickups.destroy');
+
+            Route::get('/missed-pickups', [MissedPickupController::class, 'index'])->name('missed-pickups.index');
+            Route::get('/missed-pickups/eligible', [MissedPickupController::class, 'eligible'])->name('missed-pickups.eligible');
+            Route::post('/missed-pickups', [MissedPickupController::class, 'store'])->middleware('throttle:collection-requests')->name('missed-pickups.store');
+            Route::get('/missed-pickups/{missed_pickup}', [MissedPickupController::class, 'show'])->whereNumber('missed_pickup')->name('missed-pickups.show');
+        });
+        Route::middleware('permission:collections.view-own')->group(function () {
+            Route::get('/collection-history', [CollectionHistoryController::class, 'index'])->name('collection-history.index');
+            Route::get('/collections/{collection_request}', [CollectionHistoryController::class, 'show'])->whereNumber('collection_request')->name('collections.show');
+        });
+
+        // Collectors: own pickups and progress. CollectionPolicy limits each run to its collector.
+        Route::prefix('collector')->name('collector.')->middleware('permission:pickups.view-assigned')->group(function () {
+            Route::get('/collections', [CollectorCollectionController::class, 'index'])->name('collections.index');
+            Route::get('/collections/{collection}', [CollectorCollectionController::class, 'show'])->whereNumber('collection')->name('collections.show');
+            Route::patch('/collections/{collection}/status', [CollectorCollectionController::class, 'status'])->whereNumber('collection')->name('collections.status');
+        });
+
+        // Staff scheduling, assignment, time slots, missed pickups and history: Admin, Super Admin.
+        // In /admin/collections/{id}, {id} is the collection request.
+        Route::prefix('admin')->name('admin.')->middleware('permission:pickups.manage')->group(function () {
+            Route::get('/collection-requests', [CollectionSchedulingController::class, 'index'])->name('collection-requests.index');
+            Route::get('/collection-scheduling/stats', [CollectionSchedulingController::class, 'stats'])->name('collection-scheduling.stats');
+            Route::get('/collection-scheduling/calendar', [CollectionSchedulingController::class, 'calendar'])->name('collection-scheduling.calendar');
+            Route::get('/collection-scheduling/options', [CollectionAssignmentController::class, 'options'])->name('collection-scheduling.options');
+            Route::get('/collection-requests/{collection_request}', [CollectionSchedulingController::class, 'show'])->whereNumber('collection_request')->name('collection-requests.show');
+            Route::patch('/collection-requests/{collection_request}/approve', [CollectionSchedulingController::class, 'approve'])->whereNumber('collection_request')->name('collection-requests.approve');
+            Route::patch('/collection-requests/{collection_request}/reject', [CollectionSchedulingController::class, 'reject'])->whereNumber('collection_request')->name('collection-requests.reject');
+            Route::patch('/collections/{collection_request}/schedule', [CollectionSchedulingController::class, 'schedule'])->whereNumber('collection_request')->name('collections.schedule');
+            Route::patch('/collections/{collection_request}/assign', [CollectionAssignmentController::class, 'assign'])->whereNumber('collection_request')->name('collections.assign');
+            Route::patch('/collections/{collection_request}/reschedule', [CollectionSchedulingController::class, 'reschedule'])->whereNumber('collection_request')->name('collections.reschedule');
+            Route::patch('/collections/{collection_request}/status', [CollectionSchedulingController::class, 'status'])->whereNumber('collection_request')->name('collections.status');
+            Route::get('/collection-history', [CollectionHistoryController::class, 'adminIndex'])->name('collection-history.index');
+
+            Route::get('/pickup-time-slots', [AdminPickupTimeSlotController::class, 'index'])->name('pickup-time-slots.index');
+            Route::post('/pickup-time-slots', [AdminPickupTimeSlotController::class, 'store'])->name('pickup-time-slots.store');
+            Route::put('/pickup-time-slots/{pickup_time_slot}', [AdminPickupTimeSlotController::class, 'update'])->whereNumber('pickup_time_slot')->name('pickup-time-slots.update');
+
+            Route::get('/missed-pickups', [MissedPickupManagementController::class, 'index'])->name('missed-pickups.index');
+            Route::patch('/missed-pickups/{missed_pickup}/review', [MissedPickupManagementController::class, 'review'])->whereNumber('missed_pickup')->name('missed-pickups.review');
+            Route::patch('/missed-pickups/{missed_pickup}/resolve', [MissedPickupManagementController::class, 'resolve'])->whereNumber('missed_pickup')->name('missed-pickups.resolve');
         });
 
         // Planned modules: gated by role permissions now, answer 501 until built.

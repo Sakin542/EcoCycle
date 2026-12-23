@@ -260,7 +260,7 @@ export default function Dashboard() {
             <section className="dash-rise relative h-[210px] overflow-hidden rounded-2xl bg-forest-800 p-6 text-white shadow-card" style={rise(5)}>
               <h2 className="relative z-10 max-w-[170px] font-serif text-[28px] leading-[1.1]">Let's make everyday eco-friendly</h2>
               <button
-                onClick={() => goTo('Schedule Pickup', 'pickups')}
+                onClick={() => navigate('/dashboard/request-collection')}
                 className="group relative z-10 mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-forest transition hover:-translate-y-0.5 hover:shadow-lg"
               >
                 Schedule a Pickup

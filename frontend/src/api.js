@@ -313,6 +313,76 @@ export const deleteCleanupEvidence = (id, evidenceId) => request('DELETE', `/cle
 export const submitCleanupCompletion = (id, notes) =>
   request('POST', `/cleanup-assignments/${id}/submit-completion`, { completion_notes: notes || null })
 
+// --- Waste collection (STEP 10) ----------------------------------------------
+
+export const listPickupSlots = () => request('GET', '/pickup-time-slots')
+/** Slots on a date with remaining places and, when unavailable, why. The booking is checked again on the server. */
+export const getSlotAvailability = (date, addressId, ignoreRequestId) =>
+  request('GET', `/pickup-time-slots/availability${query({ date, address_id: addressId, ignore_request_id: ignoreRequestId })}`)
+
+// Resident pickups (needs pickups.create).
+export const createCollectionRequest = (fields) => request('POST', '/collection-requests', fields)
+export const listCollectionRequests = (params) => request('GET', `/collection-requests${query(params)}`, undefined, { withMeta: true })
+export const updateCollectionRequest = (id, fields) => request('PUT', `/collection-requests/${id}`, fields)
+/** Cancels (the request is kept in the history). */
+export const cancelCollectionRequest = (id, reason) => request('DELETE', `/collection-requests/${id}`, reason ? { reason } : undefined)
+
+// History (needs collections.view-own).
+export const listCollectionHistory = (params) => request('GET', `/collection-history${query(params)}`, undefined, { withMeta: true })
+export const getCollection = (id) => request('GET', `/collections/${id}`)
+
+// Recurring pickups.
+export const listRecurringPickups = () => request('GET', '/recurring-pickups')
+export const createRecurringPickup = (fields) => request('POST', '/recurring-pickups', fields)
+export const updateRecurringPickup = (id, fields) => request('PUT', `/recurring-pickups/${id}`, fields)
+export const pauseRecurringPickup = (id) => request('PATCH', `/recurring-pickups/${id}/pause`)
+export const resumeRecurringPickup = (id) => request('PATCH', `/recurring-pickups/${id}/resume`)
+export const cancelRecurringPickup = (id) => request('DELETE', `/recurring-pickups/${id}`)
+
+// Missed pickups.
+export const listMissedPickups = (params) => request('GET', `/missed-pickups${query(params)}`, undefined, { withMeta: true })
+export const reportablePickups = () => request('GET', '/missed-pickups/eligible')
+/** `fields`: { collection_request_id, reason, description }, `image`: optional File. */
+export function reportMissedPickup(fields, image) {
+  const form = new FormData()
+  Object.entries(fields).forEach(([k, v]) => v != null && v !== '' && form.append(k, v))
+  if (image) form.append('image', image)
+  return request('POST', '/missed-pickups', form)
+}
+
+// Staff (needs pickups.manage). In /admin/collections/{id}, id is the collection request.
+export const adminCollectionRequests = (params) => request('GET', `/admin/collection-requests${query(params)}`, undefined, { withMeta: true })
+export const adminCollectionRequest = (id) => request('GET', `/admin/collection-requests/${id}`)
+export const adminSchedulingStats = () => request('GET', '/admin/collection-scheduling/stats')
+export const adminSchedulingCalendar = (params) => request('GET', `/admin/collection-scheduling/calendar${query(params)}`)
+/** { collectors (with day/slot load), vehicles, slots, limits } for a date and slot. */
+export const adminSchedulingOptions = (params) => request('GET', `/admin/collection-scheduling/options${query(params)}`)
+export const adminApproveCollection = (id, notes) => request('PATCH', `/admin/collection-requests/${id}/approve`, { notes: notes || null })
+export const adminRejectCollection = (id, reason) => request('PATCH', `/admin/collection-requests/${id}/reject`, { reason })
+export const adminScheduleCollection = (id, fields = {}) => request('PATCH', `/admin/collections/${id}/schedule`, fields)
+export const adminRescheduleCollection = (id, fields) => request('PATCH', `/admin/collections/${id}/reschedule`, fields)
+export const adminAssignCollection = (id, fields) => request('PATCH', `/admin/collections/${id}/assign`, fields)
+export const adminSetCollectionStatus = (id, status, notes) => request('PATCH', `/admin/collections/${id}/status`, { status, notes: notes || null })
+export const adminCollectionHistory = (params) => request('GET', `/admin/collection-history${query(params)}`, undefined, { withMeta: true })
+export const adminTimeSlots = () => request('GET', '/admin/pickup-time-slots')
+export const adminCreateTimeSlot = (fields) => request('POST', '/admin/pickup-time-slots', fields)
+export const adminUpdateTimeSlot = (id, fields) => request('PUT', `/admin/pickup-time-slots/${id}`, fields)
+export const adminMissedPickups = (params) => request('GET', `/admin/missed-pickups${query(params)}`, undefined, { withMeta: true })
+export const adminReviewMissedPickup = (id, status, notes) => request('PATCH', `/admin/missed-pickups/${id}/review`, { status, review_notes: notes || null })
+export const adminResolveMissedPickup = (id, fields) => request('PATCH', `/admin/missed-pickups/${id}/resolve`, fields)
+
+// Collectors (needs pickups.view-assigned).
+export const collectorCollections = (params) => request('GET', `/collector/collections${query(params)}`, undefined, { withMeta: true })
+/** `fields`: { status, actual_weight?, actual_quantity?, notes?, failure_reason? }, `proof`: optional File. */
+export function updateCollectorCollection(id, fields, proof) {
+  if (!proof) return request('PATCH', `/collector/collections/${id}/status`, fields)
+  const form = new FormData()
+  form.append('_method', 'PATCH')
+  Object.entries(fields).forEach(([k, v]) => v != null && v !== '' && form.append(k, v))
+  form.append('proof_image', proof)
+  return request('POST', `/collector/collections/${id}/status`, form)
+}
+
 // --- Notifications -----------------------------------------------------------
 
 /** Resolves to { data, meta: { unread_count, pagination } }. */

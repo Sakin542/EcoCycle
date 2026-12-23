@@ -33,6 +33,7 @@ use App\Models\Collector;
 use App\Models\Complaint;
 use App\Models\Notification;
 use App\Models\Organization;
+use App\Models\PickupTimeSlot;
 use App\Models\RecyclingCenter;
 use App\Models\RecyclingTransaction;
 use App\Models\Reward;
@@ -213,6 +214,8 @@ class DevelopmentDataSeeder extends Seeder
             ['CR-DEV-0005', 'resident3@ecocycle.test', CollectionRequestStatus::Pending, 3, null, 'plastic', null],
         ];
 
+        $morning = PickupTimeSlot::where('name', 'Morning')->value('id');
+
         foreach ($requests as [$code, $email, $status, $days, $weight, $slug, $collectorIndex]) {
             $user = $users[$email];
             $date = today()->addDays($days);
@@ -220,6 +223,9 @@ class DevelopmentDataSeeder extends Seeder
             $request = CollectionRequest::withTrashed()->updateOrCreate(['request_code' => $code], [
                 'user_id' => $user->id, 'address_id' => $addresses[$email]->id, 'requested_date' => $date,
                 'preferred_time' => TimeSlot::Morning, 'status' => $status, 'notes' => 'Sorted waste at the gate.',
+                // STEP 10 booking fields.
+                'request_type' => 'recyclable', 'waste_category_id' => $categories[$slug], 'pickup_time_slot_id' => $morning,
+                'estimated_quantity' => $weight ?? 6, 'quantity_unit' => 'kg', 'waste_description' => 'Sorted '.$slug.' in bags.',
             ]);
 
             if ($collectorIndex === null) {
@@ -231,7 +237,8 @@ class DevelopmentDataSeeder extends Seeder
             $collection = Collection::updateOrCreate(['collection_request_id' => $request->id], [
                 'collector_id' => $collector->id,
                 'vehicle_id' => $collector->currentVehicle()?->id,
-                'collection_status' => $done ? CollectionStatus::Delivered : CollectionStatus::Scheduled,
+                'collection_status' => $done ? CollectionStatus::Delivered : CollectionStatus::Assigned,
+                'scheduled_date' => $date, 'pickup_time_slot_id' => $morning,
                 'actual_collection_date' => $done ? $date->copy()->setTime(10, 15) : null,
                 'actual_weight' => $weight,
             ]);

@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * One physical collection run that fulfils a CollectionRequest.
  * (Named after the domain; unrelated to Laravel's Collection class.)
+ * STEP 10: created when a collector is assigned; progress timestamps and the
+ * assignment history (collection_assignments) are written by CollectionAssignmentService.
  */
 class Collection extends Model
 {
@@ -29,6 +31,10 @@ class Collection extends Model
         'collection_status',
         'notes',
         'proof_image_path',
+        'scheduled_date',
+        'pickup_time_slot_id',
+        'actual_quantity',
+        'failure_reason',
     ];
 
     protected function casts(): array
@@ -37,6 +43,13 @@ class Collection extends Model
             'actual_collection_date' => 'datetime',
             'actual_weight' => 'decimal:2',
             'collection_status' => CollectionStatus::class,
+            'scheduled_date' => 'date',
+            'actual_quantity' => 'decimal:2',
+            'assigned_at' => 'datetime',
+            'en_route_at' => 'datetime',
+            'arrived_at' => 'datetime',
+            'collecting_at' => 'datetime',
+            'completed_at' => 'datetime',
         ];
     }
 
@@ -53,6 +66,21 @@ class Collection extends Model
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class)->withTrashed();
+    }
+
+    public function timeSlot(): BelongsTo
+    {
+        return $this->belongsTo(PickupTimeSlot::class, 'pickup_time_slot_id');
+    }
+
+    public function assigner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_by')->withTrashed();
+    }
+
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(CollectionAssignment::class)->orderBy('id');
     }
 
     /** Journey checkpoints, oldest first. */

@@ -41,7 +41,11 @@ class WorkflowUpdateNotification extends Notification implements ShouldQueue
         $url = $this->frontendUrl($this->path);
 
         return $this->ecoCycleMail($notifiable, "{$this->headline} ({$this->reference})", 'workflow-update', [
-            'label' => str_starts_with($this->event, 'cleanup') ? 'Cleanup update' : 'Waste report update',
+            'label' => match (true) {
+                str_starts_with($this->event, 'collection') || str_starts_with($this->event, 'pickup') || str_starts_with($this->event, 'recurring') => 'Collection update',
+                str_starts_with($this->event, 'cleanup') => 'Cleanup update',
+                default => 'Waste report update',
+            },
             'headline' => $this->headline,
             'intro' => $this->intro,
             'reference' => $this->reference,

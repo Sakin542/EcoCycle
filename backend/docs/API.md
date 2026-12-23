@@ -365,3 +365,20 @@ Full reference: [waste-report-verification.md](waste-report-verification.md).
 `POST /cleanup-assignments/{id}/submit-completion`.
 
 **Reporter**: `POST /waste-reports/{id}/additional-evidence` when more evidence was requested.
+
+## Waste collection (STEP 10)
+
+Full reference: [waste-collection-management.md](waste-collection-management.md).
+
+**Resident** (`pickups.create` / `collections.view-own`; own records only): `GET /pickup-time-slots`,
+`GET /pickup-time-slots/availability`, `GET|POST /collection-requests`, `GET|PUT|DELETE /collection-requests/{id}`,
+`GET|POST /recurring-pickups`, `GET|PUT|DELETE /recurring-pickups/{id}`, `PATCH /recurring-pickups/{id}/pause|resume`,
+`GET|POST /missed-pickups`, `GET /missed-pickups/eligible`, `GET /missed-pickups/{id}`, `GET /collection-history`, `GET /collections/{id}`.
+
+**Collector** (`pickups.view-assigned`): `GET /collector/collections`, `GET /collector/collections/{id}`,
+`PATCH /collector/collections/{id}/status`.
+
+**Staff** (`pickups.manage`): `GET /admin/collection-requests`, `PATCH /admin/collection-requests/{id}/approve|reject`,
+`PATCH /admin/collections/{id}/schedule|assign|reschedule|status`, `GET /admin/collection-scheduling/stats|calendar|options`,
+`GET /admin/collection-history`, `GET|POST /admin/pickup-time-slots`, `PUT /admin/pickup-time-slots/{id}`,
+`GET /admin/missed-pickups`, `PATCH /admin/missed-pickups/{id}/review|resolve`.

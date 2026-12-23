@@ -24,6 +24,14 @@ import AdminReportVerificationDetail from './pages/AdminReportVerificationDetail
 import AdminDuplicateReview from './pages/AdminDuplicateReview'
 import AdminCleanupAssignments from './pages/AdminCleanupAssignments'
 import CollectorCleanupAssignments from './pages/CollectorCleanupAssignments'
+import RequestCollection from './pages/RequestCollection'
+import RecurringPickups from './pages/RecurringPickups'
+import CollectionHistory from './pages/CollectionHistory'
+import CollectionDetail from './pages/CollectionDetail'
+import MissedPickups from './pages/MissedPickups'
+import AdminCollectionScheduling from './pages/AdminCollectionScheduling'
+import AdminCollectionHistory from './pages/AdminCollectionHistory'
+import CollectorCollections from './pages/CollectorCollections'
 import { ToastProvider } from './components/ui/Toast'
 import { AuthProvider, RequireAuth } from './auth'
 
@@ -131,6 +139,15 @@ function Shell() {
           ['/admin/waste-report-duplicates/:id', AdminDuplicateReview],
           ['/admin/cleanup-assignments', AdminCleanupAssignments],
           ['/collector/cleanup-assignments', CollectorCleanupAssignments],
+          // STEP 10: waste collection
+          ['/dashboard/request-collection', RequestCollection],
+          ['/dashboard/recurring-pickups', RecurringPickups],
+          ['/dashboard/collection-history', CollectionHistory],
+          ['/dashboard/collections/:id', CollectionDetail],
+          ['/dashboard/missed-pickups', MissedPickups],
+          ['/admin/collection-scheduling', AdminCollectionScheduling],
+          ['/admin/collection-history', AdminCollectionHistory],
+          ['/collector/collections', CollectorCollections],
         ].map(([path, Page]) => (
           <Route
             key={path}

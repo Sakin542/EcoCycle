@@ -62,6 +62,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(120)->by('ce-hour|'.($request->user()?->id ?: $request->ip())),
         ]);
 
+        // Pickup bookings, recurring schedules and missed pickup reports, per user (STEP 10).
+        RateLimiter::for('collection-requests', fn (Request $request) => [
+            Limit::perMinute(10)->by('cr-min|'.($request->user()?->id ?: $request->ip())),
+            Limit::perHour(60)->by('cr-hour|'.($request->user()?->id ?: $request->ip())),
+        ]);
+
         // Forgot/reset password, per email+IP. The password broker also allows
         // only one reset email per address every 60 seconds (config/auth.php).
         RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinute(config('ecocycle.rate_limits.password_reset'))

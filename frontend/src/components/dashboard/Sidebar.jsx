@@ -9,7 +9,10 @@ import { SidebarPlants } from './DashArt'
 // Items with `permission` only show for users who have it (the API checks again).
 export const navItems = [
   { label: 'Dashboard', icon: 'home', target: 'top' },
-  { label: 'Schedule Pickup', icon: 'calendar', target: 'pickups' },
+  { label: 'Schedule Pickup', icon: 'calendar', to: '/dashboard/request-collection', permission: 'pickups.create' },
+  { label: 'Recurring Pickups', icon: 'clock', to: '/dashboard/recurring-pickups', permission: 'pickups.create' },
+  { label: 'Collection History', icon: 'table', to: '/dashboard/collection-history', permission: 'collections.view-own' },
+  { label: 'Missed Pickups', icon: 'bell', to: '/dashboard/missed-pickups', permission: 'pickups.create' },
   { label: 'My Waste', icon: 'trash', target: 'waste' },
   { label: 'Waste Categories', icon: 'recycle', to: '/dashboard/waste-categories' },
   { label: 'Waste Reports', icon: 'jar', to: '/dashboard/waste-reports', permission: 'waste-reports.create' },
@@ -25,6 +28,9 @@ export const navItems = [
   { label: 'Verify Reports', icon: 'star', to: '/admin/waste-report-verification', permission: 'waste-reports.verify' },
   { label: 'Cleanup Assignments', icon: 'calendar', to: '/admin/cleanup-assignments', permission: 'cleanups.manage' },
   { label: 'My Cleanups', icon: 'bag', to: '/collector/cleanup-assignments', permission: 'waste-reports.handle' },
+  { label: 'My Collections', icon: 'trash', to: '/collector/collections', permission: 'pickups.view-assigned' },
+  { label: 'Collection Scheduling', icon: 'calendar', to: '/admin/collection-scheduling', permission: 'pickups.manage' },
+  { label: 'Collection Records', icon: 'table', to: '/admin/collection-history', permission: 'pickups.manage' },
 ]
 
 // The website's own logo, on a cream card so its dark leaf stays visible against the green sidebar.
