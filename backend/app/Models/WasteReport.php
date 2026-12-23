@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\CleanupAssignmentStatus;
+use App\Enums\EvidenceAssessment;
+use App\Enums\ReportVerificationStatus;
 use App\Enums\WasteReportPriority;
 use App\Enums\WasteReportStatus;
 use App\Enums\WasteReportType;
@@ -17,7 +20,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * A resident's report of a waste problem at a location (STEP 08).
  * Status, priority, assignee and reference number change only through
- * WasteReportService, which also writes the history tables.
+ * WasteReportService, which also writes the history tables. Verification fields
+ * (STEP 09) change only through WasteReportVerificationService.
  */
 class WasteReport extends Model
 {
@@ -41,6 +45,7 @@ class WasteReport extends Model
 
     protected $attributes = [
         'status' => 'submitted',
+        'verification_status' => 'pending',
         'priority' => 'medium',
         'report_type' => 'general',
         'is_anonymous_public' => false,
@@ -50,6 +55,9 @@ class WasteReport extends Model
     {
         return [
             'status' => WasteReportStatus::class,
+            'verification_status' => ReportVerificationStatus::class,
+            'evidence_status' => EvidenceAssessment::class,
+            'evidence_reviewed_at' => 'datetime',
             'priority' => WasteReportPriority::class,
             'report_type' => WasteReportType::class,
             'latitude' => 'decimal:7',
@@ -104,10 +112,48 @@ class WasteReport extends Model
         return $this->hasMany(WasteReportPriorityHistory::class)->orderBy('created_at')->orderBy('id');
     }
 
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by')->withTrashed();
+    }
+
+    public function evidenceReviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'evidence_reviewed_by')->withTrashed();
+    }
+
+    /** The original report, when staff confirmed this one is a duplicate of it. */
+    public function duplicateOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'duplicate_of_id')->withTrashed();
+    }
+
+    public function verificationHistory(): HasMany
+    {
+        return $this->hasMany(WasteReportVerificationHistory::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    public function cleanupAssignments(): HasMany
+    {
+        return $this->hasMany(CleanupAssignment::class)->orderBy('id');
+    }
+
+    /** The live cleanup job, if any (at most one; see the cleanup_assignments unique index). */
+    public function activeCleanupAssignment(): HasOne
+    {
+        return $this->hasOne(CleanupAssignment::class)->whereIn('status', CleanupAssignmentStatus::activeValues())->latestOfMany();
+    }
+
     /** The reporter may still edit, withdraw or change photos only before staff pick it up. */
     public function isEditableByReporter(): bool
     {
         return $this->status === WasteReportStatus::Submitted;
+    }
+
+    /** Staff asked for more evidence: the reporter may add photos and information, but not remove anything. */
+    public function acceptsMoreEvidence(): bool
+    {
+        return $this->verification_status === ReportVerificationStatus::NeedsMoreEvidence;
     }
 
     /** @param Builder<WasteReport> $query */

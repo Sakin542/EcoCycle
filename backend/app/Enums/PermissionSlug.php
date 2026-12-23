@@ -22,6 +22,8 @@ enum PermissionSlug: string
     case RolesAssign = 'roles.assign';
     case WasteCategoriesManage = 'waste-categories.manage';
     case WasteReportsManage = 'waste-reports.manage';
+    case WasteReportsVerify = 'waste-reports.verify';
+    case CleanupsManage = 'cleanups.manage';
     case PickupsManage = 'pickups.manage';
     case RecyclingCentersManage = 'recycling-centers.manage';
     case ReportsView = 'reports.view';
@@ -64,6 +66,8 @@ enum PermissionSlug: string
             self::RolesAssign => 'Assign roles to users',
             self::WasteCategoriesManage => 'Create, update and delete waste categories',
             self::WasteReportsManage => 'Review, prioritise and assign waste reports',
+            self::WasteReportsVerify => 'Verify waste reports, review evidence and duplicates',
+            self::CleanupsManage => 'Assign cleanups and review completed cleanup work',
             self::PickupsManage => 'Manage all pickup requests',
             self::RecyclingCentersManage => 'Manage recycling centers',
             self::ReportsView => 'View administrative reports',

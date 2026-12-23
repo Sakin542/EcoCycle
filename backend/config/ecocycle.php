@@ -41,6 +41,27 @@ return [
         'user_agent' => env('GEOCODING_USER_AGENT', 'EcoCycle/1.0 (development)'),
     ],
 
+    // Duplicate detection for waste reports (STEP 09). Only suggests pairs for staff to review.
+    'duplicates' => [
+        // Reports this close (metres) are "nearby".
+        'distance_meters' => (float) env('DUPLICATE_DISTANCE_METERS', 150),
+        // Similar descriptions are looked for this far out (metres).
+        'text_radius_meters' => (float) env('DUPLICATE_TEXT_RADIUS_METERS', 2000),
+        // Only reports submitted within this many days of each other are compared.
+        'window_days' => (int) env('DUPLICATE_WINDOW_DAYS', 30),
+        // 0..1 normalised word overlap that counts as a similar description.
+        'text_threshold' => (float) env('DUPLICATE_TEXT_THRESHOLD', 0.45),
+        // Pairs scoring below this (0..1) are not stored as suggestions.
+        'min_score' => (float) env('DUPLICATE_MIN_SCORE', 0.35),
+        'max_suggestions' => 10,
+    ],
+
+    // Cleanup assignments and their photo evidence (STEP 09).
+    'cleanup' => [
+        'max_photos_per_type' => 10,
+        'max_photo_kb' => 5120,
+    ],
+
     'pagination' => [
         'default_per_page' => 15,
         'max_per_page' => 100,

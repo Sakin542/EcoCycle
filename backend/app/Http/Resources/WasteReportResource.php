@@ -2,8 +2,10 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\ReportVerificationStatus;
 use App\Models\WasteReport;
 use App\Models\WasteReportStatusHistory;
+use App\Models\WasteReportVerificationHistory;
 use App\Services\WasteReportImageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -42,6 +44,22 @@ class WasteReportResource extends JsonResource
             'priority_label' => $this->priority?->label(),
             'status' => $this->status?->value,
             'status_label' => $this->status?->label(),
+            // STEP 09: verification, separate from the operational status above.
+            'verification_status' => $this->verification_status?->value,
+            'verification_status_label' => $this->verification_status?->label(),
+            'rejection_reason' => $this->verification_status === ReportVerificationStatus::Rejected ? $this->rejection_reason : null,
+            'evidence_request_reason' => $this->verification_status === ReportVerificationStatus::NeedsMoreEvidence ? $this->evidence_request_reason : null,
+            'duplicate_of' => $this->whenLoaded('duplicateOf', fn () => $this->duplicateOf ? ['reference_number' => $this->duplicateOf->reference_number] + ($this->staff ? ['id' => $this->duplicateOf->id] : []) : null),
+            'verification_updates' => $this->whenLoaded('verificationHistory', fn () => $this->staff ? null : $this->verificationHistory
+                ->filter(fn (WasteReportVerificationHistory $h) => $h->event === 'evidence_submitted'
+                    || in_array($h->new_verification_status, [ReportVerificationStatus::NeedsMoreEvidence, ReportVerificationStatus::Rejected, ReportVerificationStatus::Duplicate], true))
+                ->map(fn (WasteReportVerificationHistory $h) => [
+                    'id' => $h->id,
+                    'event' => $h->event,
+                    'label' => $h->event === 'evidence_submitted' ? 'You added evidence' : $h->new_verification_status->label(),
+                    'message' => $h->decision_reason,
+                    'created_at' => $h->created_at?->toIso8601String(),
+                ])->values()),
             'category' => $this->whenLoaded('category', fn () => $this->category ? [
                 'id' => $this->category->id,
                 'name' => $this->category->name,
@@ -64,6 +82,7 @@ class WasteReportResource extends JsonResource
             'can' => [
                 'edit' => $isOwner && $this->isEditableByReporter(),
                 'withdraw' => $isOwner && $this->isEditableByReporter(),
+                'add_evidence' => $isOwner && $this->acceptsMoreEvidence(),
             ],
             'status_history' => $this->whenLoaded('statusHistory', fn () => $this->statusHistory
                 ->filter(fn (WasteReportStatusHistory $h) => $this->staff || $h->event === 'status')

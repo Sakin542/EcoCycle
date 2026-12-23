@@ -1,10 +1,16 @@
 <?php
 
 use App\Http\Controllers\API\AddressController;
+use App\Http\Controllers\API\Admin\CleanupAssignmentController as AdminCleanupAssignmentController;
+use App\Http\Controllers\API\Admin\CleanupCompletionController;
 use App\Http\Controllers\API\Admin\WasteCategoryManagementController;
 use App\Http\Controllers\API\Admin\WasteItemManagementController;
+use App\Http\Controllers\API\Admin\WasteReportDuplicateController;
 use App\Http\Controllers\API\Admin\WasteReportManagementController;
+use App\Http\Controllers\API\Admin\WasteReportVerificationController;
 use App\Http\Controllers\API\AuthController;
+use App\Http\Controllers\API\CleanupAssignmentController;
+use App\Http\Controllers\API\CleanupEvidenceController;
 use App\Http\Controllers\API\CollectionAgentController;
 use App\Http\Controllers\API\DashboardController;
 use App\Http\Controllers\API\EmailVerificationController;
@@ -129,6 +135,54 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
                 ->whereNumber('waste_report')->middleware('throttle:waste-reports')->name('waste-reports.images.store');
             Route::delete('/waste-reports/{waste_report}/images/{image}', [WasteReportController::class, 'destroyImage'])
                 ->whereNumber(['waste_report', 'image'])->name('waste-reports.images.destroy');
+            // STEP 09: answer a request for more evidence (multipart: information, images[]).
+            Route::post('/waste-reports/{waste_report}/additional-evidence', [WasteReportController::class, 'additionalEvidence'])
+                ->whereNumber('waste_report')->middleware('throttle:waste-reports')->name('waste-reports.additional-evidence');
+        });
+
+        // Report verification (STEP 09): Admin, Super Admin. Decisions are recorded in
+        // waste_report_verification_histories; staff can't verify their own reports.
+        Route::prefix('admin')->name('admin.')->middleware('permission:waste-reports.verify')->group(function () {
+            Route::get('/waste-reports/pending', [WasteReportVerificationController::class, 'index'])->name('waste-reports.pending');
+            Route::get('/waste-reports/verification-stats', [WasteReportVerificationController::class, 'stats'])->name('waste-reports.verification-stats');
+            Route::get('/waste-reports/{waste_report}/verification', [WasteReportVerificationController::class, 'show'])->whereNumber('waste_report')->name('waste-reports.verification');
+            Route::patch('/waste-reports/{waste_report}/start-review', [WasteReportVerificationController::class, 'startReview'])->whereNumber('waste_report')->name('waste-reports.start-review');
+            Route::patch('/waste-reports/{waste_report}/approve', [WasteReportVerificationController::class, 'approve'])->whereNumber('waste_report')->name('waste-reports.approve');
+            Route::patch('/waste-reports/{waste_report}/reject', [WasteReportVerificationController::class, 'reject'])->whereNumber('waste_report')->name('waste-reports.reject');
+            Route::patch('/waste-reports/{waste_report}/request-evidence', [WasteReportVerificationController::class, 'requestEvidence'])->whereNumber('waste_report')->name('waste-reports.request-evidence');
+            Route::patch('/waste-reports/{waste_report}/evidence-review', [WasteReportVerificationController::class, 'reviewEvidence'])->whereNumber('waste_report')->name('waste-reports.evidence-review');
+
+            // Duplicate detection: suggestions only; a person confirms.
+            Route::get('/waste-reports/{waste_report}/duplicates', [WasteReportDuplicateController::class, 'index'])->whereNumber('waste_report')->name('waste-reports.duplicates');
+            Route::post('/waste-reports/{waste_report}/detect-duplicates', [WasteReportDuplicateController::class, 'detect'])->whereNumber('waste_report')->name('waste-reports.detect-duplicates');
+            Route::get('/waste-report-duplicates/{id}', [WasteReportDuplicateController::class, 'show'])->whereNumber('id')->name('waste-report-duplicates.show');
+            Route::patch('/waste-report-duplicates/{id}/review', [WasteReportDuplicateController::class, 'review'])->whereNumber('id')->name('waste-report-duplicates.review');
+        });
+
+        // Cleanup assignment and completion review (STEP 09): Admin, Super Admin.
+        Route::prefix('admin')->name('admin.')->middleware('permission:cleanups.manage')->group(function () {
+            Route::get('/cleanup-assignments', [AdminCleanupAssignmentController::class, 'index'])->name('cleanup-assignments.index');
+            Route::get('/cleanup-assignments/options', [AdminCleanupAssignmentController::class, 'options'])->name('cleanup-assignments.options');
+            Route::post('/cleanup-assignments', [AdminCleanupAssignmentController::class, 'store'])->name('cleanup-assignments.store');
+            Route::get('/cleanup-assignments/{cleanup_assignment}', [AdminCleanupAssignmentController::class, 'show'])->whereNumber('cleanup_assignment')->name('cleanup-assignments.show');
+            Route::patch('/cleanup-assignments/{cleanup_assignment}/assign', [AdminCleanupAssignmentController::class, 'assign'])->whereNumber('cleanup_assignment')->name('cleanup-assignments.assign');
+            Route::patch('/cleanup-assignments/{cleanup_assignment}/review-completion', [CleanupCompletionController::class, 'review'])->whereNumber('cleanup_assignment')->name('cleanup-assignments.review-completion');
+        });
+
+        // Cleanup work (STEP 09): the assigned collector and staff. CleanupAssignmentPolicy
+        // limits each job to its current collector (others get 404) and to cleanups.manage.
+        Route::middleware('permission:waste-reports.handle|cleanups.manage')->group(function () {
+            Route::get('/cleanup-assignments', [CleanupAssignmentController::class, 'index'])->name('cleanup-assignments.index');
+            Route::get('/cleanup-assignments/{cleanup_assignment}', [CleanupAssignmentController::class, 'show'])->whereNumber('cleanup_assignment')->name('cleanup-assignments.show');
+            Route::patch('/cleanup-assignments/{cleanup_assignment}/status', [CleanupAssignmentController::class, 'status'])->whereNumber('cleanup_assignment')->name('cleanup-assignments.status');
+            Route::post('/cleanup-assignments/{cleanup_assignment}/submit-completion', [CleanupAssignmentController::class, 'submitCompletion'])->whereNumber('cleanup_assignment')->name('cleanup-assignments.submit-completion');
+
+            // Before/after photos (multipart: image_type, images[], description, latitude, longitude, captured_at).
+            Route::get('/cleanup-assignments/{cleanup_assignment}/evidence', [CleanupEvidenceController::class, 'index'])->whereNumber('cleanup_assignment')->name('cleanup-assignments.evidence.index');
+            Route::post('/cleanup-assignments/{cleanup_assignment}/evidence', [CleanupEvidenceController::class, 'store'])
+                ->whereNumber('cleanup_assignment')->middleware('throttle:cleanup-evidence')->name('cleanup-assignments.evidence.store');
+            Route::delete('/cleanup-assignments/{cleanup_assignment}/evidence/{evidenceId}', [CleanupEvidenceController::class, 'destroy'])
+                ->whereNumber(['cleanup_assignment', 'evidenceId'])->name('cleanup-assignments.evidence.destroy');
         });
 
         // Waste report review (STEP 08): Admin, Super Admin.

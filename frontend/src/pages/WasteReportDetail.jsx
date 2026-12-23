@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { addWasteReportImages, getWasteReport, isDemoMode, removeWasteReportImage, updateWasteReport, withdrawWasteReport } from '../api'
+import { addWasteReportImages, getWasteReport, isDemoMode, removeWasteReportImage, submitAdditionalEvidence, updateWasteReport, withdrawWasteReport } from '../api'
 import { Field, FormError, inputClass } from '../components/AuthLayout'
 import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import DIcon from '../components/dashboard/DashIcons'
@@ -11,8 +11,64 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
 import CategoryIcon, { iconTone } from '../components/waste/CategoryIcon'
 
+/** STEP 09: our team asked for more evidence. Adds photos and information; nothing already sent is removed. */
+function EvidenceRequest({ report, onSent }) {
+  const toast = useToast()
+  const [information, setInformation] = useState('')
+  const [images, setImages] = useState([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      onSent(await submitAdditionalEvidence(report.id, information.trim(), images))
+      setInformation('')
+      setImages([])
+      toast('Thank you. Your extra evidence was sent to our team.')
+    } catch (err) {
+      setError(Object.values(err.fields || {})[0] || err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-2xl bg-[#FCEFD9] p-4 ring-1 ring-[#E9A23B]/50" aria-labelledby="evidence-title">
+      <h2 id="evidence-title" className="font-semibold text-[#6E3B08]">
+        Our team needs a little more evidence
+      </h2>
+      {report.evidence_request_reason && <p className="whitespace-pre-line text-sm text-[#6E3B08]">{report.evidence_request_reason}</p>}
+      <Field label="More information" id="more-info" hint="Optional if you add photos. Your original description stays as it is.">
+        <textarea
+          id="more-info"
+          value={information}
+          onChange={(e) => setInformation(e.target.value)}
+          maxLength={2000}
+          className={`${inputClass()} min-h-[80px] bg-white`}
+        />
+      </Field>
+      <ImagePicker value={images} onChange={setImages} existing={0} id="evidence-images" />
+      <FormError message={error} />
+      <button type="submit" disabled={busy || (!information.trim() && images.length === 0)} className="btn-primary px-5 py-2 text-sm disabled:opacity-50">
+        {busy ? 'Sending…' : 'Send evidence'}
+      </button>
+    </form>
+  )
+}
+
 /** Seven steps from Submitted to Closed; rejected reports show a single red state instead. */
-function Progress({ status }) {
+function Progress({ status, report }) {
+  if (report?.verification_status === 'duplicate') {
+    return (
+      <p className="rounded-xl bg-ink/[0.05] px-4 py-3 text-sm font-medium text-ink/75">
+        Another resident already reported this problem{report.duplicate_of ? ` (${report.duplicate_of.reference_number})` : ''}, so both reports are being handled together.
+        Thank you for reporting it.
+      </p>
+    )
+  }
   if (status === 'rejected') {
     return (
       <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800 ring-1 ring-red-200">
@@ -215,7 +271,8 @@ export default function WasteReportDetail() {
                 </div>
                 <StatusBadge status={report.status} label={report.status_label} />
               </div>
-              <Progress status={report.status} />
+              <Progress status={report.status} report={report} />
+              {report.can.add_evidence && <EvidenceRequest report={report} onSent={setReport} />}
               <p className="whitespace-pre-line leading-relaxed text-ink/80">{report.description}</p>
               <dl className="grid gap-4 border-t border-ink/10 pt-4 text-sm sm:grid-cols-3">
                 <div>
@@ -336,6 +393,17 @@ export default function WasteReportDetail() {
               <div className="mt-4">
                 <StatusTimeline history={report.status_history} />
               </div>
+              {report.verification_updates?.length > 0 && (
+                <ul className="mt-4 space-y-2 border-t border-ink/10 pt-4">
+                  {report.verification_updates.map((u) => (
+                    <li key={u.id} className="text-sm">
+                      <p className="font-semibold text-ink">{u.label}</p>
+                      <p className="text-xs text-ink/55">{formatDate(u.created_at, true)}</p>
+                      {u.message && <p className="mt-1 rounded-lg bg-white/70 px-3 py-2 text-ink/80 ring-1 ring-ink/[0.06]">{u.message}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           </aside>
         </div>

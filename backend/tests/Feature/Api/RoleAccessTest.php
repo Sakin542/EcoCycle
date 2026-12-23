@@ -17,7 +17,7 @@ class RoleAccessTest extends TestCase
     {
         $expected = [
             'super_admin' => array_map(fn ($p) => $p->value, PermissionSlug::cases()),
-            'admin' => ['users.view', 'users.manage', 'roles.assign', 'waste-categories.manage', 'waste-reports.manage', 'pickups.manage',
+            'admin' => ['users.view', 'users.manage', 'roles.assign', 'waste-categories.manage', 'waste-reports.manage', 'waste-reports.verify', 'cleanups.manage', 'pickups.manage',
                 'recycling-centers.manage', 'reports.view', 'dashboard.view-system', 'profile.manage'],
             'recycling_center_manager' => ['profile.manage', 'recycling-center.manage-own', 'incoming-waste.view',
                 'recycling.record', 'processing.update-status', 'recycling-records.view'],

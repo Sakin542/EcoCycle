@@ -22,6 +22,9 @@ export const navItems = [
   { label: 'Profile & Settings', icon: 'gear', to: '/dashboard/profile' },
   { label: 'Manage Categories', icon: 'table', to: '/admin/waste-categories', permission: 'waste-categories.manage' },
   { label: 'Review Reports', icon: 'search', to: '/admin/waste-reports', permission: 'waste-reports.manage' },
+  { label: 'Verify Reports', icon: 'star', to: '/admin/waste-report-verification', permission: 'waste-reports.verify' },
+  { label: 'Cleanup Assignments', icon: 'calendar', to: '/admin/cleanup-assignments', permission: 'cleanups.manage' },
+  { label: 'My Cleanups', icon: 'bag', to: '/collector/cleanup-assignments', permission: 'waste-reports.handle' },
 ]
 
 // The website's own logo, on a cream card so its dark leaf stays visible against the green sidebar.

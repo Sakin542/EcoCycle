@@ -19,13 +19,18 @@ import WasteReports from './pages/WasteReports'
 import CreateWasteReport from './pages/CreateWasteReport'
 import WasteReportDetail from './pages/WasteReportDetail'
 import AdminWasteReports from './pages/AdminWasteReports'
+import AdminReportVerification from './pages/AdminReportVerification'
+import AdminReportVerificationDetail from './pages/AdminReportVerificationDetail'
+import AdminDuplicateReview from './pages/AdminDuplicateReview'
+import AdminCleanupAssignments from './pages/AdminCleanupAssignments'
+import CollectorCleanupAssignments from './pages/CollectorCleanupAssignments'
 import { ToastProvider } from './components/ui/Toast'
 import { AuthProvider, RequireAuth } from './auth'
 
 // The dashboard and admin pages have their own sidebar shell, so the public navbar and footer are left out there.
 function Shell() {
   const { pathname } = useLocation()
-  const publicPage = !pathname.startsWith('/dashboard') && !pathname.startsWith('/admin')
+  const publicPage = !['/dashboard', '/admin', '/collector'].some((prefix) => pathname.startsWith(prefix))
 
   return (
     <>
@@ -119,6 +124,24 @@ function Shell() {
             </RequireAuth>
           }
         />
+        {/* STEP 09: verification and cleanup */}
+        {[
+          ['/admin/waste-report-verification', AdminReportVerification],
+          ['/admin/waste-report-verification/:id', AdminReportVerificationDetail],
+          ['/admin/waste-report-duplicates/:id', AdminDuplicateReview],
+          ['/admin/cleanup-assignments', AdminCleanupAssignments],
+          ['/collector/cleanup-assignments', CollectorCleanupAssignments],
+        ].map(([path, Page]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <RequireAuth>
+                <Page />
+              </RequireAuth>
+            }
+          />
+        ))}
         <Route path="*" element={<Home />} />
       </Routes>
       {publicPage && <Footer />}

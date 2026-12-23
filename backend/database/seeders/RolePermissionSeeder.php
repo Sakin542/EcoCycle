@@ -30,6 +30,8 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::RolesAssign,
             PermissionSlug::WasteCategoriesManage,
             PermissionSlug::WasteReportsManage,
+            PermissionSlug::WasteReportsVerify,
+            PermissionSlug::CleanupsManage,
             PermissionSlug::PickupsManage,
             PermissionSlug::RecyclingCentersManage,
             PermissionSlug::ReportsView,

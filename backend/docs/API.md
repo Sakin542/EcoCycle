@@ -344,3 +344,24 @@ module is built. All are **Verified** endpoints. (`/notifications` was built in 
 ```json
 { "success": false, "message": "The Rewards module is not available yet. It is planned for a future release." }
 ```
+
+## Report verification and cleanup (STEP 09)
+
+Full reference: [waste-report-verification.md](waste-report-verification.md).
+
+**Verification** (`waste-reports.verify`): `GET /admin/waste-reports/pending`,
+`GET /admin/waste-reports/verification-stats`, `GET /admin/waste-reports/{id}/verification`,
+`PATCH /admin/waste-reports/{id}/start-review|approve|reject|request-evidence|evidence-review`,
+`GET /admin/waste-reports/{id}/duplicates`, `POST /admin/waste-reports/{id}/detect-duplicates`,
+`GET /admin/waste-report-duplicates/{id}`, `PATCH /admin/waste-report-duplicates/{id}/review`.
+
+**Cleanup staff** (`cleanups.manage`): `GET|POST /admin/cleanup-assignments`,
+`GET /admin/cleanup-assignments/options`, `GET /admin/cleanup-assignments/{id}`,
+`PATCH /admin/cleanup-assignments/{id}/assign`, `PATCH /admin/cleanup-assignments/{id}/review-completion`.
+
+**Collector** (`waste-reports.handle`; own current jobs only, others `404`): `GET /cleanup-assignments`,
+`GET /cleanup-assignments/{id}`, `PATCH /cleanup-assignments/{id}/status`,
+`GET|POST /cleanup-assignments/{id}/evidence`, `DELETE /cleanup-assignments/{id}/evidence/{evidenceId}`,
+`POST /cleanup-assignments/{id}/submit-completion`.
+
+**Reporter**: `POST /waste-reports/{id}/additional-evidence` when more evidence was requested.

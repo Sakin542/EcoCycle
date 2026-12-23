@@ -12,6 +12,7 @@ enum NotificationType: string
     case System = 'system';
     case Alert = 'alert';
     case Report = 'report';
+    case Cleanup = 'cleanup';
 
     /** @return list<string> */
     public static function values(): array

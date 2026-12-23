@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Contracts\ImageSimilarity;
+use App\Services\ImageSimilarity\NullImageSimilarity;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -14,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Duplicate detection's photo comparison (STEP 09). Swap for a pHash / embedding implementation later.
+        $this->app->bind(ImageSimilarity::class, NullImageSimilarity::class);
     }
 
     public function boot(): void
@@ -51,6 +54,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('waste-reports', fn (Request $request) => [
             Limit::perMinute(10)->by('wr-min|'.($request->user()?->id ?: $request->ip())),
             Limit::perHour(40)->by('wr-hour|'.($request->user()?->id ?: $request->ip())),
+        ]);
+
+        // Cleanup before/after photo uploads, per user (STEP 09).
+        RateLimiter::for('cleanup-evidence', fn (Request $request) => [
+            Limit::perMinute(20)->by('ce-min|'.($request->user()?->id ?: $request->ip())),
+            Limit::perHour(120)->by('ce-hour|'.($request->user()?->id ?: $request->ip())),
         ]);
 
         // Forgot/reset password, per email+IP. The password broker also allows
