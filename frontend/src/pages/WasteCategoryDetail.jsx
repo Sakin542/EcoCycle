@@ -191,18 +191,9 @@ export default function WasteCategoryDetail() {
             <section className={`${panel} p-5`}>
               <h2 className="font-serif text-xl text-forest">Report this waste</h2>
               <p className="mt-1 text-sm text-ink/70">Seen {category.name.toLowerCase()} waste dumped or overflowing? Let the collection team know.</p>
-              {/* Waste reporting arrives in STEP 08; the button shows where it will live. */}
-              <button
-                type="button"
-                disabled
-                className="btn-primary mt-4 w-full py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-                aria-describedby="report-soon"
-              >
+              <Link to={`/dashboard/waste-reports/create?category=${category.slug}`} className="btn-primary mt-4 w-full py-2.5 text-sm">
                 Create waste report
-              </button>
-              <p id="report-soon" className="mt-2 text-center text-xs text-ink/55">
-                Waste reporting is coming soon.
-              </p>
+              </Link>
             </section>
 
             {category.recycling_info && (

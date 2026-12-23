@@ -21,6 +21,7 @@ enum PermissionSlug: string
     case UsersManage = 'users.manage';
     case RolesAssign = 'roles.assign';
     case WasteCategoriesManage = 'waste-categories.manage';
+    case WasteReportsManage = 'waste-reports.manage';
     case PickupsManage = 'pickups.manage';
     case RecyclingCentersManage = 'recycling-centers.manage';
     case ReportsView = 'reports.view';
@@ -35,6 +36,7 @@ enum PermissionSlug: string
     case RewardsViewOwn = 'rewards.view-own';
     case ImpactViewOwn = 'impact.view-own';
     case FeedbackCreate = 'feedback.create';
+    case WasteReportsCreate = 'waste-reports.create';
 
     // Collection Agent
     case PickupsViewAssigned = 'pickups.view-assigned';
@@ -42,6 +44,7 @@ enum PermissionSlug: string
     case MeasurementsRecord = 'measurements.record';
     case EvidenceUpload = 'evidence.upload';
     case RoutesViewAssigned = 'routes.view-assigned';
+    case WasteReportsHandle = 'waste-reports.handle';
 
     // Recycling Center Manager
     case RecyclingCenterManageOwn = 'recycling-center.manage-own';
@@ -60,6 +63,7 @@ enum PermissionSlug: string
             self::UsersManage => 'Update users and their status',
             self::RolesAssign => 'Assign roles to users',
             self::WasteCategoriesManage => 'Create, update and delete waste categories',
+            self::WasteReportsManage => 'Review, prioritise and assign waste reports',
             self::PickupsManage => 'Manage all pickup requests',
             self::RecyclingCentersManage => 'Manage recycling centers',
             self::ReportsView => 'View administrative reports',
@@ -70,11 +74,13 @@ enum PermissionSlug: string
             self::RewardsViewOwn => 'View own rewards',
             self::ImpactViewOwn => 'View own environmental impact',
             self::FeedbackCreate => 'Submit feedback',
+            self::WasteReportsCreate => 'Submit and track own waste reports',
             self::PickupsViewAssigned => 'View assigned pickups',
             self::CollectionsUpdateStatus => 'Update collection status',
             self::MeasurementsRecord => 'Record collected waste measurements',
             self::EvidenceUpload => 'Upload collection evidence',
             self::RoutesViewAssigned => 'View assigned routes',
+            self::WasteReportsHandle => 'Be assigned waste reports to inspect or clear',
             self::RecyclingCenterManageOwn => 'Manage own recycling center information',
             self::IncomingWasteView => 'View incoming waste',
             self::RecyclingRecord => 'Record recycling activities',

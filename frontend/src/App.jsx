@@ -15,6 +15,10 @@ import Addresses from './pages/Addresses'
 import WasteCategories from './pages/WasteCategories'
 import WasteCategoryDetail from './pages/WasteCategoryDetail'
 import AdminWasteCategories from './pages/AdminWasteCategories'
+import WasteReports from './pages/WasteReports'
+import CreateWasteReport from './pages/CreateWasteReport'
+import WasteReportDetail from './pages/WasteReportDetail'
+import AdminWasteReports from './pages/AdminWasteReports'
 import { ToastProvider } from './components/ui/Toast'
 import { AuthProvider, RequireAuth } from './auth'
 
@@ -80,6 +84,38 @@ function Shell() {
           element={
             <RequireAuth>
               <AdminWasteCategories />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/dashboard/waste-reports"
+          element={
+            <RequireAuth>
+              <WasteReports />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/dashboard/waste-reports/create"
+          element={
+            <RequireAuth>
+              <CreateWasteReport />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/dashboard/waste-reports/:id"
+          element={
+            <RequireAuth>
+              <WasteReportDetail />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/waste-reports"
+          element={
+            <RequireAuth>
+              <AdminWasteReports />
             </RequireAuth>
           }
         />

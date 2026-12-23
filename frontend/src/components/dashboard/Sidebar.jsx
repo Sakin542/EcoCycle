@@ -12,6 +12,7 @@ export const navItems = [
   { label: 'Schedule Pickup', icon: 'calendar', target: 'pickups' },
   { label: 'My Waste', icon: 'trash', target: 'waste' },
   { label: 'Waste Categories', icon: 'recycle', to: '/dashboard/waste-categories' },
+  { label: 'Waste Reports', icon: 'jar', to: '/dashboard/waste-reports', permission: 'waste-reports.create' },
   { label: 'Recycling Map', icon: 'pin', target: 'map' },
   { label: 'Rewards', icon: 'trophy', target: 'rewards' },
   { label: 'Impact', icon: 'leaf', target: 'impact' },
@@ -20,6 +21,7 @@ export const navItems = [
   { label: 'My Addresses', icon: 'pin', to: '/dashboard/addresses' },
   { label: 'Profile & Settings', icon: 'gear', to: '/dashboard/profile' },
   { label: 'Manage Categories', icon: 'table', to: '/admin/waste-categories', permission: 'waste-categories.manage' },
+  { label: 'Review Reports', icon: 'search', to: '/admin/waste-reports', permission: 'waste-reports.manage' },
 ]
 
 // The website's own logo, on a cream card so its dark leaf stays visible against the green sidebar.

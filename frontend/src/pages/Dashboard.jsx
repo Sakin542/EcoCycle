@@ -9,6 +9,8 @@ import RecyclingMap from '../components/dashboard/RecyclingMap'
 import DIcon from '../components/dashboard/DashIcons'
 import { GiftBox, VolunteerArt, WateringArt } from '../components/dashboard/DashArt'
 import { activity, fmtWhen, pickups, rewards, stats, tips } from '../data/dashboard'
+import WasteReportsPanel from '../components/reports/WasteReportsPanel'
+import { hasPermission } from '../components/waste/catalogue'
 
 const card = 'rounded-2xl bg-[#FBFAF5] p-5 shadow-card ring-1 ring-ink/[0.06]'
 const rise = (i) => ({ animationDelay: `${0.08 * i}s` })
@@ -129,6 +131,8 @@ export default function Dashboard() {
                 </article>
               ))}
             </section>
+
+            {hasPermission(user, 'waste-reports.create') && <WasteReportsPanel className="dash-rise" />}
 
             <div className="grid gap-5 md:grid-cols-2">
               <section id="waste" className={`${card} dash-rise scroll-mt-24`} style={rise(5)}>
