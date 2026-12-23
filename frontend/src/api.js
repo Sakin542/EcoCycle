@@ -205,3 +205,50 @@ export const adminUpdateItem = (id, fields, opts = {}) =>
 export const adminSetItemStatus = (id, status) => request('PATCH', `/admin/waste-items/${id}/status`, { status })
 export const adminArchiveItem = (id) => request('DELETE', `/admin/waste-items/${id}`)
 export const adminRestoreItem = (id) => request('PATCH', `/admin/waste-items/${id}/restore`)
+
+// --- Waste reports (STEP 08) ------------------------------------------------
+
+/**
+ * `fields`: report fields. `images`: File[] sent as images[] (multipart).
+ * The reporter is always taken from the token on the server.
+ */
+export function createWasteReport(fields, images = []) {
+  const form = new FormData()
+  Object.entries(fields).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === '') return
+    form.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : v)
+  })
+  images.forEach((file) => form.append('images[]', file))
+  return request('POST', '/waste-reports', form)
+}
+
+/** Resolves to { data, meta: { pagination } }. */
+export const listWasteReports = (params) => request('GET', `/waste-reports${query(params)}`, undefined, { withMeta: true })
+export const getWasteReportSummary = () => request('GET', '/waste-reports/summary')
+export const getWasteReport = (id) => request('GET', `/waste-reports/${id}`)
+export const updateWasteReport = (id, fields) => request('PUT', `/waste-reports/${id}`, fields)
+export const withdrawWasteReport = (id) => request('DELETE', `/waste-reports/${id}`)
+export function addWasteReportImages(id, images) {
+  const form = new FormData()
+  images.forEach((file) => form.append('images[]', file))
+  return request('POST', `/waste-reports/${id}/images`, form)
+}
+export const removeWasteReportImage = (id, imageId) => request('DELETE', `/waste-reports/${id}/images/${imageId}`)
+
+// Admin (needs waste-reports.manage).
+export const adminListReports = (params) => request('GET', `/admin/waste-reports${query(params)}`, undefined, { withMeta: true })
+export const adminReportSummary = () => request('GET', '/admin/waste-reports/summary')
+export const adminReportAssignees = () => request('GET', '/admin/waste-reports/assignees')
+export const adminGetReport = (id) => request('GET', `/admin/waste-reports/${id}`)
+export const adminSetReportStatus = (id, { status, reason, internalNote }) =>
+  request('PATCH', `/admin/waste-reports/${id}/status`, { status, reason: reason || null, internal_note: internalNote || null })
+export const adminSetReportPriority = (id, priority, reason) => request('PATCH', `/admin/waste-reports/${id}/priority`, { priority, reason })
+export const adminAssignReport = (id, assignedTo, note) => request('POST', `/admin/waste-reports/${id}/assign`, { assigned_to: assignedTo, note: note || null })
+export const adminAddReportNote = (id, note) => request('POST', `/admin/waste-reports/${id}/notes`, { note })
+
+// --- Notifications -----------------------------------------------------------
+
+/** Resolves to { data, meta: { unread_count, pagination } }. */
+export const listNotifications = (params) => request('GET', `/notifications${query(params)}`, undefined, { withMeta: true })
+export const markNotificationRead = (id) => request('PATCH', `/notifications/${id}/read`)
+export const markAllNotificationsRead = () => request('PATCH', '/notifications/read-all')

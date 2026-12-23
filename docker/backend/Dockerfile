@@ -1,12 +1,14 @@
 # EcoCycle Laravel API - development image.
 FROM php:8.2-cli-bookworm
 
-# gd (JPEG/PNG/WebP): image handling for profile photos, and fake images in tests.
+# gd (JPEG/PNG/WebP): image handling for profile photos and waste report photos, and fake images in tests.
+# exif: reads the rotation flag of phone photos before they are re-encoded without metadata.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip curl libzip-dev libicu-dev \
         libpng-dev libjpeg62-turbo-dev libwebp-dev \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
-    && docker-php-ext-install pdo_mysql zip intl bcmath opcache gd \
+    && docker-php-ext-install pdo_mysql zip intl bcmath opcache gd exif \
+    && echo 'memory_limit=256M' > /usr/local/etc/php/conf.d/ecocycle.ini \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

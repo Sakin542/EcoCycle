@@ -321,14 +321,31 @@ class DevelopmentDataSeeder extends Seeder
     {
         $resident = $users['resident@ecocycle.test'];
 
-        WasteReport::withTrashed()->updateOrCreate(['user_id' => $resident->id, 'title' => 'Overflowing bin near Road 27 market'], [
-            'waste_category_id' => $categories['general-waste'] ?? null, 'description' => 'The street bin has not been emptied for three days.',
-            'latitude' => 23.7470, 'longitude' => 90.3751, 'status' => WasteReportStatus::UnderReview, 'reported_at' => today()->subDays(2)->setTime(18, 40),
-        ]);
-        WasteReport::withTrashed()->updateOrCreate(['user_id' => $users['resident2@ecocycle.test']->id, 'title' => 'Plastic dumped in canal'], [
-            'waste_category_id' => $categories['plastic'] ?? null, 'description' => 'Large amount of plastic bags blocking the canal flow.',
-            'latitude' => 23.8110, 'longitude' => 90.3651, 'status' => WasteReportStatus::Pending, 'reported_at' => today()->subDay()->setTime(8, 5),
-        ]);
+        // firstOrCreate: re-seeding never resets a report an admin has since moved along (STEP 08).
+        $reports = [
+            [$resident, 'Overflowing bin near Road 27 market', 'WR-DEV-0001', [
+                'waste_category_id' => $categories['general-waste'] ?? null, 'description' => 'The street bin has not been emptied for three days.',
+                'report_type' => 'overflowing', 'priority' => 'medium', 'location_description' => 'Road 27 market entrance, Dhanmondi',
+                'latitude' => 23.7470, 'longitude' => 90.3751, 'status' => WasteReportStatus::UnderReview, 'reported_at' => today()->subDays(2)->setTime(18, 40),
+            ]],
+            [$users['resident2@ecocycle.test'], 'Plastic dumped in canal', 'WR-DEV-0002', [
+                'waste_category_id' => $categories['plastic'] ?? null, 'description' => 'Large amount of plastic bags blocking the canal flow.',
+                'report_type' => 'illegal_dumping', 'priority' => 'high', 'location_description' => 'Canal bank behind the bus stand, Mirpur',
+                'latitude' => 23.8110, 'longitude' => 90.3651, 'status' => WasteReportStatus::Submitted, 'reported_at' => today()->subDay()->setTime(8, 5),
+            ]],
+        ];
+
+        foreach ($reports as [$reporter, $title, $reference, $values]) {
+            $report = WasteReport::withTrashed()->firstOrCreate(['user_id' => $reporter->id, 'title' => $title], ['reference_number' => $reference] + $values);
+
+            if ($report->wasRecentlyCreated) {
+                $report->statusHistory()->create(['changed_by' => $reporter->id, 'event' => 'status', 'old_status' => null, 'new_status' => WasteReportStatus::Submitted]);
+                if ($report->status !== WasteReportStatus::Submitted) {
+                    $report->statusHistory()->create(['changed_by' => null, 'event' => 'status', 'old_status' => WasteReportStatus::Submitted, 'new_status' => $report->status]);
+                }
+                $report->priorityHistory()->create(['changed_by' => $reporter->id, 'old_priority' => null, 'new_priority' => $report->priority, 'reason' => 'Suggested by the reporter.']);
+            }
+        }
 
         Complaint::withTrashed()->updateOrCreate(['user_id' => $resident->id, 'subject' => 'Collector arrived later than the slot'], [
             'collection_request_id' => CollectionRequest::where('request_code', 'CR-DEV-0002')->value('id'),

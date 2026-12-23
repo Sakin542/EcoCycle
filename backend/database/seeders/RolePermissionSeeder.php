@@ -29,6 +29,7 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::UsersManage,
             PermissionSlug::RolesAssign,
             PermissionSlug::WasteCategoriesManage,
+            PermissionSlug::WasteReportsManage,
             PermissionSlug::PickupsManage,
             PermissionSlug::RecyclingCentersManage,
             PermissionSlug::ReportsView,
@@ -50,6 +51,7 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::MeasurementsRecord,
             PermissionSlug::EvidenceUpload,
             PermissionSlug::RoutesViewAssigned,
+            PermissionSlug::WasteReportsHandle,
         ],
         'resident' => [
             PermissionSlug::ProfileManage,
@@ -58,6 +60,7 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::RewardsViewOwn,
             PermissionSlug::ImpactViewOwn,
             PermissionSlug::FeedbackCreate,
+            PermissionSlug::WasteReportsCreate,
         ],
     ];
 

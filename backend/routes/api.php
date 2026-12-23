@@ -3,6 +3,7 @@
 use App\Http\Controllers\API\AddressController;
 use App\Http\Controllers\API\Admin\WasteCategoryManagementController;
 use App\Http\Controllers\API\Admin\WasteItemManagementController;
+use App\Http\Controllers\API\Admin\WasteReportManagementController;
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\CollectionAgentController;
 use App\Http\Controllers\API\DashboardController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\API\TokenController;
 use App\Http\Controllers\API\UserController;
 use App\Http\Controllers\API\WasteCategoryController;
 use App\Http\Controllers\API\WasteItemController;
+use App\Http\Controllers\API\WasteReportController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -93,7 +95,10 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:auth')->name('profile.password');
 
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        // In-app notifications (STEP 08).
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+        Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead'])->whereNumber('id')->name('notifications.read');
     });
 
     // --- Signed in, active and email verified -------------------------------
@@ -110,6 +115,33 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::get('/users/{user}', [UserController::class, 'show'])->middleware('permission:users.view')->name('users.show');
         Route::patch('/users/{user}', [UserController::class, 'update'])->middleware('permission:users.manage')->name('users.update');
         Route::put('/users/{user}/roles', [UserController::class, 'assignRoles'])->middleware('permission:roles.assign')->name('users.roles');
+
+        // Own waste reports (STEP 08). WasteReportPolicy limits each report to its reporter.
+        // Creating and uploading photos: multipart/form-data, rate limited.
+        Route::middleware('permission:waste-reports.create')->group(function () {
+            Route::get('/waste-reports', [WasteReportController::class, 'index'])->name('waste-reports.index');
+            Route::get('/waste-reports/summary', [WasteReportController::class, 'summary'])->name('waste-reports.summary');
+            Route::post('/waste-reports', [WasteReportController::class, 'store'])->middleware('throttle:waste-reports')->name('waste-reports.store');
+            Route::get('/waste-reports/{waste_report}', [WasteReportController::class, 'show'])->whereNumber('waste_report')->name('waste-reports.show');
+            Route::put('/waste-reports/{waste_report}', [WasteReportController::class, 'update'])->whereNumber('waste_report')->name('waste-reports.update');
+            Route::delete('/waste-reports/{waste_report}', [WasteReportController::class, 'destroy'])->whereNumber('waste_report')->name('waste-reports.destroy');
+            Route::post('/waste-reports/{waste_report}/images', [WasteReportController::class, 'storeImages'])
+                ->whereNumber('waste_report')->middleware('throttle:waste-reports')->name('waste-reports.images.store');
+            Route::delete('/waste-reports/{waste_report}/images/{image}', [WasteReportController::class, 'destroyImage'])
+                ->whereNumber(['waste_report', 'image'])->name('waste-reports.images.destroy');
+        });
+
+        // Waste report review (STEP 08): Admin, Super Admin.
+        Route::prefix('admin')->name('admin.')->middleware('permission:waste-reports.manage')->group(function () {
+            Route::get('/waste-reports', [WasteReportManagementController::class, 'index'])->name('waste-reports.index');
+            Route::get('/waste-reports/summary', [WasteReportManagementController::class, 'summary'])->name('waste-reports.summary');
+            Route::get('/waste-reports/assignees', [WasteReportManagementController::class, 'assignees'])->name('waste-reports.assignees');
+            Route::get('/waste-reports/{waste_report}', [WasteReportManagementController::class, 'show'])->whereNumber('waste_report')->name('waste-reports.show');
+            Route::patch('/waste-reports/{waste_report}/status', [WasteReportManagementController::class, 'status'])->whereNumber('waste_report')->name('waste-reports.status');
+            Route::patch('/waste-reports/{waste_report}/priority', [WasteReportManagementController::class, 'priority'])->whereNumber('waste_report')->name('waste-reports.priority');
+            Route::post('/waste-reports/{waste_report}/assign', [WasteReportManagementController::class, 'assign'])->whereNumber('waste_report')->name('waste-reports.assign');
+            Route::post('/waste-reports/{waste_report}/notes', [WasteReportManagementController::class, 'note'])->whereNumber('waste_report')->name('waste-reports.notes');
+        });
 
         // Waste catalogue management (STEP 07). "Delete" archives; nothing is hard deleted.
         // Image uploads: POST with _method=PUT (multipart).

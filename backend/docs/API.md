@@ -279,6 +279,22 @@ not id; writes moved from `POST/PATCH/DELETE /waste-categories` to `/admin/waste
 `is_recyclable`, `is_biodegradable` and `is_active` response fields are still returned, now
 derived from `recyclable`, `biodegradable` and `status`.
 
+## Waste reports (STEP 08)
+
+Full reference: [waste-reporting.md](waste-reporting.md).
+
+**Resident** (Verified + `waste-reports.create`): `GET|POST /waste-reports`,
+`GET /waste-reports/summary`, `GET|PUT|DELETE /waste-reports/{id}`,
+`POST /waste-reports/{id}/images`, `DELETE /waste-reports/{id}/images/{imageId}`.
+Create and photo uploads are `multipart/form-data` and rate limited. Other people's reports are `404`.
+
+**Staff** (Verified + `waste-reports.manage`): `GET /admin/waste-reports`, `GET /admin/waste-reports/summary`,
+`GET /admin/waste-reports/assignees`, `GET /admin/waste-reports/{id}`, `PATCH /admin/waste-reports/{id}/status`,
+`PATCH /admin/waste-reports/{id}/priority`, `POST /admin/waste-reports/{id}/assign`, `POST /admin/waste-reports/{id}/notes`.
+
+**Notifications** (Token): `GET /notifications` (own, `meta.unread_count`), `PATCH /notifications/{id}/read`,
+`PATCH /notifications/read-all`. No longer `501`.
+
 ---
 
 ## Dashboard
@@ -314,7 +330,7 @@ Users with `dashboard.view-system` (Admin, Super Admin) also get `data.system`:
 ## Planned modules
 
 These routes exist and are permission-gated now, but answer `501 Not Implemented` until each
-module is built. All are **Verified** endpoints except `notifications` (Token).
+module is built. All are **Verified** endpoints. (`/notifications` was built in STEP 08; see above.)
 
 | Endpoint | Who gets through (others get 403) |
 | --- | --- |
@@ -324,7 +340,6 @@ module is built. All are **Verified** endpoints except `notifications` (Token).
 | `GET /recycling-records` | `recycling-records.view` \| `reports.view` (Manager, Admin) |
 | `GET /rewards` | `rewards.view-own` \| `reports.view` (Resident, Admin) |
 | `GET /feedback` | `feedback.create` \| `reports.view` (Resident, Admin) |
-| `GET /notifications` | any signed-in user |
 
 ```json
 { "success": false, "message": "The Rewards module is not available yet. It is planned for a future release." }

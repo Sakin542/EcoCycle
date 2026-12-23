@@ -71,7 +71,7 @@ class ApiFoundationTest extends TestCase
     {
         $this->withTokenFor($this->userWithRole(RoleSlug::Admin));
 
-        foreach (['pickup-requests', 'collection-agents', 'recycling-centers', 'recycling-records', 'rewards', 'notifications', 'feedback'] as $module) {
+        foreach (['pickup-requests', 'collection-agents', 'recycling-centers', 'recycling-records', 'rewards', 'feedback'] as $module) {
             $this->getJson("/api/v1/{$module}")
                 ->assertStatus(501)
                 ->assertJsonPath('success', false);

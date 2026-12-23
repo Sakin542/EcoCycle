@@ -7,6 +7,7 @@ Laravel 12 · PHP 8.2+ · MySQL 8 · Laravel Sanctum · Docker · Mailpit.
 - OpenAPI 3.1 spec: [docs/openapi.yaml](docs/openapi.yaml)
 - Profile & addresses: [docs/profile-address-management.md](docs/profile-address-management.md)
 - Waste categories & items: [docs/waste-category-management.md](docs/waste-category-management.md)
+- Waste reporting: [docs/waste-reporting.md](docs/waste-reporting.md)
 - Database: [architecture](docs/database-architecture.md) · [relationships and ER diagram](docs/database-relationships.md) · [setup, migrations and seeders](docs/database-setup.md)
 
 | Service | URL | Notes |
