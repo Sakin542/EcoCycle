@@ -24,7 +24,7 @@ header, not cookies, so requests need no credentials mode or CSRF token.
 
 **Headers.** Send `Content-Type: application/json`. Responses are always JSON.
 
-**Success envelope**
+### Success envelope
 
 ```json
 { "success": true, "message": "Data retrieved successfully", "data": {}, "meta": null }
@@ -44,7 +44,7 @@ header, not cookies, so requests need no credentials mode or CSRF token.
 List query parameters: `page`, `per_page` (1–100, default 15), `sort` (a column name;
 prefix `-` for descending, e.g. `-created_at`), plus the filters listed per endpoint.
 
-**Error envelope**
+### Error envelope
 
 ```json
 { "success": false, "message": "The given data was invalid.", "errors": { "email": ["The email field is required."] } }
@@ -79,9 +79,11 @@ at most one reset email per address per minute.
 Public. Checks that the API and database are up.
 
 `200`
+
 ```json
 { "success": true, "message": "EcoCycle API is running", "database": "connected", "version": "v1", "timestamp": "2026-12-22T20:31:29+00:00" }
 ```
+
 `503`: same shape with `"success": false, "database": "disconnected"`. No connection details are exposed.
 
 ---
@@ -104,6 +106,7 @@ Creates a **Resident** account, signs it in and emails a verification link.
 A `role` field is **ignored**: public sign-up can never choose a role.
 
 `201`
+
 ```json
 {
   "success": true,
@@ -125,6 +128,7 @@ A `role` field is **ignored**: public sign-up can never choose a role.
   "meta": null
 }
 ```
+
 Errors: `422` (validation, email or phone taken), `429`.
 
 ### `POST /auth/login` · Public
@@ -365,3 +369,20 @@ Full reference: [waste-report-verification.md](waste-report-verification.md).
 `POST /cleanup-assignments/{id}/submit-completion`.
 
 **Reporter**: `POST /waste-reports/{id}/additional-evidence` when more evidence was requested.
+
+## Waste collection (STEP 10)
+
+Full reference: [waste-collection-management.md](waste-collection-management.md).
+
+**Resident** (`pickups.create` / `collections.view-own`; own records only): `GET /pickup-time-slots`,
+`GET /pickup-time-slots/availability`, `GET|POST /collection-requests`, `GET|PUT|DELETE /collection-requests/{id}`,
+`GET|POST /recurring-pickups`, `GET|PUT|DELETE /recurring-pickups/{id}`, `PATCH /recurring-pickups/{id}/pause|resume`,
+`GET|POST /missed-pickups`, `GET /missed-pickups/eligible`, `GET /missed-pickups/{id}`, `GET /collection-history`, `GET /collections/{id}`.
+
+**Collector** (`pickups.view-assigned`): `GET /collector/collections`, `GET /collector/collections/{id}`,
+`PATCH /collector/collections/{id}/status`.
+
+**Staff** (`pickups.manage`): `GET /admin/collection-requests`, `PATCH /admin/collection-requests/{id}/approve|reject`,
+`PATCH /admin/collections/{id}/schedule|assign|reschedule|status`, `GET /admin/collection-scheduling/stats|calendar|options`,
+`GET /admin/collection-history`, `GET|POST /admin/pickup-time-slots`, `PUT /admin/pickup-time-slots/{id}`,
+`GET /admin/missed-pickups`, `PATCH /admin/missed-pickups/{id}/review|resolve`.

@@ -10,3 +10,14 @@ Artisan::command('inspire', function () {
 
 // Delete Sanctum tokens that expired more than a day ago. Needs `php artisan schedule:work` (dev) or a cron entry (prod).
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+// STEP 10: recurring pickups and reminders, in the collection service timezone.
+Schedule::command('ecocycle:generate-recurring-pickups')
+    ->dailyAt('00:15')
+    ->timezone(config('ecocycle.collection.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();
+Schedule::command('ecocycle:send-pickup-reminders')
+    ->dailyAt('18:00')
+    ->timezone(config('ecocycle.collection.timezone'))
+    ->withoutOverlapping();

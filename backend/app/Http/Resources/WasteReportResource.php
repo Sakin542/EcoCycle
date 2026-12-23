@@ -6,6 +6,7 @@ use App\Enums\ReportVerificationStatus;
 use App\Models\WasteReport;
 use App\Models\WasteReportStatusHistory;
 use App\Models\WasteReportVerificationHistory;
+use App\Services\VisionSuggestionService;
 use App\Services\WasteReportImageService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -118,34 +119,15 @@ class WasteReportResource extends JsonResource
     }
 
     /**
-     * One suggestion for the whole report from its analysed photos: the most
-     * confident classification, every detected item counted, and a hazard flag.
+     * The detailed AI suggestion for staff (VisionSuggestionService): best category with
+     * a confident / not-sure verdict, top guesses, items by material, hazards, catalogue
+     * guidance and any staff correction.
      *
      * @return array<string, mixed>|null
      */
     private function aiSuggestion(): ?array
     {
-        $analyses = $this->images->map(fn ($img) => $img->relationLoaded('analysis') ? $img->analysis : null)->filter();
-        if ($analyses->isEmpty()) {
-            return null;
-        }
-
-        $done = $analyses->where('status', 'completed');
-        $best = $done->sortByDesc('confidence')->first();
-        $items = $done->flatMap(fn ($a) => $a->detections ?? [])->groupBy('item')
-            ->map(fn ($group, $item) => ['item' => $item, 'category' => $group->first()['category'], 'count' => $group->count(), 'max_confidence' => $group->max('confidence')])
-            ->sortByDesc('count')->values();
-
-        return [
-            'status' => $done->isNotEmpty() ? 'completed' : ($analyses->contains('status', 'pending') ? 'pending' : 'failed'),
-            'analysed_photos' => $done->count(),
-            'total_photos' => $this->images->count(),
-            'category' => $best?->predicted_category,
-            'confidence' => $best?->confidence,
-            'matches_reporter' => $best && $this->category ? $best->predicted_category === $this->category->slug : null,
-            'items' => $items,
-            'possibly_hazardous' => $items->contains(fn ($i) => $i['category'] === 'hazardous') || $best?->predicted_category === 'hazardous',
-        ];
+        return app(VisionSuggestionService::class)->summarize($this->resource);
     }
 
     /** @return array<string, mixed> */

@@ -24,7 +24,6 @@ ml/
 │   └── train_detector.py         train + evaluate + export the detector
 ├── service/                      FastAPI + onnxruntime service (Docker: ecocycle-vision)
 ├── models/                       exported ONNX models + metadata (used by the service)
-├── DATASETS.md                   sources, licences, credits
 ├── data/   (git-ignored)         raw downloads and prepared datasets
 └── runs/   (git-ignored)         training logs, plots, checkpoints
 ```
@@ -147,6 +146,6 @@ augmented copies), which fixed wood (0.85) and lifted overall mAP@50 to 0.788.
 
 ## Licences
 
-Training data: see `DATASETS.md`. The detector uses Ultralytics YOLO, which is **AGPL-3.0**:
+Training data: see [DATASETS.md](DATASETS.md) (repository root). The detector uses Ultralytics YOLO, which is **AGPL-3.0**:
 fine for study and open-source projects; a closed-source commercial deployment needs an
 Ultralytics licence or another detector. The classifier uses `timm` (Apache-2.0) and PyTorch.

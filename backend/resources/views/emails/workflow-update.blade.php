@@ -2,7 +2,7 @@
   <x-mail.heading>{{ $headline }}</x-mail.heading>
   <x-mail.text spacing="0 0 26px">Hello {{ $firstName }}, {{ $intro }}</x-mail.text>
 
-  <x-mail.receipt title="Report · {{ $reference }}">
+  <x-mail.receipt title="{{ str_starts_with($label, 'Collection') ? 'Request' : 'Report' }} · {{ $reference }}">
     <x-mail.receipt-row label="Report">{{ $title }}</x-mail.receipt-row>
     @foreach ($rows as $rowLabel => $rowValue)
       <x-mail.receipt-row :label="$rowLabel">{{ $rowValue }}</x-mail.receipt-row>

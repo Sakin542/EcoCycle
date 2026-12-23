@@ -3,13 +3,15 @@
 REST API for the EcoCycle Smart Waste Management & Recycling Platform.
 Laravel 12 · PHP 8.2+ · MySQL 8 · Laravel Sanctum · Docker · Mailpit.
 
-- API reference: [docs/API.md](docs/API.md)
-- OpenAPI 3.1 spec: [docs/openapi.yaml](docs/openapi.yaml)
-- Profile & addresses: [docs/profile-address-management.md](docs/profile-address-management.md)
-- Waste categories & items: [docs/waste-category-management.md](docs/waste-category-management.md)
-- Waste reporting: [docs/waste-reporting.md](docs/waste-reporting.md)
-- AI photo analysis: [docs/waste-vision.md](docs/waste-vision.md) (models trained in [`../ml`](../ml/README.md))
-- Database: [architecture](docs/database-architecture.md) · [relationships and ER diagram](docs/database-relationships.md) · [setup, migrations and seeders](docs/database-setup.md)
+- API reference: [API.md](API.md)
+- OpenAPI 3.1 spec: [docs/openapi.yaml](backend/docs/openapi.yaml)
+- Profile & addresses: [profile-address-management.md](profile-address-management.md)
+- Waste categories & items: [waste-category-management.md](waste-category-management.md)
+- Waste reporting: [waste-reporting.md](waste-reporting.md)
+- Report verification & cleanup: [waste-report-verification.md](waste-report-verification.md)
+- Waste collection: [waste-collection-management.md](waste-collection-management.md)
+- AI photo analysis: [waste-vision.md](waste-vision.md) (models trained in `ml/`, see [ML.md](ML.md))
+- Database: [architecture](database-architecture.md) · [relationships and ER diagram](database-relationships.md) · [setup, migrations and seeders](database-setup.md)
 
 | Service | URL | Notes |
 | --- | --- | --- |
@@ -204,7 +206,7 @@ app/
 │   ├── Requests/           Form Request validation (Auth/, Profile/, User/, WasteCategory/)
 │   ├── Resources/          API Resources: the only fields that leave the server
 │   └── Responses/          ApiResponse: { success, message, data, meta }
-├── Models/                 27 Eloquent models (see docs/database-relationships.md)
+├── Models/                 27 Eloquent models (see database-relationships.md at the repo root)
 │   └── Concerns/           RecordsAudit: automatic audit_logs entries
 ├── Notifications/          Email templates
 ├── Policies/               UserPolicy (role hierarchy), WasteCategoryPolicy

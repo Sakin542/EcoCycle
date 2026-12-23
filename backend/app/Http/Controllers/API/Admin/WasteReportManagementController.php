@@ -14,11 +14,16 @@ use App\Http\Requests\WasteReport\UpdateWasteReportPriorityRequest;
 use App\Http\Requests\WasteReport\UpdateWasteReportStatusRequest;
 use App\Http\Resources\WasteReportResource;
 use App\Http\Responses\ApiResponse;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\WasteReport;
+use App\Models\WasteReportImageAnalysis;
 use App\Services\WasteReportService;
 use App\Services\WasteReportVerificationService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** /admin/waste-reports; routes require waste-reports.manage. */
 class WasteReportManagementController extends Controller
@@ -113,6 +118,41 @@ class WasteReportManagementController extends Controller
         $report = $this->reports->addNote($wasteReport, $request->user(), $request->validated('note'));
 
         return $this->detail($report, 'Note added', 201);
+    }
+
+    /**
+     * Staff correct the AI's category for this report's analysed photos (or clear the
+     * correction with category = null). The model's own answer is kept; the correction is
+     * shown instead and used when exporting training data. Audited.
+     */
+    public function aiCorrection(Request $request, WasteReport $wasteReport): JsonResponse
+    {
+        $data = $request->validate([
+            'category' => ['present', 'nullable', 'string', Rule::exists('waste_categories', 'slug')],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $analyses = WasteReportImageAnalysis::query()
+            ->whereIn('waste_report_image_id', $wasteReport->images()->pluck('id'))
+            ->where('status', WasteReportImageAnalysis::COMPLETED)
+            ->get();
+        abort_if($analyses->isEmpty(), 422, 'There is no finished AI analysis to correct on this report.');
+
+        DB::transaction(function () use ($analyses, $data, $request) {
+            foreach ($analyses as $analysis) {
+                $old = $analysis->only(['corrected_category', 'correction_note']);
+                $analysis->forceFill([
+                    'corrected_category' => $data['category'],
+                    'corrected_by' => $data['category'] ? $request->user()->id : null,
+                    'corrected_at' => $data['category'] ? now() : null,
+                    'correction_note' => $data['category'] ? ($data['note'] ?? null) : null,
+                ])->save();
+                AuditLog::record($data['category'] ? 'ai_corrected' : 'ai_correction_cleared', $analysis, $old,
+                    ['corrected_category' => $data['category'], 'predicted_category' => $analysis->predicted_category, 'correction_note' => $data['note'] ?? null], $request->user());
+            }
+        });
+
+        return $this->detail($wasteReport, $data['category'] ? 'AI category corrected. This photo will be used to improve the model.' : 'AI correction removed');
     }
 
     private function detail(WasteReport $report, string $message, int $status = 200): JsonResponse

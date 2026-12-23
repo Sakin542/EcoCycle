@@ -85,6 +85,16 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(WasteReport::class);
     }
 
+    public function recurringPickupSchedules(): HasMany
+    {
+        return $this->hasMany(RecurringPickupSchedule::class);
+    }
+
+    public function missedPickupReports(): HasMany
+    {
+        return $this->hasMany(MissedPickupReport::class);
+    }
+
     /** Cleanup jobs this user (a collector) has been given (STEP 09). */
     public function cleanupAssignments(): HasMany
     {

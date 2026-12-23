@@ -1135,15 +1135,8 @@
   }
 }
 
-/* Map credit: required by OpenStreetMap, kept small and quiet. */
+/* Map credit hidden on every map at the product owner's request. OpenStreetMap's tile
+   policy asks for a visible credit; to show it again, delete this rule. */
 .leaflet-container .leaflet-control-attribution {
-  background: rgba(251, 250, 245, 0.75);
-  border-top-left-radius: 6px;
-  padding: 0 6px;
-  font-size: 9px;
-  line-height: 1.6;
-  color: rgba(28, 42, 32, 0.6);
-}
-.leaflet-container .leaflet-control-attribution a {
-  color: inherit;
+  display: none;
 }

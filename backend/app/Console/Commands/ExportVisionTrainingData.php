@@ -9,42 +9,49 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Exports photos of reports whose category staff have confirmed (verified or later)
- * as a classifier dataset: <dir>/<category slug>/<report>_<image>.jpg.
+ * Exports report photos with a trusted category as a classifier dataset:
+ * <dir>/<category slug>/<report>_<image>.jpg. A photo's label is, in order:
+ *  1. the category staff gave when correcting the AI (any report status), or
+ *  2. the report's category once staff confirmed the report (verified or later).
  * Only the image and its category are written: no names, emails or locations.
  * Copy the folder to ml/data/raw/ecocycle and re-run the ml/ preparation and training.
  */
 class ExportVisionTrainingData extends Command
 {
-    protected $signature = 'vision:export-training-data {--dir=training-export : Folder on the private disk}';
+    protected $signature = 'vision:export-training-data {--dir=training-export : Folder on the private disk} {--corrections-only : Only photos staff corrected}';
 
-    protected $description = 'Export staff-confirmed report photos for retraining the waste classifier';
+    protected $description = 'Export staff-confirmed and staff-corrected report photos for retraining the waste classifier';
 
     public function handle(): int
     {
-        $confirmed = [WasteReportStatus::Verified, WasteReportStatus::Assigned, WasteReportStatus::InProgress, WasteReportStatus::Resolved, WasteReportStatus::Closed];
+        $confirmed = array_map(fn ($s) => $s->value, [WasteReportStatus::Verified, WasteReportStatus::Assigned, WasteReportStatus::InProgress, WasteReportStatus::Resolved, WasteReportStatus::Closed]);
         $disk = Storage::disk(WasteReportImageService::DISK);
         $dir = trim((string) $this->option('dir'), '/');
-        $count = 0;
+        $onlyCorrections = (bool) $this->option('corrections-only');
+        $counts = ['corrected' => 0, 'confirmed' => 0];
 
         WasteReport::query()
-            ->whereIn('status', array_map(fn ($s) => $s->value, $confirmed))
-            ->whereNotNull('waste_category_id')
-            ->with(['category' => fn ($q) => $q->withTrashed(), 'images'])
-            ->chunkById(100, function ($reports) use ($disk, $dir, &$count) {
+            ->where(fn ($q) => $q
+                ->whereHas('images.analysis', fn ($a) => $a->whereNotNull('corrected_category'))
+                ->when(! $onlyCorrections, fn ($w) => $w->orWhere(fn ($c) => $c->whereIn('status', $confirmed)->whereNotNull('waste_category_id'))))
+            ->with(['category' => fn ($q) => $q->withTrashed(), 'images.analysis'])
+            ->chunkById(100, function ($reports) use ($disk, $dir, $confirmed, $onlyCorrections, &$counts) {
                 foreach ($reports as $report) {
                     foreach ($report->images as $image) {
-                        if (! $disk->exists($image->file_path)) {
+                        $corrected = $image->analysis?->corrected_category;
+                        $label = $corrected ?? (! $onlyCorrections && in_array($report->status->value, $confirmed, true) ? $report->category?->slug : null);
+                        if (! $label || ! $disk->exists($image->file_path)) {
                             continue;
                         }
                         $ext = pathinfo($image->file_path, PATHINFO_EXTENSION);
-                        $disk->put("{$dir}/{$report->category->slug}/r{$report->id}_i{$image->id}.{$ext}", $disk->get($image->file_path));
-                        $count++;
+                        $disk->put("{$dir}/{$label}/r{$report->id}_i{$image->id}.{$ext}", $disk->get($image->file_path));
+                        $counts[$corrected ? 'corrected' : 'confirmed']++;
                     }
                 }
             });
 
-        $this->info("Exported {$count} photo(s) to storage/app/private/{$dir}.");
+        $this->info(sprintf('Exported %d photo(s) to storage/app/private/%s (%d staff-corrected, %d from confirmed reports).',
+            array_sum($counts), $dir, $counts['corrected'], $counts['confirmed']));
 
         return self::SUCCESS;
     }

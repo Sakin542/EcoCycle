@@ -40,6 +40,8 @@ class WasteReportImageResource extends JsonResource
                 'detections' => $this->analysis->detections ?? [],
                 'error' => $this->analysis->status === 'failed' ? $this->analysis->error : null,
                 'analysed_at' => $this->analysis->analysed_at?->toIso8601String(),
+                'corrected_category' => $this->analysis->corrected_category,
+                'corrected_at' => $this->analysis->corrected_at?->toIso8601String(),
             ] : null]),
         ];
     }

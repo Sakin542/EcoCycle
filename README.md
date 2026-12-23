@@ -881,19 +881,18 @@ ecocycle/
 │   ├── routes/api.php
 │   ├── config/    ├── storage/    └── tests/
 │
-├── ml-service/
-│   ├── app/  ├── models/  ├── services/  ├── preprocessing/  ├── inference/
-│   ├── training/  ├── datasets/  ├── requirements.txt  └── main.py
+├── ml/           (scripts/ · service/ · models/ · results/)
 │
 ├── iot/          (devices/ · firmware/ · sensors/ · mqtt/ · documentation/)
-├── docs/         (architecture/ · api/ · database/ · ai/ · gis/ · iot/ · deployment/ · user-guide/ · assets/)
+├── docs/         (assets/: README images and banners)
 ├── tests/
 ├── docker/
 ├── .github/workflows/
 ├── docker-compose.yml
 ├── .gitignore
 ├── LICENSE
-└── README.md
+├── README.md
+└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, profile-address-management)
 ```
 
 </details>
@@ -1078,7 +1077,7 @@ docker compose ps             # all four services should be up; mysql "healthy"
 
 The API is then at `http://127.0.0.1:8080/api/v1` (check `/api/v1/health`). To run Laravel on
 the host instead, start only the services (`docker compose up -d mysql phpmyadmin mailpit`)
-and run `php artisan serve --port=8080` in `backend/`. Full guide: [backend/README.md](backend/README.md).
+and run `php artisan serve --port=8080` in `backend/`. Full guide: [BACKEND.md](BACKEND.md).
 
 ### 4. Redis & Queue
 
@@ -1200,7 +1199,9 @@ Inside the backend container, `docker-compose.yml` overrides the hosts to `mysql
 
 </div>
 
-Test coverage should include **authentication, authorization, waste reporting, collection, smart bins, IoT, AI classification, predictions, GIS, recycling, waste bank, marketplace, rewards, analytics, notifications, security, integration** and **performance**.
+**Today:** 257 Laravel feature and unit tests pass (`cd backend && php artisan test`, MySQL test database `ecocycle_testing`). They cover authentication, RBAC, profiles and addresses, the waste catalogue, waste reporting, AI photo analysis, report verification, duplicate detection, cleanup assignment and waste collection. Each module's guide in [Documentation](#documentation) lists its tests.
+
+Planned coverage also includes **smart bins, IoT, predictions, GIS, recycling, waste bank, marketplace, rewards, analytics, integration** and **performance**.
 
 ---
 
@@ -1340,21 +1341,29 @@ flowchart TD
 
 ## Documentation
 
+All guides are Markdown files at the repository root, next to this README.
+
 <div align="center">
 
-| Folder | Covers |
+| Guide | Covers |
 | :-- | :-- |
-| `docs/architecture/` | System architecture |
-| `docs/api/` | API |
-| `docs/database/` | Database |
-| `docs/ai/` | AI / ML |
-| `docs/gis/` | GIS |
-| `docs/iot/` | IoT |
-| `docs/deployment/` | Deployment, configuration, security |
-| `docs/user-guide/` | Installation, user roles, reporting, collection, recycling, municipal operations |
-| `docs/assets/` | README images and animated banners |
+| [Backend README](BACKEND.md) | Laravel setup, Docker, project layout, conventions |
+| [API reference](API.md) | Every REST endpoint, response envelope, errors, rate limits ([OpenAPI spec](backend/docs/openapi.yaml)) |
+| [Database architecture](database-architecture.md) | Tables, columns, indexes and design decisions |
+| [Database relationships](database-relationships.md) | Model relationships and the ER diagram |
+| [Database setup](database-setup.md) | Migrations, seeders and sample data |
+| [Profile & addresses](profile-address-management.md) | Profiles, photos and Bangladesh address book with map pins |
+| [Waste categories & items](waste-category-management.md) | The waste catalogue and its admin tools (STEP 07) |
+| [Waste reporting](waste-reporting.md) | Residents' waste reports, photos and the review workflow (STEP 08) |
+| [AI photo analysis](waste-vision.md) | Classifier and detector that suggest a category from report photos (STEP 08b) |
+| [Report verification & cleanup](waste-report-verification.md) | Verification, duplicate detection, cleanup assignment, before/after photos (STEP 09) |
+| [Waste collection](waste-collection-management.md) | Pickup booking, time slots, scheduling, recurring pickups, missed pickups, history (STEP 10) |
+| [ML models](ML.md) | Training and evaluating the waste vision models |
+| [Training datasets](DATASETS.md) | Public datasets used and their licences |
 
 </div>
+
+`docs/assets/` holds only the README images and banners.
 
 ---
 
@@ -1485,6 +1494,25 @@ See [LICENSE](LICENSE) for the terms.
 | DevOps | Docker |
 | CI/CD | GitHub Actions |
 | Status | ![In development](https://img.shields.io/badge/-In%20Development-22A045?style=flat-square) |
+
+</div>
+
+### Build progress
+
+<div align="center">
+
+| Step | Module | State | Guide |
+| :-: | :-- | :-: | :-- |
+| 01–02 | React frontend: landing page, auth pages, dashboard, animated branding | ✅ Done | |
+| 03 | Laravel backend foundation: API envelope, health check, security headers | ✅ Done | [Backend README](BACKEND.md) |
+| 04 | Authentication (Sanctum) and role-based access control | ✅ Done | [API reference](API.md) |
+| 05 | Database models, migrations and seeders | ✅ Done | [Database architecture](database-architecture.md) |
+| 06 | Profiles and Bangladesh address management | ✅ Done | [Profile & addresses](profile-address-management.md) |
+| 07 | Waste categories and items | ✅ Done | [Waste categories](waste-category-management.md) |
+| 08 | Waste reporting and AI photo analysis | ✅ Done | [Waste reporting](waste-reporting.md) · [AI photo analysis](waste-vision.md) |
+| 09 | Report verification and cleanup assignment | ✅ Done | [Verification & cleanup](waste-report-verification.md) |
+| 10 | Waste collection management | ✅ Done | [Waste collection](waste-collection-management.md) |
+| 11 | Collector and vehicle management | ⏳ Next | |
 
 </div>
 
