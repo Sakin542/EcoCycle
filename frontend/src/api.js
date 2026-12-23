@@ -245,6 +245,9 @@ export const adminSetReportStatus = (id, { status, reason, internalNote }) =>
 export const adminSetReportPriority = (id, priority, reason) => request('PATCH', `/admin/waste-reports/${id}/priority`, { priority, reason })
 export const adminAssignReport = (id, assignedTo, note) => request('POST', `/admin/waste-reports/${id}/assign`, { assigned_to: assignedTo, note: note || null })
 export const adminAddReportNote = (id, note) => request('POST', `/admin/waste-reports/${id}/notes`, { note })
+/** Correct the AI's category for a report's photos (`category` = catalogue slug, or null to clear). */
+export const adminCorrectReportAi = (id, category, note) =>
+  request('PATCH', `/admin/waste-reports/${id}/ai-correction`, { category, note: note || null })
 
 // --- Report verification (STEP 09, needs waste-reports.verify) ---------------
 

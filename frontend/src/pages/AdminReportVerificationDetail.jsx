@@ -411,7 +411,7 @@ export default function AdminReportVerificationDetail() {
               <ImageGallery images={report.images} />
               {report.ai_suggestion && (
                 <div className="mt-4 space-y-3">
-                  <AiSuggestion suggestion={report.ai_suggestion} reporterCategory={report.category?.name} />
+                  <AiSuggestion suggestion={report.ai_suggestion} reporterCategory={report.category?.name} reportId={report.id} onChanged={load} />
                   <AiPhotos images={report.images} />
                 </div>
               )}

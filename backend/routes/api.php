@@ -205,6 +205,8 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::patch('/waste-reports/{waste_report}/priority', [WasteReportManagementController::class, 'priority'])->whereNumber('waste_report')->name('waste-reports.priority');
             Route::post('/waste-reports/{waste_report}/assign', [WasteReportManagementController::class, 'assign'])->whereNumber('waste_report')->name('waste-reports.assign');
             Route::post('/waste-reports/{waste_report}/notes', [WasteReportManagementController::class, 'note'])->whereNumber('waste_report')->name('waste-reports.notes');
+            // Correct the AI's category for the report's photos (feeds vision:export-training-data).
+            Route::patch('/waste-reports/{waste_report}/ai-correction', [WasteReportManagementController::class, 'aiCorrection'])->whereNumber('waste_report')->name('waste-reports.ai-correction');
         });
 
         // Waste catalogue management (STEP 07). "Delete" archives; nothing is hard deleted.

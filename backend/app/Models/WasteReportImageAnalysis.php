@@ -24,7 +24,20 @@ class WasteReportImageAnalysis extends Model
             'detections' => 'array',
             'attempts' => 'integer',
             'analysed_at' => 'datetime',
+            'corrected_at' => 'datetime',
         ];
+    }
+
+    /** The staff member who corrected the AI's category, if anyone did. */
+    public function corrector(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'corrected_by')->withTrashed();
+    }
+
+    /** The category to trust: a staff correction wins over the model. */
+    public function effectiveCategory(): ?string
+    {
+        return $this->corrected_category ?? $this->predicted_category;
     }
 
     public function image(): BelongsTo

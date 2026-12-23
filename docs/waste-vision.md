@@ -78,3 +78,28 @@ reporters.
 queueing on upload, nothing queued when the service is off, results stored and shown to
 staff, hidden from reporters, untrusted output cleaned, failures don't break uploads, and both
 commands.
+
+## Confidence limit, detailed suggestion and staff corrections
+
+**Not sure instead of guessing.** A report's category is the average of its photos'
+predictions. It is shown as an answer only when that average reaches
+`services.vision.confident_threshold` (`VISION_CONFIDENT_THRESHOLD`, default 0.85). Below
+that, staff see "Not sure: please check the photos" with the best guess. On 891 held-out
+test photos, answers at 0.85 or higher were 97.9% correct, and 74% of photos got one.
+
+**Detailed suggestion** (`VisionSuggestionService`, staff only):
+
+- the verdict: confident, uncertain or corrected;
+- the top three guesses with percentages, and how many photos agree;
+- every detected item with its count and highest confidence, grouped by material;
+- hazard warnings naming the items that raised them;
+- handling advice from the waste catalogue: recyclable, biodegradable, disposal guidance,
+  recycling information and safety notice.
+
+**Staff corrections.** `PATCH /admin/waste-reports/{id}/ai-correction` with `category` (a
+catalogue slug, or `null` to clear) and an optional `note` records the right category on the
+report's analysed photos. The model's own answer is kept beside it. Each change is written to
+`audit_logs`. `php artisan vision:export-training-data` labels corrected photos with the
+correction, even before the report is confirmed; `--corrections-only` exports just those.
+Retrain with that export to improve the model where it was wrong.
+

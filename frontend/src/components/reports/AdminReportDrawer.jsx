@@ -399,7 +399,7 @@ export default function AdminReportDrawer({ reportId, assignees, onClose, onChan
               </div>
 
               <Block title="AI analysis">
-                <AiSuggestion suggestion={report.ai_suggestion} reporterCategory={report.category?.name} />
+                <AiSuggestion suggestion={report.ai_suggestion} reporterCategory={report.category?.name} reportId={report.id} onChanged={() => adminGetReport(report.id).then(setReport)} />
               </Block>
               <Block title="Photos">
                 <AiPhotos images={report.images} />

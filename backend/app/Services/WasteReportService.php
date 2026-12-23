@@ -94,7 +94,7 @@ class WasteReportService
             $relations[] = 'verificationHistory';
         }
         if ($staff) {
-            $relations = array_merge($relations, ['user', 'assignee', 'priorityHistory.changedBy', 'images.analysis']);
+            $relations = array_merge($relations, ['user', 'assignee', 'priorityHistory.changedBy', 'images.analysis.corrector']);
         }
 
         return $report->load($relations);
