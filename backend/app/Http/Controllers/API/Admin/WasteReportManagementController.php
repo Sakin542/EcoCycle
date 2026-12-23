@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\API\Admin;
 
+use App\Enums\PermissionSlug;
+use App\Enums\ReportVerificationStatus;
 use App\Enums\WasteReportPriority;
 use App\Enums\WasteReportStatus;
 use App\Http\Controllers\Controller;
@@ -15,12 +17,16 @@ use App\Http\Responses\ApiResponse;
 use App\Models\User;
 use App\Models\WasteReport;
 use App\Services\WasteReportService;
+use App\Services\WasteReportVerificationService;
 use Illuminate\Http\JsonResponse;
 
 /** /admin/waste-reports; routes require waste-reports.manage. */
 class WasteReportManagementController extends Controller
 {
-    public function __construct(private readonly WasteReportService $reports) {}
+    public function __construct(
+        private readonly WasteReportService $reports,
+        private readonly WasteReportVerificationService $verification,
+    ) {}
 
     public function index(IndexManagedWasteReportsRequest $request): JsonResponse
     {
@@ -62,7 +68,26 @@ class WasteReportManagementController extends Controller
     public function status(UpdateWasteReportStatusRequest $request, WasteReport $wasteReport): JsonResponse
     {
         $next = WasteReportStatus::from($request->validated('status'));
-        $report = $this->reports->changeStatus($wasteReport, $request->user(), $next, $request->validated('reason'), $request->validated('internal_note'));
+        $actor = $request->user();
+        [$reason, $note] = [$request->validated('reason'), $request->validated('internal_note')];
+
+        // STEP 09: verifying and rejecting are verification decisions, so they go through
+        // WasteReportVerificationService (verification status, history, waste-reports.verify).
+        $decision = match (true) {
+            $next === WasteReportStatus::UnderReview && $wasteReport->status === WasteReportStatus::Submitted
+                && $wasteReport->verification_status === ReportVerificationStatus::Pending => 'start',
+            $next === WasteReportStatus::Verified => 'approve',
+            $next === WasteReportStatus::Rejected => 'reject',
+            default => null,
+        };
+        abort_if($decision && $decision !== 'start' && ! $actor->hasPermission(PermissionSlug::WasteReportsVerify), 403, 'Verifying or rejecting a report needs the waste-reports.verify permission.');
+
+        $report = match ($decision) {
+            'start' => $this->verification->startReview($wasteReport, $actor, $note),
+            'approve' => $this->verification->approve($wasteReport, $actor, $note, $reason),
+            'reject' => $this->verification->reject($wasteReport, $actor, (string) $reason, $note),
+            default => $this->reports->changeStatus($wasteReport, $actor, $next, $reason, $note),
+        };
 
         return $this->detail($report, "Report marked {$next->label()}");
     }

@@ -7,6 +7,7 @@ use App\Enums\PermissionSlug;
 use App\Enums\WasteReportPriority;
 use App\Enums\WasteReportStatus;
 use App\Enums\WasteReportType;
+use App\Jobs\DetectWasteReportDuplicates;
 use App\Models\Address;
 use App\Models\User;
 use App\Models\WasteReport;
@@ -47,10 +48,13 @@ class WasteReportService
         return $query->paginate($this->perPage($filters));
     }
 
-    /** @param array<string, mixed> $filters */
-    public function paginateForStaff(array $filters): LengthAwarePaginator
+    /**
+     * @param  array<string, mixed>  $filters
+     * @param  array<int|string, mixed>  $with  extra relations to eager load
+     */
+    public function paginateForStaff(array $filters, array $with = []): LengthAwarePaginator
     {
-        $query = WasteReport::query()->with(['category' => fn ($q) => $q->withTrashed(), 'firstImage', 'user', 'assignee']);
+        $query = WasteReport::query()->with(array_merge(['category' => fn ($q) => $q->withTrashed(), 'firstImage', 'user', 'assignee'], $with));
         $this->applyFilters($query, $filters, admin: true);
 
         return $query->paginate($this->perPage($filters));
@@ -84,7 +88,11 @@ class WasteReportService
             'address' => fn ($q) => $q->withTrashed(),
             'images',
             'statusHistory.changedBy',
+            'duplicateOf',
         ];
+        if (! $staff) {
+            $relations[] = 'verificationHistory';
+        }
         if ($staff) {
             $relations = array_merge($relations, ['user', 'assignee', 'priorityHistory.changedBy', 'images.analysis']);
         }
@@ -132,6 +140,10 @@ class WasteReportService
 
                 $this->recordStatus($report, $reporter, null, WasteReportStatus::Submitted);
                 $this->recordPriority($report, $reporter, null, $report->priority, 'Suggested by the reporter.');
+
+                // STEP 09: look for possible duplicates once the response is sent (no queue worker
+                // needed, never slows or blocks the submission). Only suggests; never decides.
+                DetectWasteReportDuplicates::dispatchAfterResponse($report->id);
 
                 return $report;
             });
@@ -217,7 +229,11 @@ class WasteReportService
 
     // ---------------------------------------------------------------- staff
 
-    public function changeStatus(WasteReport $report, User $actor, WasteReportStatus $next, ?string $reason = null, ?string $note = null): WasteReport
+    /**
+     * `$notify` false skips the reporter notification, for an intermediate step that a
+     * caller (such as WasteReportVerificationService) follows with its own message.
+     */
+    public function changeStatus(WasteReport $report, User $actor, WasteReportStatus $next, ?string $reason = null, ?string $note = null, bool $notify = true): WasteReport
     {
         $current = $report->status;
 
@@ -240,7 +256,9 @@ class WasteReportService
             $this->recordStatus($report, $actor, $current, $next, $reason, $note);
         });
 
-        $this->notifyReporter($report, $reason);
+        if ($notify) {
+            DB::afterCommit(fn () => $this->notifyReporter($report, $reason));
+        }
 
         return $report->refresh();
     }
@@ -301,6 +319,31 @@ class WasteReportService
         $this->recordEvent($report, $actor, 'note', $note);
 
         return $report;
+    }
+
+    /**
+     * Puts an assigned or in-progress report back to Verified, with no assignee, when its
+     * cleanup job is cancelled (STEP 09). Not one of the moves staff can pick directly.
+     */
+    public function returnToVerified(WasteReport $report, User $actor, string $reason): WasteReport
+    {
+        if (! in_array($report->status, [WasteReportStatus::Assigned, WasteReportStatus::InProgress], true)) {
+            return $report;
+        }
+
+        DB::transaction(function () use ($report, $actor, $reason) {
+            $current = $report->status;
+            $report->forceFill(['status' => WasteReportStatus::Verified, 'assigned_to' => null, 'assigned_at' => null])->save();
+            $this->recordStatus($report, $actor, $current, WasteReportStatus::Verified, null, $reason);
+        });
+
+        return $report->refresh();
+    }
+
+    /** Records an assignment change that does not move the status (used by cleanup reassignment). */
+    public function recordAssignmentEvent(WasteReport $report, User $actor, string $note): void
+    {
+        $this->recordEvent($report, $actor, 'assignment', $note);
     }
 
     public function canHandle(User $user): bool
@@ -435,6 +478,16 @@ class WasteReportService
             if (! empty($filters[$column])) {
                 $query->where($column, $filters[$column]);
             }
+        }
+        if ($admin && ! empty($filters['verification_status'])) {
+            $query->whereIn('verification_status', (array) $filters['verification_status']);
+        }
+        if ($admin && ($area = $filters['district'] ?? null)) {
+            // District or area: the saved address's district / upazila / area, or the free-text location.
+            $like = '%'.addcslashes($area, '%_\\').'%';
+            $query->where(fn ($q) => $q
+                ->whereHas('address', fn ($a) => $a->withTrashed()->where(fn ($w) => $w->where('district', 'like', $like)->orWhere('upazila', 'like', $like)->orWhere('area', 'like', $like)))
+                ->orWhere('location_description', 'like', $like));
         }
         if ($admin && ! empty($filters['assigned_to'])) {
             $query->where('assigned_to', $filters['assigned_to']);

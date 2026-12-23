@@ -51,7 +51,7 @@ Inside the container instead: `docker compose exec backend php artisan migrate` 
 
 | Seeder | Runs | Creates |
 | --- | --- | --- |
-| `RolePermissionSeeder` | always | 5 roles, 27 permissions, role → permission grants |
+| `RolePermissionSeeder` | always | 5 roles, 29 permissions, role → permission grants |
 | `WasteCategorySeeder` | always | Plastic, Paper, Glass, Metal, Organic, Electronic, Textile, Hazardous, General Waste |
 | `WasteItemSeeder` | always | 20 common items with indicative BDT prices |
 | `SuperAdminSeeder` | always | a Super Admin, only if `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` are set |

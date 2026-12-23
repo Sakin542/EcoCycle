@@ -246,6 +246,73 @@ export const adminSetReportPriority = (id, priority, reason) => request('PATCH',
 export const adminAssignReport = (id, assignedTo, note) => request('POST', `/admin/waste-reports/${id}/assign`, { assigned_to: assignedTo, note: note || null })
 export const adminAddReportNote = (id, note) => request('POST', `/admin/waste-reports/${id}/notes`, { note })
 
+// --- Report verification (STEP 09, needs waste-reports.verify) ---------------
+
+/** The verification queue: open reports unless `scope: 'all'` or a verification_status is given. */
+export const adminVerificationQueue = (params) => request('GET', `/admin/waste-reports/pending${query(params)}`, undefined, { withMeta: true })
+export const adminVerificationStats = () => request('GET', '/admin/waste-reports/verification-stats')
+export const adminGetVerification = (id) => request('GET', `/admin/waste-reports/${id}/verification`)
+const decision = (id, action, { reason, notes } = {}) =>
+  request('PATCH', `/admin/waste-reports/${id}/${action}`, { reason: reason || null, internal_notes: notes || null })
+export const adminStartReview = (id, opts) => decision(id, 'start-review', opts)
+export const adminApproveReport = (id, opts) => decision(id, 'approve', opts)
+/** `reason` is required and shown to the reporter. */
+export const adminRejectReport = (id, opts) => decision(id, 'reject', opts)
+/** `reason` is required: what extra evidence the reporter should add. */
+export const adminRequestEvidence = (id, opts) => decision(id, 'request-evidence', opts)
+/** `status`: 'sufficient' | 'insufficient'. */
+export const adminReviewEvidence = (id, status, notes) =>
+  request('PATCH', `/admin/waste-reports/${id}/evidence-review`, { evidence_status: status, internal_notes: notes || null })
+
+// Duplicate suggestions: staff decide; nothing is marked a duplicate automatically.
+export const adminReportDuplicates = (id) => request('GET', `/admin/waste-reports/${id}/duplicates`)
+export const adminDetectDuplicates = (id) => request('POST', `/admin/waste-reports/${id}/detect-duplicates`, undefined, { withMeta: true })
+export const adminGetDuplicatePair = (pairId) => request('GET', `/admin/waste-report-duplicates/${pairId}`)
+/** `decision`: 'confirmed' | 'separate' | 'related'. */
+export const adminReviewDuplicate = (pairId, decision, notes) =>
+  request('PATCH', `/admin/waste-report-duplicates/${pairId}/review`, { decision, review_notes: notes || null })
+
+/** The reporter answers a request for more evidence: `information` and/or `images` (File[]). */
+export function submitAdditionalEvidence(id, information, images = []) {
+  const form = new FormData()
+  if (information) form.append('information', information)
+  images.forEach((file) => form.append('images[]', file))
+  return request('POST', `/waste-reports/${id}/additional-evidence`, form)
+}
+
+// --- Cleanup assignments (STEP 09) ---------------------------------------------
+
+// Staff (needs cleanups.manage).
+export const adminCleanupAssignments = (params) => request('GET', `/admin/cleanup-assignments${query(params)}`, undefined, { withMeta: true })
+/** Resolves to { reports, collectors, vehicles } for the assignment form. */
+export const adminCleanupOptions = () => request('GET', '/admin/cleanup-assignments/options')
+export const adminGetCleanup = (id) => request('GET', `/admin/cleanup-assignments/${id}`)
+/** `fields`: { waste_report_id, collector_id?, vehicle_id?, scheduled_at?, priority?, instructions? }. */
+export const adminCreateCleanup = (fields) => request('POST', '/admin/cleanup-assignments', fields)
+/** Gives a pending job its collector, or reassigns it: { collector_id, vehicle_id?, scheduled_at?, note? }. */
+export const adminAssignCleanup = (id, fields) => request('PATCH', `/admin/cleanup-assignments/${id}/assign`, fields)
+/** `decision`: 'approve' | 'reject' | 'request_evidence'. Notes are required unless approving. */
+export const adminReviewCompletion = (id, decision, notes) =>
+  request('PATCH', `/admin/cleanup-assignments/${id}/review-completion`, { decision, review_notes: notes || null })
+
+// The assigned collector (and staff).
+export const myCleanupAssignments = (params) => request('GET', `/cleanup-assignments${query(params)}`, undefined, { withMeta: true })
+export const getCleanupAssignment = (id) => request('GET', `/cleanup-assignments/${id}`)
+/** `fields`: { status: 'scheduled' | 'in_progress' | 'cancelled', scheduled_at?, reason? }. */
+export const setCleanupStatus = (id, fields) => request('PATCH', `/cleanup-assignments/${id}/status`, fields)
+export const listCleanupEvidence = (id) => request('GET', `/cleanup-assignments/${id}/evidence`)
+/** `type`: 'before' | 'after'. `meta`: { description?, latitude?, longitude?, captured_at? }. */
+export function uploadCleanupEvidence(id, type, files, meta = {}) {
+  const form = new FormData()
+  form.append('image_type', type)
+  files.forEach((file) => form.append('images[]', file))
+  Object.entries(meta).forEach(([k, v]) => v !== undefined && v !== null && v !== '' && form.append(k, v))
+  return request('POST', `/cleanup-assignments/${id}/evidence`, form)
+}
+export const deleteCleanupEvidence = (id, evidenceId) => request('DELETE', `/cleanup-assignments/${id}/evidence/${evidenceId}`)
+export const submitCleanupCompletion = (id, notes) =>
+  request('POST', `/cleanup-assignments/${id}/submit-completion`, { completion_notes: notes || null })
+
 // --- Notifications -----------------------------------------------------------
 
 /** Resolves to { data, meta: { unread_count, pagination } }. */

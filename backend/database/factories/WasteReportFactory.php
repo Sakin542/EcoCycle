@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ReportVerificationStatus;
 use App\Enums\WasteReportPriority;
 use App\Enums\WasteReportStatus;
 use App\Enums\WasteReportType;
@@ -36,9 +37,23 @@ class WasteReportFactory extends Factory
         ];
     }
 
+    /** Sets the operational status and the verification status that goes with it (STEP 09). */
     public function status(WasteReportStatus $status): static
     {
-        return $this->state(fn () => ['status' => $status]);
+        $verification = match ($status) {
+            WasteReportStatus::Submitted => ReportVerificationStatus::Pending,
+            WasteReportStatus::UnderReview => ReportVerificationStatus::UnderReview,
+            WasteReportStatus::Rejected => ReportVerificationStatus::Rejected,
+            default => ReportVerificationStatus::Approved,
+        };
+
+        return $this->state(fn () => ['status' => $status, 'verification_status' => $verification]);
+    }
+
+    /** An approved report, ready for a cleanup assignment. */
+    public function approved(): static
+    {
+        return $this->status(WasteReportStatus::Verified)->state(fn () => ['verified_at' => now()]);
     }
 
     public function illegalDumping(): static
