@@ -12,13 +12,16 @@ import VerifyEmail from './pages/VerifyEmail'
 import Dashboard from './pages/Dashboard'
 import Profile from './pages/Profile'
 import Addresses from './pages/Addresses'
+import WasteCategories from './pages/WasteCategories'
+import WasteCategoryDetail from './pages/WasteCategoryDetail'
+import AdminWasteCategories from './pages/AdminWasteCategories'
 import { ToastProvider } from './components/ui/Toast'
 import { AuthProvider, RequireAuth } from './auth'
 
-// The dashboard has its own sidebar shell, so the public navbar and footer are left out there.
+// The dashboard and admin pages have their own sidebar shell, so the public navbar and footer are left out there.
 function Shell() {
   const { pathname } = useLocation()
-  const publicPage = !pathname.startsWith('/dashboard')
+  const publicPage = !pathname.startsWith('/dashboard') && !pathname.startsWith('/admin')
 
   return (
     <>
@@ -53,6 +56,30 @@ function Shell() {
           element={
             <RequireAuth>
               <Addresses />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/dashboard/waste-categories"
+          element={
+            <RequireAuth>
+              <WasteCategories />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/dashboard/waste-categories/:slug"
+          element={
+            <RequireAuth>
+              <WasteCategoryDetail />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/waste-categories"
+          element={
+            <RequireAuth>
+              <AdminWasteCategories />
             </RequireAuth>
           }
         />

@@ -1,13 +1,17 @@
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../auth'
+import { hasPermission } from '../waste/catalogue'
 import { Logo } from '../icons'
 import DIcon from './DashIcons'
 import { SidebarPlants } from './DashArt'
 
 // Items with `target` scroll to a panel on the dashboard; items with `to` open their own page.
+// Items with `permission` only show for users who have it (the API checks again).
 export const navItems = [
   { label: 'Dashboard', icon: 'home', target: 'top' },
   { label: 'Schedule Pickup', icon: 'calendar', target: 'pickups' },
   { label: 'My Waste', icon: 'trash', target: 'waste' },
+  { label: 'Waste Categories', icon: 'recycle', to: '/dashboard/waste-categories' },
   { label: 'Recycling Map', icon: 'pin', target: 'map' },
   { label: 'Rewards', icon: 'trophy', target: 'rewards' },
   { label: 'Impact', icon: 'leaf', target: 'impact' },
@@ -15,6 +19,7 @@ export const navItems = [
   { label: 'Notifications', icon: 'bell', target: 'history', badge: 3 },
   { label: 'My Addresses', icon: 'pin', to: '/dashboard/addresses' },
   { label: 'Profile & Settings', icon: 'gear', to: '/dashboard/profile' },
+  { label: 'Manage Categories', icon: 'table', to: '/admin/waste-categories', permission: 'waste-categories.manage' },
 ]
 
 // The website's own logo, on a cream card so its dark leaf stays visible against the green sidebar.
@@ -30,6 +35,9 @@ function Brand() {
 }
 
 export default function Sidebar({ open, onClose, active, onNavigate }) {
+  const { user } = useAuth()
+  const items = navItems.filter((item) => !item.permission || hasPermission(user, item.permission))
+
   return (
     <>
       {/* mobile backdrop */}
@@ -52,7 +60,7 @@ export default function Sidebar({ open, onClose, active, onNavigate }) {
         </div>
 
         <nav className="mt-8 shrink-0 space-y-1 px-4">
-          {navItems.map(({ label, icon, target, to, badge }, i) => {
+          {items.map(({ label, icon, target, to, badge }, i) => {
             const isActive = active === label
             const className = `dash-rise group flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-sm transition ${
               isActive ? 'bg-[#3E7A4A] font-semibold shadow-inner' : 'text-white/90 hover:bg-white/10'

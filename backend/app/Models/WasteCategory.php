@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\Biodegradability;
+use App\Enums\CatalogStatus;
+use App\Enums\Recyclability;
 use App\Enums\WasteUnit;
 use Database\Factories\WasteCategoryFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,35 +14,45 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * A kind of waste (Plastic, Paper, ...). The spec's `recyclable` is
- * is_recyclable and its `status` is is_active.
+ * A kind of waste (Organic, Plastic, ...). All descriptive content (recycling
+ * info, disposal guidance, safety notice, icon) lives here, not in the frontend.
+ * Archived = soft deleted: hidden everywhere public, kept for history.
  */
 class WasteCategory extends Model
 {
     /** @use HasFactory<WasteCategoryFactory> */
     use HasFactory, SoftDeletes;
 
+    /** image_path and status change through WasteCategoryService, not mass assignment. */
     protected $fillable = [
         'name',
         'slug',
         'description',
         'icon',
         'unit',
-        'is_recyclable',
-        'is_biodegradable',
+        'recyclable',
+        'biodegradable',
+        'recycling_info',
+        'disposal_guidance',
+        'safety_notice',
         'points_per_unit',
-        'is_active',
         'sort_order',
+    ];
+
+    protected $attributes = [
+        'status' => 'active',
+        'recyclable' => 'yes',
+        'biodegradable' => 'no',
     ];
 
     protected function casts(): array
     {
         return [
             'unit' => WasteUnit::class,
-            'is_recyclable' => 'boolean',
-            'is_biodegradable' => 'boolean',
+            'recyclable' => Recyclability::class,
+            'biodegradable' => Biodegradability::class,
+            'status' => CatalogStatus::class,
             'points_per_unit' => 'decimal:2',
-            'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
     }
@@ -47,6 +60,11 @@ class WasteCategory extends Model
     public function wasteItems(): HasMany
     {
         return $this->hasMany(WasteItem::class);
+    }
+
+    public function activeItems(): HasMany
+    {
+        return $this->wasteItems()->where('status', CatalogStatus::Active->value);
     }
 
     public function wasteReports(): HasMany
@@ -69,15 +87,20 @@ class WasteCategory extends Model
         return $this->hasMany(WasteTransaction::class);
     }
 
-    /** @param Builder<WasteCategory> $query */
-    public function scopeActive(Builder $query): void
+    public function isActive(): bool
     {
-        $query->where('is_active', true);
+        return $this->status === CatalogStatus::Active;
     }
 
     /** @param Builder<WasteCategory> $query */
+    public function scopeActive(Builder $query): void
+    {
+        $query->where('status', CatalogStatus::Active->value);
+    }
+
+    /** Recyclable in some way (yes, conditional or specialised). @param Builder<WasteCategory> $query */
     public function scopeRecyclable(Builder $query): void
     {
-        $query->where('is_recyclable', true);
+        $query->where('recyclable', '!=', Recyclability::No->value);
     }
 }

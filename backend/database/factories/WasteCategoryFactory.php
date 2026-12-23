@@ -2,6 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Enums\Biodegradability;
+use App\Enums\CatalogStatus;
+use App\Enums\Recyclability;
 use App\Enums\WasteUnit;
 use App\Models\WasteCategory;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -20,16 +23,16 @@ class WasteCategoryFactory extends Factory
             'description' => fake()->sentence(),
             'icon' => null,
             'unit' => WasteUnit::Kilogram,
-            'is_recyclable' => true,
-            'is_biodegradable' => false,
+            'recyclable' => Recyclability::Yes,
+            'biodegradable' => Biodegradability::No,
             'points_per_unit' => fake()->randomFloat(2, 0, 20),
-            'is_active' => true,
+            'status' => CatalogStatus::Active,
             'sort_order' => 0,
         ];
     }
 
     public function inactive(): static
     {
-        return $this->state(fn () => ['is_active' => false]);
+        return $this->state(fn () => ['status' => CatalogStatus::Inactive]);
     }
 }

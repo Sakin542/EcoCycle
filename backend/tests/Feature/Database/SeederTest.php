@@ -40,7 +40,7 @@ class SeederTest extends TestCase
 
         // The spec's categories and the five roles exist.
         $this->assertSame(5, $first['roles']);
-        foreach (['plastic', 'paper', 'glass', 'metal', 'organic', 'electronic', 'textile', 'hazardous'] as $slug) {
+        foreach (['organic', 'plastic', 'paper', 'glass', 'metal', 'e-waste', 'hazardous', 'construction', 'general-waste'] as $slug) {
             $this->assertTrue(WasteCategory::where('slug', $slug)->exists(), "Missing category {$slug}");
         }
 

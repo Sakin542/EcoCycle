@@ -50,7 +50,7 @@ class DashboardService
             'waste_categories' => [
                 'total' => WasteCategory::count(),
                 'active' => WasteCategory::active()->count(),
-                'recyclable' => WasteCategory::active()->where('is_recyclable', true)->count(),
+                'recyclable' => WasteCategory::active()->recyclable()->count(),
             ],
         ];
     }

@@ -258,59 +258,26 @@ Errors: `403`, `404`, `422` (unknown role slug).
 
 ---
 
-## Waste categories
+## Waste categories and items (STEP 07)
 
-Reading is a **Token** endpoint (unverified users included). Writing is **Verified** and needs
-`waste-categories.manage`.
+Full reference: [waste-category-management.md](waste-category-management.md).
 
-### `GET /waste-categories`
+**Public** (no token): `GET /waste-categories`, `GET /waste-categories/{slug}`,
+`GET /waste-categories/{slug}/items`, `GET /waste-items`, `GET /waste-items/{id}`. Only active
+categories, and active items in active categories, are returned; anything else is `404`.
 
-Any signed-in user. Paginated; only active categories unless you can manage them.
+**Admin** (Verified + `waste-categories.manage`), under `/admin`:
+`GET|POST /admin/waste-categories`, `GET|PUT|DELETE /admin/waste-categories/{id}`,
+`PATCH /admin/waste-categories/{id}/status`, `PATCH /admin/waste-categories/{id}/restore`,
+`GET|POST /admin/waste-items`, `PUT|DELETE /admin/waste-items/{id}`,
+`PATCH /admin/waste-items/{id}/status`, `PATCH /admin/waste-items/{id}/restore`.
+`DELETE` archives (soft delete); nothing is hard deleted through the API.
 
-| Query | Values |
-| --- | --- |
-| `search` | matches name or description |
-| `is_recyclable` | `true` / `false` |
-| `include_inactive` | `true` to include inactive (managers only; ignored otherwise) |
-| `sort` | `name`, `sort_order`, `points_per_unit`, `created_at` (default `sort_order`) |
-
-Item:
-```json
-{ "id": 1, "name": "Plastic", "slug": "plastic", "description": "...", "icon": "bottle", "unit": "kg",
-  "is_recyclable": true, "is_biodegradable": false, "points_per_unit": 10, "is_active": true, "sort_order": 10,
-  "created_at": "...", "updated_at": "..." }
-```
-
-### `GET /waste-categories/{id}`
-
-Inactive or deleted categories return `404` to users who cannot manage them.
-
-### `POST /waste-categories`
-
-Permission `waste-categories.manage`. `201` on success.
-
-| Field | Rules |
-| --- | --- |
-| `name` | required, 2–100 chars, unique (including deleted categories) |
-| `unit` | required: `kg`, `item` or `liter` |
-| `description` | optional, max 1000 |
-| `icon` | optional icon name, lowercase letters, digits and `-` (e.g. `bottle`), max 50 |
-| `is_recyclable` | optional boolean, default `true` |
-| `is_biodegradable` | optional boolean, default `false` |
-| `points_per_unit` | optional, 0–10000, default 0 |
-| `is_active` | optional boolean, default `true` |
-| `sort_order` | optional integer 0–65535 |
-
-The `slug` is generated from the name.
-
-### `PATCH /waste-categories/{id}`
-
-Permission `waste-categories.manage`. Same fields, all optional. Renaming regenerates the slug.
-
-### `DELETE /waste-categories/{id}`
-
-Permission `waste-categories.manage`. Soft delete: the row is kept so future pickup and
-recycling records keep their category.
+Changed from STEP 03–06: reads moved from Token to public and look categories up by **slug**,
+not id; writes moved from `POST/PATCH/DELETE /waste-categories` to `/admin/waste-categories`
+(updates use `PUT`); `include_inactive` is replaced by `status` on the admin list. The
+`is_recyclable`, `is_biodegradable` and `is_active` response fields are still returned, now
+derived from `recyclable`, `biodegradable` and `status`.
 
 ---
 
