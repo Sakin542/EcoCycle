@@ -31,6 +31,7 @@ enum PermissionSlug: string
     case VehiclesView = 'vehicles.view';
     case VehiclesManage = 'vehicles.manage';
     case VehiclesReports = 'vehicles.reports';
+    case RoutesManage = 'routes.manage';
 
     // Every signed-in role
     case ProfileManage = 'profile.manage';
@@ -79,6 +80,7 @@ enum PermissionSlug: string
             self::VehiclesView => 'View vehicles, documents, maintenance and logs',
             self::VehiclesManage => 'Register, assign and maintain vehicles',
             self::VehiclesReports => 'View vehicle cost reports',
+            self::RoutesManage => 'Plan, assign and follow collection routes',
             self::ProfileManage => 'Manage own profile',
             self::PickupsCreate => 'Create pickup requests',
             self::CollectionsViewOwn => 'Track own collections',

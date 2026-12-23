@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
  * Modal confirmation built on <dialog>: focus is trapped and Escape cancels.
  * `danger` styles the confirm button for destructive actions.
  */
-export default function ConfirmDialog({ open, title, children, confirmLabel, onConfirm, onCancel, busy = false, danger = false }) {
+export default function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = 'Cancel', onConfirm, onCancel, busy = false, danger = false }) {
   const ref = useRef(null)
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export default function ConfirmDialog({ open, title, children, confirmLabel, onC
         <div className="mt-2 text-sm leading-relaxed text-ink/75">{children}</div>
         <div className="mt-6 flex justify-end gap-3">
           <button type="button" onClick={onCancel} disabled={busy} className="btn-outline px-5 py-2.5 text-sm">
-            Cancel
+            {cancelLabel}
           </button>
           <button
             type="button"

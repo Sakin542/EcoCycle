@@ -510,3 +510,53 @@ assignment refuse unavailable vehicles with the same reason (`422` on `vehicle_i
 
 **Live:** `vehicle.changed` (`{ vehicle_id, parts }`) on the private channels `vehicles` (needs `vehicles.view`) and `users.{id}` (the
 vehicle's collector). Rate limits: `vehicle-uploads` (20 a minute, 200 an hour) and `vehicle-exports` (10 a minute).
+
+## Collection routes (STEP 13)
+
+Full guide: [collection-route-management.md](collection-route-management.md). Distances and times are **estimates** (straight line
+× 1.3 at 20 km/h plus 6 minutes a stop), not real roads or traffic. Dates are service dates in Asia/Dhaka.
+
+**Staff** (`routes.manage`), under `/admin/collection-routes`:
+`GET /` (`date`, `from`, `to`, `status`, `collector_id`, `search`, paginated), `GET /unrouted?date=&pickup_time_slot_id=&area=` (scheduled or
+assigned pickups on no active route), `POST /` (`name`, `service_date`, `pickup_time_slot_id`, `collector_id`, `vehicle_id`, `planned_start_at`,
+`start_label|latitude|longitude`, `end_label|latitude|longitude`, `notes`, `collection_request_ids[]`), `GET /{route}`, `PUT /{route}` (same fields
+plus `add_request_ids[]`, `remove_stop_ids[]`; draft and assigned routes only), `GET /{route}/optimize` (suggestion, not saved:
+`before`, `after`, `improved`, `stop_ids`, `stops[].warnings`), `PATCH /{route}/reorder` (`stop_ids`: every stop once; in progress only pending
+stops move), `PATCH /{route}/assign` (`collector_id`, `vehicle_id`), `PATCH /{route}/cancel` (`reason`), `GET /{route}/progress`,
+`GET /{route}/live` (status, progress, stop statuses, `live_position` with `stale`), `GET /statistics?from=&to=&collector_id=`,
+`GET /templates`, `POST /templates`, `PUT /templates/{template}`, `POST /templates/{template}/generate` (`date`; `201` with `created: true`,
+or `200` with the existing route and `created: false`).
+
+**Assignment is all or nothing.** Every pickup goes through the normal assignment checks; if any fails nothing changes and the
+answer lists each one:
+
+```json
+{ "success": false, "message": "…", "errors": {
+  "stops.42": ["CR-20270105-AB12CD: VEH-0007 can carry 10 kg; this slot would need about 12 kg."],
+  "stops": ["1 of 2 pickups could not be assigned, so nothing was changed."] } }
+```
+
+A pickup already on another active route answers `422` on `collection_request_ids.{id}`.
+
+**Collector** (`routes.view-assigned`; changes also need `collections.update-status`), own assigned routes only (others: `404`):
+`GET /collector/routes?scope=today|upcoming|history`, `GET /collector/routes/{route}`, `PATCH /collector/routes/{route}/start` (on the
+service day), `POST /collector/routes/{route}/stops/{stop}` (`action`: `on_my_way` | `arrived` | `collected` | `partial` | `skip`; collected and
+partial are multipart with `actual_weight` and `photo`, partial also `failure_reason`; skip needs `reason`),
+`POST /collector/routes/{route}/finish` (`reasons`: `{ "<stop id>": "…" }` for every stop not done),
+`POST /collector/routes/{route}/position` (`latitude`, `longitude`, `accuracy`, `recorded_at`, `consent: true`; answers `stored: false` when
+sent within 20 s of the last one), `DELETE /collector/routes/{route}/position` (stop sharing; the row is deleted).
+
+Position rules: route in progress (`409` otherwise), at most 120 s old, accuracy ±150 m or better, inside Bangladesh (`422`).
+
+**Resident** (`pickups.create`), own pickup only (others: `404`): `GET /collection-requests/{id}/tracking`
+
+```json
+{ "on_route": true, "status": "on_the_way", "message": "The collector is on the way.", "stops_before": 2,
+  "eta_from": "2027-01-05T10:35:00+06:00", "eta_to": "2027-01-05T10:55:00+06:00",
+  "last_update_at": "2027-01-05T04:31:10+00:00", "location_stale": false, "estimate": true }
+```
+
+`status`: `not_on_route`, `planned`, `on_the_way`, `arrived`, `done`, `skipped`. Never the collector's position, the route or other addresses.
+
+**Rate limits.** `route-positions` (10 a minute) for position updates and `route-live` (30 a minute) for `/live` and `/tracking`, per user;
+these endpoints are not counted in the general `api` limit. Scheduled: `ecocycle:prune-route-positions` every 15 minutes.

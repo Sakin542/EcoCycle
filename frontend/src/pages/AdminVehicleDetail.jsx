@@ -33,7 +33,7 @@ import {
 import { useAuth } from '../auth'
 import { Field, FormError, inputClass } from '../components/AuthLayout'
 import { errorText } from '../components/collection/collectionKit'
-import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
+import DashboardShell, { fillColumn, panel } from '../components/dashboard/DashboardShell'
 import { useToast } from '../components/ui/Toast'
 import {
   ConfirmBox,
@@ -179,7 +179,7 @@ function Overview({ v, canManage, onChanged }) {
         <FormError message={act.error} />
       </Section>
 
-      <div className="space-y-5">
+      <div className={`space-y-5 ${fillColumn}`}>
         <Section title="Papers">
           {v.documents?.items?.length ? (
             <ul className="space-y-2">

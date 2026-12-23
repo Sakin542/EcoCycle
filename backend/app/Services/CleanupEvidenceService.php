@@ -7,6 +7,7 @@ use App\Enums\CleanupEvidenceType;
 use App\Models\CleanupAssignment;
 use App\Models\CleanupEvidence;
 use App\Models\User;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -121,7 +122,10 @@ class CleanupEvidenceService
             return null;
         }
 
-        return Storage::disk(self::DISK)->temporaryUrl($evidence->image_path, now()->addMinutes(self::URL_TTL_MINUTES));
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk(self::DISK);
+
+        return $disk->temporaryUrl($evidence->image_path, now()->addMinutes(self::URL_TTL_MINUTES));
     }
 
     private function ensureCanUpload(CleanupAssignment $assignment, CleanupEvidenceType $type): void

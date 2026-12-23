@@ -27,3 +27,8 @@ Schedule::command('ecocycle:send-vehicle-document-reminders')
     ->dailyAt('09:00')
     ->timezone(config('ecocycle.collection.timezone'))
     ->withoutOverlapping();
+
+// STEP 13: collectors' live route positions are kept for at most 2 hours.
+Schedule::command('ecocycle:prune-route-positions')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping();

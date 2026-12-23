@@ -6,6 +6,7 @@ use App\Enums\CollectionRequestStatus;
 use App\Enums\CollectionRequestType;
 use App\Enums\TimeSlot;
 use App\Models\Concerns\RecordsAudit;
+use App\Services\Routing\RouteStopSync;
 use Database\Factories\CollectionRequestFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -67,6 +68,12 @@ class CollectionRequest extends Model
     {
         static::creating(function (CollectionRequest $request) {
             $request->request_code ??= static::newRequestCode();
+        });
+        // STEP 13: a cancelled, rejected or rescheduled pickup leaves its route.
+        static::updated(function (CollectionRequest $request) {
+            if ($request->wasChanged(['status', 'requested_date', 'pickup_time_slot_id'])) {
+                app(RouteStopSync::class)->requestChanged($request);
+            }
         });
     }
 

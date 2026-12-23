@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Notifications\PickupAssignedNotification;
 use Closure;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -131,9 +132,28 @@ class CollectionAssignmentService
      */
     public function assign(CollectionRequest $request, User $actor, int $collectorId, ?int $vehicleId = null, ?string $notes = null): CollectionRequest
     {
+        $notices = DB::transaction(fn () => $this->assignLocked($request, $actor, $collectorId, $vehicleId, $notes));
+
+        foreach ($notices as $notice) {
+            $notice();
+        }
+
+        return $request->refresh();
+    }
+
+    /**
+     * The checks and writes of assign(), inside the CALLER's transaction, without sending
+     * anything: returns the notices to send once that transaction commits. STEP 13 route
+     * assignment runs this for every stop in one transaction, so a route is assigned all or
+     * nothing and no one is told about a pickup that was rolled back.
+     *
+     * @return list<Closure>
+     */
+    public function assignLocked(CollectionRequest $request, User $actor, int $collectorId, ?int $vehicleId = null, ?string $notes = null): array
+    {
         $notices = [];
 
-        DB::transaction(function () use ($request, $actor, $collectorId, $vehicleId, $notes, &$notices) {
+        (function () use ($request, $actor, $collectorId, $vehicleId, $notes, &$notices) {
             $request = CollectionRequest::query()->lockForUpdate()->findOrFail($request->id);
             if (! in_array($request->status, [CollectionRequestStatus::Approved, CollectionRequestStatus::Scheduled, CollectionRequestStatus::Assigned], true)) {
                 throw ValidationException::withMessages(['collector_id' => "A {$request->status->label()} request can't be assigned. Approve and schedule it first."]);
@@ -213,13 +233,9 @@ class CollectionAssignmentService
                     $request->user()->first()?->notify(new PickupAssignedNotification($request->request_code, $collector->user->name, $this->when($request)));
                 };
             }
-        });
+        })();
 
-        foreach ($notices as $notice) {
-            $notice();
-        }
-
-        return $request->refresh();
+        return $notices;
     }
 
     /**
@@ -456,7 +472,10 @@ class CollectionAssignmentService
             return null;
         }
 
-        return Storage::disk('local')->temporaryUrl($run->proof_image_path, now()->addMinutes(30));
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk('local');
+
+        return $disk->temporaryUrl($run->proof_image_path, now()->addMinutes(30));
     }
 
     // -------------------------------------------------------------- helpers

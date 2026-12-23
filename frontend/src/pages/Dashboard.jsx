@@ -113,7 +113,8 @@ export default function Dashboard() {
 
         <main className="grid grid-cols-1 gap-5 p-4 sm:p-6 xl:grid-cols-[minmax(0,1fr)_350px]">
           {/* ---------- main column ---------- */}
-          <div className="min-w-0 space-y-5">
+          {/* Fills the row on wide screens, so its last box ends level with the right column. */}
+          <div className="min-w-0 space-y-5 xl:flex xl:flex-col [&>*:last-child]:grow">
             {/* greeting */}
             <section className="dash-rise relative grid grid-cols-1 items-center gap-2 md:grid-cols-[1fr_auto]">
               <div>

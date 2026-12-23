@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { createCollectionRequest, isDemoMode, listAddresses, listCategoryItems, listWasteCategories, listWasteReports } from '../api'
 import { Field, FormError, inputClass } from '../components/AuthLayout'
 import { errorText, isoDate, REQUEST_TYPES, SlotPicker, UNITS } from '../components/collection/collectionKit'
-import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
+import DashboardShell, { fillColumn, panel } from '../components/dashboard/DashboardShell'
 import { useToast } from '../components/ui/Toast'
 
 /** /dashboard/request-collection: book a pickup at a saved address, in an available slot. */
@@ -110,7 +110,7 @@ export default function RequestCollection() {
         </section>
       ) : (
         <form onSubmit={submit} className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]" noValidate>
-          <div className="space-y-5">
+          <div className={`space-y-5 ${fillColumn}`}>
             <section className={`${panel} space-y-4 p-5 sm:p-6`} aria-labelledby="what-title">
               <h2 id="what-title" className="font-serif text-2xl text-forest">
                 What to collect

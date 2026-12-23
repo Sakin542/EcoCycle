@@ -202,6 +202,15 @@ erDiagram
     collectors |o--o{ vehicle_usage_logs : drives
     vehicle_documents ||--o{ vehicle_document_reminders : "reminded"
     users ||--o{ vehicle_document_reminders : receives
+
+    collection_routes ||--o{ collection_route_stops : "ordered stops"
+    collection_requests |o--o{ collection_route_stops : "routed as"
+    collections |o--o{ collection_route_stops : "run of"
+    collectors |o--o{ collection_routes : drives
+    vehicles |o--o{ collection_routes : "used on"
+    route_templates |o--o{ collection_routes : "made from"
+    route_templates ||--o{ route_template_areas : covers
+    collection_routes ||--o| route_live_positions : "latest position"
 ```
 
 ## Eloquent relationships
@@ -225,6 +234,10 @@ erDiagram
 | **VehicleMaintenanceRecord** | `vehicle()` · `creator()` |
 | **VehicleFuelLog** / **VehicleUsageLog** | `vehicle()` · `collector()` · `creator()` · scope `valid()` (not voided) |
 | **CollectorVehicleAssignment** | `collector()` · `vehicle()` |
+| **CollectionRoute** (STEP 13) | `stops()` (by position) · `timeSlot()` · `collector()` · `vehicle()` · `template()` · `creator()` · `assigner()` · `livePosition()` hasOne · scope `active()` |
+| **CollectionRouteStop** | `route()` · `collectionRequest()` · `run()` (Collection) |
+| **RouteTemplate** | `areas()` · `routes()` · `timeSlot()` · `preferredCollector()` · `preferredVehicle()` |
+| **RouteTemplateArea** / **RouteLivePosition** | `template()` / `route()` |
 | **WasteTracking** | `collection()` |
 | **SmartBin** | `category()` · `address()` · `readings()` |
 | **SmartBinReading** | `smartBin()` |

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleDocument;
 use Carbon\CarbonImmutable;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -163,7 +164,10 @@ class VehicleDocumentService
             return null;
         }
 
-        return Storage::disk('local')->temporaryUrl($path, now()->addMinutes((int) config('ecocycle.vehicles.file_link_minutes')));
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk('local');
+
+        return $disk->temporaryUrl($path, now()->addMinutes((int) config('ecocycle.vehicles.file_link_minutes')));
     }
 
     /**
