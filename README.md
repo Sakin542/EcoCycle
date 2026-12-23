@@ -892,7 +892,7 @@ ecocycle/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
-└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, profile-address-management)
+└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, vehicle-management, profile-address-management)
 ```
 
 </details>
@@ -1360,6 +1360,7 @@ All guides are Markdown files at the repository root, next to this README.
 | [Report verification & cleanup](waste-report-verification.md) | Verification, duplicate detection, cleanup assignment, before/after photos (STEP 09) |
 | [Waste collection](waste-collection-management.md) | Pickup booking, time slots, scheduling, recurring pickups, missed pickups, history (STEP 10) |
 | [Collector management](collector-management.md) | Collector profiles, verification, pickup work, proof checks and daily statistics (STEP 11) |
+| [Vehicle management](vehicle-management.md) | Fleet, papers and expiry reminders, maintenance, fuel and trips, availability, cost per km (STEP 12) |
 | [Real-time notifications](realtime-notifications.md) | Live notifications over WebSockets with Laravel Reverb |
 | [ML models](ML.md) | Training and evaluating the waste vision models |
 | [Training datasets](DATASETS.md) | Public datasets used and their licences |
@@ -1516,7 +1517,8 @@ See [LICENSE](LICENSE) for the terms.
 | 09 | Report verification and cleanup assignment | ✅ Done | [Verification & cleanup](waste-report-verification.md) |
 | 10 | Waste collection management | ✅ Done | [Waste collection](waste-collection-management.md) |
 | 11 | Collector management | ✅ Done | [Collector management](collector-management.md) |
-| 12 | Vehicle management | ⏳ Next | |
+| 12 | Vehicle management | ✅ Done | [Vehicle management](vehicle-management.md) |
+| 13 | Collection routes and live location | ⏳ Next | |
 
 </div>
 

@@ -194,7 +194,7 @@ export function BeforeAfter({ evidence, onRemove }) {
           )}
         </section>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Gallery title="Before cleanup" photos={before} onRemove={onRemove} tone="text-[#8A4B0F]" />
         <Gallery title="After cleanup" photos={after} onRemove={onRemove} tone="text-forest" />
       </div>

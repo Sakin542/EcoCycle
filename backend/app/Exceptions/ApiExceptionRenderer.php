@@ -39,6 +39,8 @@ final class ApiExceptionRenderer
             $e instanceof AuthorizationException, $e instanceof AccessDeniedHttpException => ApiResponse::error(
                 $this->forbiddenMessage($e), 403
             ),
+            $e instanceof ConfirmationRequiredException => ApiResponse::error($e->getMessage(), 409)
+                ->setData(['success' => false, 'message' => $e->getMessage(), 'requires_confirmation' => true, 'details' => $e->details]),
             $e instanceof ApiException => ApiResponse::error($e->getMessage(), $e->status()),
             $e instanceof ModelNotFoundException => ApiResponse::error('The requested resource was not found.', 404),
             $e instanceof ThrottleRequestsException => ApiResponse::error(

@@ -11,7 +11,7 @@ const roles = [
 export default function Vision() {
   return (
     <section id="vision" className="container-x py-16 sm:py-20">
-      <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_1.1fr] lg:items-center">
         <div className="reveal relative">
           <Sprig className="absolute -left-2 -top-8 h-14 w-12 -rotate-12" />
           <blockquote className="font-serif text-3xl leading-snug text-forest sm:text-4xl">

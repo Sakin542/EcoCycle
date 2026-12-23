@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\VehicleBroadcaster;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,13 @@ class CollectorVehicleAssignment extends Model
         'released_at',
         'notes',
     ];
+
+    /** Live updates (STEP 12): the vehicle's pages and the collector (also when released) hear about it. */
+    protected static function booted(): void
+    {
+        static::saved(fn (CollectorVehicleAssignment $a) => app(VehicleBroadcaster::class)
+            ->touched($a->vehicle_id, 'assignment', Collector::query()->whereKey($a->collector_id)->value('user_id')));
+    }
 
     protected function casts(): array
     {

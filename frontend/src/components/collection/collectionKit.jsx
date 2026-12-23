@@ -141,7 +141,7 @@ export function SlotPicker({ date, onDate, slotId, onSlot, addressId, ignoreRequ
       ) : slots.length === 0 ? (
         <p className="text-sm text-ink/60">No time slots are set up yet.</p>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Time slot">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Time slot">
           {slots.map((s) => (
             <label
               key={s.id}

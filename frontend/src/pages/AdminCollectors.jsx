@@ -160,7 +160,7 @@ function RegisterForm({ onDone, onCancel }) {
     <form onSubmit={submit} className={`${panel} space-y-4 p-5`} aria-label="Register a collector">
       <h2 className="font-serif text-2xl text-forest">Register a collector</h2>
       <p className="text-sm text-ink/65">Pick an existing active user with a verified email. They become a collector once you verify them.</p>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field label="Find the user" id="c-search">
           <input id="c-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or email" className={inputClass()} />
         </Field>
@@ -313,7 +313,7 @@ function CollectorPanel({ id, onClose, onChanged }) {
               aria-label="Edit profile"
             >
               <h3 className="font-semibold text-forest">Profile</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label="Employee code" id="p-code">
                   <input id="p-code" value={form.employee_code} onChange={set('employee_code')} className={inputClass()} />
                 </Field>

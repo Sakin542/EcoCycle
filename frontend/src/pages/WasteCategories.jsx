@@ -164,7 +164,7 @@ export default function WasteCategories() {
       ) : error ? (
         <FormError message={`We couldn't load the waste categories. ${error}`} />
       ) : !categories ? (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading categories">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading categories">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <li key={i} className={`${panel} h-[210px] animate-pulse`} />
           ))}
@@ -183,7 +183,7 @@ export default function WasteCategories() {
         </section>
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Waste categories">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Waste categories">
             {categories.map((c) => (
               <CategoryCard key={c.id} category={c} />
             ))}

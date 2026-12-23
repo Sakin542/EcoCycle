@@ -115,6 +115,34 @@ erDiagram
         string vehicle_code UK
         string registration_number UK
     }
+    vehicle_documents {
+        bigint id PK
+        bigint vehicle_id FK
+        bigint renewed_by_id FK
+        date expires_on
+    }
+    vehicle_maintenance_records {
+        bigint id PK
+        bigint vehicle_id FK
+        string status
+    }
+    vehicle_fuel_logs {
+        bigint id PK
+        bigint vehicle_id FK
+        bigint collector_id FK
+        decimal total_cost
+    }
+    vehicle_usage_logs {
+        bigint id PK
+        bigint vehicle_id FK
+        bigint collector_id FK
+    }
+    vehicle_document_reminders {
+        bigint id PK
+        bigint vehicle_document_id FK
+        bigint user_id FK
+        string stage
+    }
     collections {
         bigint id PK
         bigint collection_request_id FK
@@ -165,6 +193,15 @@ erDiagram
         json old_values
         json new_values
     }
+    vehicles ||--o{ vehicle_documents : "has papers"
+    vehicle_documents |o--o| vehicle_documents : "renewed by"
+    vehicles ||--o{ vehicle_maintenance_records : "is maintained"
+    vehicles ||--o{ vehicle_fuel_logs : "is fuelled"
+    vehicles ||--o{ vehicle_usage_logs : "makes trips"
+    collectors |o--o{ vehicle_fuel_logs : logs
+    collectors |o--o{ vehicle_usage_logs : drives
+    vehicle_documents ||--o{ vehicle_document_reminders : "reminded"
+    users ||--o{ vehicle_document_reminders : receives
 ```
 
 ## Eloquent relationships
@@ -183,7 +220,10 @@ erDiagram
 | **CollectionRequest** | `user()` · `address()` (includes soft-deleted) · `collections()` · `complaints()` |
 | **Collection** | `collectionRequest()` · `collector()` · `vehicle()` · `trackingEvents()` (WasteTracking, oldest first) · `recyclingTransactions()` · `rewards()` · `wasteTransactions()` |
 | **Collector** | `user()` · `collections()` · `vehicleAssignments()` · `vehicles()` N:M via collector_vehicle_assignments · `currentVehicle()` helper |
-| **Vehicle** | `collections()` · `assignments()` · `collectors()` N:M via collector_vehicle_assignments |
+| **Vehicle** | `collections()` · `assignments()` · `currentAssignment()` hasOne · `collectors()` N:M via collector_vehicle_assignments · `documents()` · `maintenanceRecords()` · `activeMaintenance()` hasOne · `fuelLogs()` · `usageLogs()` |
+| **VehicleDocument** | `vehicle()` · `renewedBy()` (the newer document) · `creator()` · scope `current()` |
+| **VehicleMaintenanceRecord** | `vehicle()` · `creator()` |
+| **VehicleFuelLog** / **VehicleUsageLog** | `vehicle()` · `collector()` · `creator()` · scope `valid()` (not voided) |
 | **CollectorVehicleAssignment** | `collector()` · `vehicle()` |
 | **WasteTracking** | `collection()` |
 | **SmartBin** | `category()` · `address()` · `readings()` |

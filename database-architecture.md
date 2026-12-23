@@ -63,6 +63,11 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 | `collectors.verification_status` | VerificationStatus | pending, verified, rejected |
 | `vehicles.vehicle_type` | VehicleType | van, truck, pickup, rickshaw_van, electric_cart |
 | `vehicles.current_status` | VehicleStatus | available, in_service, maintenance, retired |
+| `vehicles.energy_type` | VehicleEnergyType | diesel, petrol, cng, lpg, electric, manual |
+| `vehicle_documents.type` | VehicleDocumentType | registration, insurance, fitness, tax_token |
+| `vehicle_maintenance_records.type` / `status` | MaintenanceType / MaintenanceStatus | service, repair, tyre, inspection, cleaning, other / scheduled, in_progress, completed, cancelled |
+| `vehicle_fuel_logs.unit` | FuelUnit | litre, m3, kwh |
+| `vehicle_usage_logs.purpose` | UsagePurpose | collection, cleanup, maintenance, other |
 | `collections.collection_status` | CollectionStatus | scheduled, en_route, collected, delivered, failed, cancelled |
 | `waste_tracking.status` | TrackingStatus | assigned, en_route, arrived, collected, in_transit, delivered, processed |
 | `smart_bins.status` | SmartBinStatus | active, full, maintenance, offline, inactive |
@@ -306,21 +311,136 @@ Indexes: (availability_status), (verification_status), unique (employee_code), u
 
 #### `vehicles`
 
+Extended in STEP 12 (`2027_01_02_000001_add_vehicle_management`). Archived = soft deleted;
+codes, plates and chassis numbers stay unique across archived rows.
+
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
 | `id` | bigint unsigned | no | | PK |
 | `vehicle_code` | varchar(30) | no | | |
 | `registration_number` | varchar(40) | no | | |
+| `chassis_number` | varchar(50) | yes | | unique |
 | `vehicle_type` | varchar(20) | no | | |
+| `brand`, `model` | varchar(60) | yes | | |
+| `manufacture_year` | smallint unsigned | yes | | |
+| `colour` | varchar(30) | yes | | |
+| `energy_type` | varchar(15) | yes | | diesel, petrol, cng, lpg, electric, manual |
 | `capacity` | decimal(10,2) | no | | kg |
-| `current_status` | varchar(20) | no | `available` | |
-| `current_latitude` | decimal(10,7) | yes | | |
-| `current_longitude` | decimal(10,7) | yes | | |
+| `volume_capacity_m3` | decimal(8,2) | yes | | |
+| `odometer_km` | decimal(10,1) | yes | | highest valid reading (set by the server) |
+| `purchase_date` | date | yes | | |
+| `photo_path` | varchar(255) | yes | | private disk |
+| `notes` | text | yes | | |
+| `current_status` | varchar(20) | no | `available` | not mass assignable |
+| `retired_at` | datetime | yes | | |
+| `retired_reason` | varchar(255) | yes | | |
+| `current_latitude` | decimal(10,7) | yes | | not used yet (Step 13) |
+| `current_longitude` | decimal(10,7) | yes | | not used yet (Step 13) |
 | `created_at` | timestamp | yes | | |
 | `updated_at` | timestamp | yes | | |
 | `deleted_at` | timestamp | yes | | |
 
-Indexes: (current_status), (vehicle_type), unique (registration_number), unique (vehicle_code)
+Indexes: (current_status), (vehicle_type), (energy_type), (current_status,deleted_at), unique (registration_number),
+unique (vehicle_code), unique (chassis_number)
+
+#### `vehicle_documents` (STEP 12)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no | | PK |
+| `vehicle_id` | bigint unsigned | no | | FK → `vehicles` (on delete restrict) |
+| `type` | varchar(20) | no | | registration, insurance, fitness, tax_token |
+| `document_number` | varchar(60) | yes | | |
+| `issuer` | varchar(100) | yes | | |
+| `starts_on` | date | yes | | |
+| `expires_on` | date | yes | | NULL = never expires |
+| `cost` | decimal(12,2) | no | 0 | BDT |
+| `file_path`, `file_name` | varchar | yes | | private disk |
+| `renewed_by_id` | bigint unsigned | yes | | FK → `vehicle_documents` (the renewal; on delete set null) |
+| `created_by` | bigint unsigned | yes | | FK → `users` (on delete set null) |
+| `archived_at` | datetime | yes | | |
+| `created_at`, `updated_at` | timestamp | yes | | |
+
+Indexes: (vehicle_id,type,archived_at), (expires_on,archived_at)
+
+#### `vehicle_maintenance_records` (STEP 12)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no | | PK |
+| `vehicle_id` | bigint unsigned | no | | FK → `vehicles` (on delete restrict) |
+| `type` | varchar(15) | no | | service, repair, tyre, inspection, cleaning, other |
+| `title` | varchar(150) | no | | |
+| `description` | text | yes | | |
+| `status` | varchar(15) | no | `scheduled` | scheduled, in_progress, completed, cancelled |
+| `scheduled_for` | date | yes | | |
+| `started_at`, `completed_at`, `cancelled_at` | datetime | yes | | |
+| `odometer_km` | decimal(10,1) | yes | | |
+| `workshop` | varchar(150) | yes | | |
+| `cost` | decimal(12,2) | yes | | BDT, required to complete |
+| `next_due_on` | date | yes | | |
+| `next_due_km` | decimal(10,1) | yes | | |
+| `created_by` | bigint unsigned | yes | | FK → `users` |
+| `created_at`, `updated_at` | timestamp | yes | | |
+
+Indexes: (vehicle_id,status), (status,completed_at)
+
+#### `vehicle_fuel_logs` (STEP 12)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no | | PK |
+| `vehicle_id` | bigint unsigned | no | | FK → `vehicles` (on delete restrict) |
+| `collector_id` | bigint unsigned | yes | | FK → `collectors` (on delete set null) |
+| `filled_at` | datetime | no | | |
+| `energy_type` | varchar(15) | no | | |
+| `quantity` | decimal(10,3) | no | | |
+| `unit` | varchar(10) | no | | litre, m3, kwh |
+| `unit_price` | decimal(10,2) | no | | BDT |
+| `total_cost` | decimal(12,2) | no | | quantity × unit_price, set by the server |
+| `odometer_km` | decimal(10,1) | yes | | |
+| `is_full_tank` | tinyint(1) | no | 0 | |
+| `station` | varchar(150) | yes | | |
+| `receipt_path` | varchar(255) | yes | | private disk |
+| `notes` | text | yes | | |
+| `created_by`, `voided_by` | bigint unsigned | yes | | FK → `users` |
+| `voided_at` | datetime | yes | | never deleted; voided instead |
+| `void_reason` | varchar(255) | yes | | |
+| `created_at`, `updated_at` | timestamp | yes | | |
+
+Indexes: (vehicle_id,voided_at,filled_at), (collector_id,filled_at)
+
+#### `vehicle_usage_logs` (STEP 12)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no | | PK |
+| `vehicle_id` | bigint unsigned | no | | FK → `vehicles` (on delete restrict) |
+| `collector_id` | bigint unsigned | yes | | FK → `collectors` (on delete set null) |
+| `started_at` | datetime | no | | |
+| `ended_at` | datetime | yes | | NULL = trip in progress |
+| `start_odometer_km`, `end_odometer_km` | decimal(10,1) | yes | | optional for manual vehicles |
+| `purpose` | varchar(15) | no | | collection, cleanup, maintenance, other |
+| `notes` | text | yes | | |
+| `created_by`, `voided_by` | bigint unsigned | yes | | FK → `users` |
+| `voided_at` | datetime | yes | | |
+| `void_reason` | varchar(255) | yes | | |
+| `created_at`, `updated_at` | timestamp | yes | | |
+
+Indexes: (vehicle_id,voided_at,started_at), (collector_id,ended_at)
+
+#### `vehicle_document_reminders` (STEP 12)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no | | PK |
+| `vehicle_document_id` | bigint unsigned | no | | FK → `vehicle_documents` (on delete cascade) |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete cascade) |
+| `stage` | varchar(30) | no | | before_30 … due, overdue_N |
+| `emailed` | tinyint(1) | no | 0 | |
+| `sent_at` | datetime | no | | |
+
+Indexes: unique (vehicle_document_id,user_id,stage), so a reminder is sent once.
 
 #### `collector_vehicle_assignments`
 

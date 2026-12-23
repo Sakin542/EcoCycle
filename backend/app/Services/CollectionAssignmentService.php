@@ -12,6 +12,7 @@ use App\Enums\VerificationStatus;
 use App\Models\Collection as CollectionRun;
 use App\Models\CollectionRequest;
 use App\Models\Collector;
+use App\Models\PickupTimeSlot;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Notifications\PickupAssignedNotification;
@@ -44,6 +45,7 @@ class CollectionAssignmentService
         private readonly CollectionRequestService $requests,
         private readonly WorkflowNotifier $notifier,
         private readonly ProofCheckService $proofChecks,
+        private readonly VehicleAvailabilityService $availability,
     ) {}
 
     // ---------------------------------------------------------------- queries
@@ -82,10 +84,23 @@ class CollectionAssignmentService
             ->values();
     }
 
-    /** @return Collection<int, Vehicle> */
-    public function vehicleOptions(): Collection
+    /**
+     * Every vehicle that is not retired or archived, with whether it can be used on the date
+     * and slot and, if not, why (STEP 12: VehicleAvailabilityService). The form shows
+     * unavailable ones disabled with the reason.
+     *
+     * @return Collection<int, array{vehicle: Vehicle, available: bool, reason: ?string, warnings: list<string>}>
+     */
+    public function vehicleOptions(?Carbon $date = null, ?int $slotId = null): Collection
     {
-        return Vehicle::query()->whereIn('current_status', [VehicleStatus::Available->value, VehicleStatus::InService->value])->orderBy('vehicle_code')->get();
+        $slot = $slotId ? PickupTimeSlot::find($slotId) : null;
+
+        return Vehicle::query()->where('current_status', '!=', VehicleStatus::Retired->value)->orderBy('vehicle_code')->get()
+            ->map(function (Vehicle $v) use ($date, $slot) {
+                $check = $this->availability->check($v, $date, $slot);
+
+                return ['vehicle' => $v, 'available' => $check['available'], 'reason' => $check['reasons'][0] ?? null, 'warnings' => $check['warnings']];
+            });
     }
 
     /** The signed-in collector's runs. @param array<string, mixed> $filters */
@@ -133,7 +148,8 @@ class CollectionAssignmentService
             $collector = $this->checkCollector($collectorId, $date, (int) $request->pickup_time_slot_id, $run?->id, $request->user_id);
             $vehicleId ??= $run?->vehicle_id;
             // STEP 11: default to the collector's current vehicle when it is usable for this pickup.
-            $vehicle = $vehicleId ? $this->checkVehicle($vehicleId, $request, $collector, $date, $run?->id) : $this->usableCurrentVehicle($collector, $request, $date, $run?->id);
+            // An expired document blocks only a NEW vehicle on this pickup; one it already has stays.
+            $vehicle = $vehicleId ? $this->checkVehicle($vehicleId, $request, $collector, $date, $run?->id, $vehicleId !== $run?->vehicle_id) : $this->usableCurrentVehicle($collector, $request, $date, $run?->id);
             if (! $vehicle && $request->request_type->requiresVehicle()) {
                 throw ValidationException::withMessages(['vehicle_id' => "{$request->request_type->label()} needs a vehicle. Choose one that can carry it."]);
             }
@@ -218,7 +234,7 @@ class CollectionAssignmentService
         try {
             $this->checkCollector($collector->id, $date, (int) $request->pickup_time_slot_id, $run->id, $request->user_id);
             if ($run->vehicle_id) {
-                $this->checkVehicle($run->vehicle_id, $request, $collector, $date, $run->id);
+                $this->checkVehicle($run->vehicle_id, $request, $collector, $date, $run->id, checkDocuments: false);
             }
             $run->forceFill(['scheduled_date' => $date->toDateString(), 'pickup_time_slot_id' => $request->pickup_time_slot_id])->save();
 
@@ -466,11 +482,18 @@ class CollectionAssignmentService
         return $collector;
     }
 
-    private function checkVehicle(int $vehicleId, CollectionRequest $request, Collector $collector, Carbon $date, ?int $ignoreRunId): Vehicle
+    private function checkVehicle(int $vehicleId, CollectionRequest $request, Collector $collector, Carbon $date, ?int $ignoreRunId, bool $checkDocuments = true): Vehicle
     {
-        $vehicle = Vehicle::query()->lockForUpdate()->find($vehicleId);
-        if (! $vehicle || ! in_array($vehicle->current_status, [VehicleStatus::Available, VehicleStatus::InService], true)) {
-            throw ValidationException::withMessages(['vehicle_id' => 'This vehicle is not available (maintenance or retired).']);
+        $vehicle = Vehicle::withTrashed()->lockForUpdate()->find($vehicleId);
+        if (! $vehicle) {
+            throw ValidationException::withMessages(['vehicle_id' => 'This vehicle does not exist.']);
+        }
+        // STEP 12: status, maintenance, documents and other work at this time, in one place.
+        $reason = $this->availability->reason($vehicle, $date, $request->timeSlot, [
+            'ignore_run_id' => $ignoreRunId, 'collector_id' => $collector->id, 'collector_user_id' => $collector->user_id, 'check_documents' => $checkDocuments,
+        ]);
+        if ($reason) {
+            throw ValidationException::withMessages(['vehicle_id' => $reason]);
         }
         if (! in_array($vehicle->vehicle_type, $request->request_type->allowedVehicleTypes(), true)) {
             $types = implode(', ', array_map(fn ($t) => $t->value, $request->request_type->allowedVehicleTypes()));
@@ -509,7 +532,7 @@ class CollectionAssignmentService
             ->count();
     }
 
-    private function estimatedKg(?CollectionRequest $request): float
+    public function estimatedKg(?CollectionRequest $request): float
     {
         if (! $request || $request->estimated_quantity === null) {
             return 0.0;

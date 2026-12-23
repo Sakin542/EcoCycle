@@ -130,7 +130,7 @@ function DetailsForm({ profile, onSaved }) {
         Personal details
       </h2>
       <FormError message={formError} />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label="Full name" id="name" error={errors.name}>
           <input id="name" autoComplete="name" value={form.name} onChange={set('name')} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'name-error' : undefined} className={inputClass(errors.name)} />
         </Field>
@@ -197,7 +197,7 @@ function PasswordForm() {
       <Field label="Current password" id="current-password" error={errors.current}>
         <PasswordInput id="current-password" value={form.current} onChange={set('current')} error={errors.current} autoComplete="current-password" />
       </Field>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field label="New password" id="new-password" error={errors.next}>
           <PasswordInput id="new-password" value={form.next} onChange={set('next')} error={errors.next} autoComplete="new-password" />
         </Field>
@@ -272,7 +272,7 @@ export default function Profile() {
       ) : loadError ? (
         <FormError message={`We couldn't load your profile. ${loadError}`} />
       ) : !profile ? (
-        <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]" aria-busy="true" aria-label="Loading profile">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]" aria-busy="true" aria-label="Loading profile">
           <div className={`${panel} h-[480px] animate-pulse`} />
           <div className="space-y-5">
             <div className={`${panel} h-[300px] animate-pulse`} />
@@ -280,7 +280,7 @@ export default function Profile() {
           </div>
         </div>
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
           <Portrait profile={profile} onPick={pickImage} onRemove={removeImage} busy={imageBusy} />
           <div className="min-w-0 space-y-5">
             <DetailsForm key={profile.updated_at} profile={profile} onSaved={saved} />

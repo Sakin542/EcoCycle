@@ -137,7 +137,7 @@ function EditForm({ report, onCancel, onSaved }) {
           className={`${inputClass(errors.description)} min-h-[110px]`}
         />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Priority" id="e-priority" error={errors.priority}>
           <select id="e-priority" value={form.priority} onChange={set('priority')} className={inputClass(errors.priority)}>
             {PRIORITIES.map(([v, l]) => (
@@ -258,7 +258,7 @@ export default function WasteReportDetail() {
       ) : !report ? (
         <div className={`${panel} h-[420px] animate-pulse`} aria-busy="true" aria-label="Loading report" />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-5">
             <header className={`${panel} space-y-4 p-5 sm:p-6`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -274,7 +274,7 @@ export default function WasteReportDetail() {
               <Progress status={report.status} report={report} />
               {report.can.add_evidence && <EvidenceRequest report={report} onSent={setReport} />}
               <p className="whitespace-pre-line leading-relaxed text-ink/80">{report.description}</p>
-              <dl className="grid gap-4 border-t border-ink/10 pt-4 text-sm sm:grid-cols-3">
+              <dl className="grid grid-cols-1 gap-4 border-t border-ink/10 pt-4 text-sm sm:grid-cols-3">
                 <div>
                   <dt className="text-xs text-ink/55">Waste category</dt>
                   <dd className="mt-1 flex items-center gap-2 font-medium text-ink">

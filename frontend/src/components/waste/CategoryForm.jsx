@@ -128,7 +128,7 @@ export default function CategoryForm({ open, category, onClose, onSaved }) {
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           <FormError message={formError} />
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Name" id="cat-name" error={errors.name}>
               <input id="cat-name" value={form.name} onChange={set('name')} required maxLength={100} className={inputClass(errors.name)} />
             </Field>
@@ -210,7 +210,7 @@ export default function CategoryForm({ open, category, onClose, onSaved }) {
             )}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Recyclable" id="cat-recyclable" error={errors.recyclable}>
               <select id="cat-recyclable" value={form.recyclable} onChange={set('recyclable')} className={inputClass(errors.recyclable)}>
                 {RECYCLABLE.map(([v, l]) => (

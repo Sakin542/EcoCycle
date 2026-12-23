@@ -343,7 +343,6 @@ module is built. All are **Verified** endpoints. (`/notifications` was built in 
 | `GET /pickup-requests` | `pickups.create` \| `pickups.view-assigned` \| `pickups.manage` (Resident, Agent, Admin) |
 | `GET /recycling-centers` | `recycling-centers.manage` \| `recycling-center.manage-own` (Admin, Manager) |
 | `GET /recycling-records` | `recycling-records.view` \| `reports.view` (Manager, Admin) |
-| `GET /rewards` | `rewards.view-own` \| `reports.view` (Resident, Admin) |
 | `GET /feedback` | `feedback.create` \| `reports.view` (Resident, Admin) |
 
 ```json
@@ -436,3 +435,78 @@ for your own channel, `403` for anyone else's, and `401` without a token.
 | `notifications.read` | You read one (`ids: [12]`) or all (`ids: null`) in any tab or device | `{ "ids": [12], "unread_count": 3 }` |
 
 `notification.data.path` is the page to open in the React app, when there is one.
+
+## Recycling map
+
+`GET /map/points?lat=&lng=` (Token, active account): active recycling centres (`type: center`) and
+working smart bins (`type: bin`, with `fill_percentage`, `status` and `updated_at`). With `lat` and
+`lng` every place gets `distance_km` and the list is sorted nearest first.
+
+Bin readings are pushed live on the **public** WebSocket channel `recycling-map`, event `bin.updated`:
+`{ "id": "bin-1", "fill_percentage": 88, "status": "active", "updated_at": "…" }`.
+
+## Your rewards, waste and activity
+
+Read-only, Verified, the signed-in user's own data only. Days and months follow Asia/Dhaka.
+
+- `GET /rewards?direction=credit|debit&per_page=` (`rewards.view-own` | `reports.view`): `balance`,
+  `earned_total`, `spent_total`, `pending`, `level` (`name`, `number`, `next_name`, `next_at`,
+  `progress_percent`), `levels`, `by_type` (points per source) and `entries` (the ledger, paginated in
+  `meta.pagination`). Redeeming points is not available yet. This replaced the `501` placeholder.
+- `GET /my-waste?days=7|14|30&per_page=`: `totals` (`collected_kg`, `recycled_kg`, `co2_saved_kg`,
+  `points_earned`), `this_month` (current, previous, `change_percent`), `by_category`, `daily`
+  (`by_category` per day), `monthly` (last 6 months), `co2_factor` and `entries` (each handover).
+  CO₂ is an estimate: recycled kg × `CO2_KG_PER_KG_RECYCLED` (default 1.5).
+- `GET /activity?type=pickup|report|reward&page=&per_page=`: one timeline of the user's pickup steps,
+  waste report updates (with the reason shown to the reporter, never staff notes) and points. Each
+  entry has `type`, `title`, `detail`, `status`, `path` (the page to open) and `at`.
+- `GET /impact` (`impact.view-own` | `reports.view`): `totals` (with `recycling_rate_percent` and
+  `landfill_diverted_kg`), `this_month`, `equivalents` (`tree_years`, `car_km`), `monthly` (6 months),
+  `by_material` (recycled kg and CO₂ per material), `community` (everyone's month: households, kg,
+  CO₂ and `my_share_percent`) and the `factors` used. All CO₂ figures and equivalents are estimates
+  (`CO2_KG_PER_KG_RECYCLED`, `TREE_CO2_KG_PER_YEAR`, `CAR_CO2_KG_PER_KM`).
+- `GET /dashboard` now also returns `impact` (this month vs last month), `rewards` (balance and
+  level) and `upcoming_pickups` (the next three booked pickups).
+
+The general API rate limit is now 240 requests a minute per signed-in user (`API_RATE_LIMIT`).
+
+## Vehicle management (STEP 12)
+
+Full guide: [vehicle-management.md](vehicle-management.md). Amounts in BDT; dates in Asia/Dhaka.
+
+**Read** (`vehicles.view` | `vehicles.manage`), under `/admin/vehicles`:
+`GET /` (search, `vehicle_type`, `status`, `energy_type`, `document_state`, `maintenance_due`, `available_on` +
+`pickup_time_slot_id`, `archived=with|only`, `sort`, `direction`, paginated), `GET /summary`, `GET /collector-options`,
+`GET /{vehicle}` (with `documents`, `next_service`, `current_collector`, `active_work`), `GET /{vehicle}/availability?date=&pickup_time_slot_id=`,
+`GET /{vehicle}/assignments`, `GET /{vehicle}/documents`, `GET /{vehicle}/documents/{document}/download` (short-lived link),
+`GET /{vehicle}/maintenance`, `GET /{vehicle}/fuel-logs`, `GET /{vehicle}/usage-logs`.
+
+**Change** (`vehicles.manage`): `POST /` (multipart with `photo`), `PUT /{vehicle}` (POST + `_method=PUT` with a photo; may return
+`warnings` when capacity drops), `PATCH /{vehicle}/status` (`available` | `in_service`), `PATCH /{vehicle}/archive`, `PATCH /{vehicle}/restore`,
+`PATCH /{vehicle}/retire` (`reason`), `POST /{vehicle}/assign` (`collector_id`, `notes`, `confirm`), `PATCH /{vehicle}/release`,
+`POST /{vehicle}/documents`, `POST /{vehicle}/documents/{document}/renew`, `PATCH /{vehicle}/documents/{document}/archive`,
+`POST /{vehicle}/maintenance`, `PATCH /{vehicle}/maintenance/{record}/start|complete|cancel`,
+`POST /{vehicle}/fuel-logs`, `PATCH /{vehicle}/fuel-logs/{log}/void`, `POST /{vehicle}/usage-logs`, `PATCH /{vehicle}/usage-logs/{log}/end|void`.
+
+**Reports** (`vehicles.reports`): `GET /admin/vehicles/cost-report?from=&to=&vehicle_id=&vehicle_type=&energy_type=` (default: this
+month) and `GET /admin/vehicles/cost-report/csv` (same filters).
+
+**Collector** (`vehicles.log-usage`), own current vehicle only: `GET /collector/vehicle`, `GET /collector/vehicle/logs`,
+`POST /collector/vehicle/fuel-logs`, `PATCH /collector/vehicle/fuel-logs/{log}` (own, within 24 h), `POST /collector/vehicle/trips`,
+`PATCH /collector/vehicle/trips/{log}/end`, `PATCH /collector/vehicle/trips/{log}` (own, within 24 h).
+
+**Please confirm.** Replacing a vehicle's collector, or starting maintenance on a vehicle with upcoming work, answers `409`:
+
+```json
+{ "success": false, "message": "VEH-0002 is with Rahim since 2027-01-04. Confirm to replace.", "requires_confirmation": true,
+  "details": { "current_collector": { "id": 3, "name": "Rahim", "since": "…" }, "collector_current_vehicle": null } }
+```
+
+Send the same request again with `"confirm": true`.
+
+**Changed by STEP 12:** `GET /admin/collection-scheduling/options` and `GET /admin/cleanup-assignments/options` (new optional
+`scheduled_at`) list every vehicle that is not retired, with `available`, `unavailable_reason` and `warnings`. Pickup and cleanup
+assignment refuse unavailable vehicles with the same reason (`422` on `vehicle_id`).
+
+**Live:** `vehicle.changed` (`{ vehicle_id, parts }`) on the private channels `vehicles` (needs `vehicles.view`) and `users.{id}` (the
+vehicle's collector). Rate limits: `vehicle-uploads` (20 a minute, 200 an hour) and `vehicle-exports` (10 a minute).

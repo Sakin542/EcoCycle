@@ -27,7 +27,7 @@ const services = [
 export default function Services() {
   return (
     <section id="services" className="border-y border-ink/5 bg-sage-50/70 py-5">
-      <div className="container-x grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="container-x grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {services.map(({ icon: Icon, title, body }, i) => (
           <div key={title} className="reveal flex" style={{ transitionDelay: `${i * 70}ms` }}>
           <a

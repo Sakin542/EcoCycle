@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { isDemoMode, listNotifications, markAllNotificationsRead, markNotificationRead } from './api'
 import { useAuth } from './auth'
 import { useToast } from './components/ui/Toast'
-import { connectRealtime, realtimeEnabled } from './realtime'
+import { acquireRealtime, realtimeEnabled, releaseRealtime } from './realtime'
 
 // The signed-in user's notifications, kept live over the WebSocket.
 //
@@ -21,6 +21,7 @@ export function NotificationsProvider({ children }) {
   const [unread, setUnread] = useState(0)
   const [status, setStatus] = useState(realtimeEnabled ? 'connecting' : 'off') // connecting | connected | unavailable | off
   const wasConnected = useRef(false)
+  const [echo, setEcho] = useState(null) // shared with other live features (the recycling map)
   const active = Boolean(user && token && !isDemoMode)
 
   const refresh = useCallback(() => {
@@ -45,9 +46,10 @@ export function NotificationsProvider({ children }) {
   // The WebSocket.
   useEffect(() => {
     if (!active || !realtimeEnabled) return undefined
-    const echo = connectRealtime(token)
+    const echo = acquireRealtime(token)
+    setEcho(echo)
     const connection = echo.connector.pusher.connection
-    connection.bind('state_change', ({ current }) => {
+    const onState = ({ current }) => {
       if (current === 'connected') {
         setStatus('connected')
         if (wasConnected.current) refresh() // catch up on anything sent while we were away
@@ -57,7 +59,9 @@ export function NotificationsProvider({ children }) {
       } else {
         setStatus('connecting')
       }
-    })
+    }
+    connection.bind('state_change', onState)
+    if (connection.state === 'connected') onState({ current: 'connected' }) // reused connection
 
     echo
       .private(`users.${user.id}`)
@@ -74,7 +78,10 @@ export function NotificationsProvider({ children }) {
 
     return () => {
       wasConnected.current = false
-      echo.disconnect()
+      setEcho(null)
+      connection.unbind('state_change', onState)
+      echo.leaveChannel(`private-users.${user.id}`)
+      releaseRealtime(echo)
     }
   }, [active, token, user?.id, refresh, toast])
 
@@ -110,8 +117,8 @@ export function NotificationsProvider({ children }) {
     await markAllNotificationsRead().catch(refresh)
   }, [refresh])
 
-  return <NotificationsContext.Provider value={{ items, unread, status, refresh, markRead, markAllRead }}>{children}</NotificationsContext.Provider>
+  return <NotificationsContext.Provider value={{ items, unread, status, echo, refresh, markRead, markAllRead }}>{children}</NotificationsContext.Provider>
 }
 
-const empty = { items: [], unread: 0, status: 'off', refresh: () => {}, markRead: async () => {}, markAllRead: async () => {} }
+const empty = { items: [], unread: 0, status: 'off', echo: null, refresh: () => {}, markRead: async () => {}, markAllRead: async () => {} }
 export const useNotifications = () => useContext(NotificationsContext) ?? empty

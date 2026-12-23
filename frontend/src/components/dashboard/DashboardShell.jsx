@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth'
-import Sidebar from './Sidebar'
+import Sidebar, { DashboardMotto } from './Sidebar'
 import Topbar from './Topbar'
 
 /**
@@ -26,6 +26,7 @@ export default function DashboardShell({ active, children }) {
   return (
     <div className="min-h-screen lg:pl-[255px]">
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} active={active} onNavigate={() => navigate('/dashboard')} />
+      <DashboardMotto />
       <div className="min-w-0">
         <Topbar user={user} onMenu={() => setMenuOpen(true)} onSignOut={onSignOut} />
         <main className="mx-auto max-w-[1280px] p-4 sm:p-6">{children}</main>

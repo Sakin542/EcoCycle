@@ -140,7 +140,7 @@ export default function Addresses() {
       ) : loadError ? (
         <FormError message={`We couldn't load your addresses. ${loadError}`} />
       ) : !addresses ? (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]" aria-busy="true" aria-label="Loading addresses">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]" aria-busy="true" aria-label="Loading addresses">
           <div className="space-y-3">
             {[0, 1].map((i) => (
               <div key={i} className={`${panel} h-[140px] animate-pulse`} />
@@ -160,7 +160,7 @@ export default function Addresses() {
           </button>
         </section>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
           <ul className="space-y-3" aria-label="Saved addresses">
             {addresses.map((a) => (
               <AddressCard

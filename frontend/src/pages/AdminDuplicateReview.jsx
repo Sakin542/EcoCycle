@@ -144,7 +144,7 @@ export default function AdminDuplicateReview() {
             <p className="px-4 py-2 text-xs text-ink/60">Both reported locations. Photos are shown for comparison only; similar photos alone never make two reports duplicates.</p>
           </section>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Side label="Original (earlier)" report={pair.original} tone="text-forest" />
             <Side label="Possible duplicate (newer)" report={pair.duplicate} tone="text-[#8A4B0F]" />
           </div>
@@ -160,7 +160,7 @@ export default function AdminDuplicateReview() {
             {pair.review_notes && <p className="rounded-lg bg-[#FCEFD9] px-3 py-2 text-sm text-[#6E3B08]">{pair.review_notes}</p>}
             {pair.can_review ? (
               <form onSubmit={submit} className="space-y-3">
-                <div className="grid gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   {DECISIONS.filter(([value]) => value !== pair.review_status).map(([value, label, help, tone]) => (
                     <button
                       key={value}

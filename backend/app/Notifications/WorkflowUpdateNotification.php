@@ -44,6 +44,7 @@ class WorkflowUpdateNotification extends Notification implements ShouldQueue
             'label' => match (true) {
                 str_starts_with($this->event, 'collection') || str_starts_with($this->event, 'pickup') || str_starts_with($this->event, 'recurring') => 'Collection update',
                 str_starts_with($this->event, 'cleanup') => 'Cleanup update',
+                str_starts_with($this->event, 'vehicle') => 'Vehicle update',
                 default => 'Waste report update',
             },
             'headline' => $this->headline,

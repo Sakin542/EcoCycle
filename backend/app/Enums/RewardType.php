@@ -13,6 +13,19 @@ enum RewardType: string
     case Redemption = 'redemption';
     case Adjustment = 'adjustment';
 
+    public function label(): string
+    {
+        return match ($this) {
+            self::Collection => 'Pickup collected',
+            self::Recycling => 'Recycling',
+            self::WasteReport => 'Waste report',
+            self::CleanupEvent => 'Cleanup event',
+            self::Referral => 'Referral',
+            self::Redemption => 'Redeemed',
+            self::Adjustment => 'Adjustment',
+        };
+    }
+
     /** @return list<string> */
     public static function values(): array
     {

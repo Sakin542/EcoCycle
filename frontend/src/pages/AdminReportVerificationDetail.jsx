@@ -363,7 +363,7 @@ export default function AdminReportVerificationDetail() {
       ) : !report ? (
         <div className={`${panel} h-[480px] animate-pulse`} aria-busy="true" aria-label="Loading report" />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="space-y-5">
             <header className={`${panel} space-y-4 p-5 sm:p-6`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -380,7 +380,7 @@ export default function AdminReportVerificationDetail() {
                 </div>
               </div>
               <p className="whitespace-pre-line leading-relaxed text-ink/80">{report.description}</p>
-              <dl className="grid gap-4 border-t border-ink/10 pt-4 text-sm sm:grid-cols-4">
+              <dl className="grid grid-cols-1 gap-4 border-t border-ink/10 pt-4 text-sm sm:grid-cols-4">
                 <div>
                   <dt className="text-xs text-ink/55">Waste category</dt>
                   <dd className="mt-1 font-medium text-ink">{report.category?.name ?? 'Not specified'}</dd>

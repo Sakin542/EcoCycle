@@ -36,6 +36,9 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::RecyclingCentersManage,
             PermissionSlug::ReportsView,
             PermissionSlug::DashboardViewSystem,
+            PermissionSlug::VehiclesView,
+            PermissionSlug::VehiclesManage,
+            PermissionSlug::VehiclesReports,
             PermissionSlug::ProfileManage,
         ],
         'recycling_center_manager' => [
@@ -54,6 +57,7 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::EvidenceUpload,
             PermissionSlug::RoutesViewAssigned,
             PermissionSlug::WasteReportsHandle,
+            PermissionSlug::VehiclesLogUsage,
         ],
         'resident' => [
             PermissionSlug::ProfileManage,

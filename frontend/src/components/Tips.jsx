@@ -18,7 +18,7 @@ export default function Tips() {
       </svg>
       <BigLeaf className="absolute bottom-6 left-6 hidden h-20 w-20 animate-sway md:block" />
 
-      <div className="container-x relative grid items-center gap-8 py-10 lg:grid-cols-[1.15fr_2fr]">
+      <div className="container-x relative grid grid-cols-1 items-center gap-8 py-10 lg:grid-cols-[1.15fr_2fr]">
         <div className="reveal md:pl-20">
           <h2 className="font-serif text-3xl text-forest sm:text-[34px]">
             <SplitWords text="Sustainable Living Tips" />

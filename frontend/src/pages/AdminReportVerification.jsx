@@ -185,9 +185,9 @@ export default function AdminReportVerification() {
         </label>
         <div className="flex items-center gap-2 text-xs text-ink/60">
           <label htmlFor="v-from">From</label>
-          <input id="v-from" type="date" value={filters.from} onChange={setFilter('from')} className={`${inputClass()} w-auto`} />
+          <input id="v-from" type="date" value={filters.from} onChange={setFilter('from')} className={`${inputClass()} min-w-0 flex-1 sm:w-auto sm:flex-none`} />
           <label htmlFor="v-to">to</label>
-          <input id="v-to" type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} className={`${inputClass()} w-auto`} />
+          <input id="v-to" type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} className={`${inputClass()} min-w-0 flex-1 sm:w-auto sm:flex-none`} />
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold text-ink/70">
           <input

@@ -91,6 +91,22 @@ After you change a `VITE_*` value, restart `npm run dev`.
 
 Notifications carry `data.path`, the page in the React app to open.
 
+## Live recycling map
+
+The same WebSocket connection also drives the dashboard's recycling map (the small card and
+`/dashboard/recycling-map`):
+
+- Real OpenStreetMap tiles. The places come from `GET /api/v1/map/points`: recycling centres and smart bins.
+- Your position comes from the browser (`watchPosition`) and follows you as you move.
+  Distances and the nearest place are recalculated each time; the map zooms to you and the
+  three nearest places once your position arrives.
+- When a bin sends a reading (`SmartBin::recordReading`), `SmartBinUpdated` goes out on the public
+  channel `recycling-map`, and every open map changes that bin's fill level and colour at once.
+  Colours: green below 70%, amber below 90%, red from 90%.
+- The places are reloaded every 2 minutes in case an update was missed.
+- If location is blocked, the map still shows every place and asks for location access to show distances.
+- "Get Directions" opens OpenStreetMap directions from your position.
+
 ## Code
 
 | File | Role |

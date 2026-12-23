@@ -83,7 +83,7 @@ function ScheduleForm({ initial, addresses, categories, slots, onSaved, onCancel
   return (
     <form onSubmit={submit} className={`${panel} space-y-4 p-5 sm:p-6`} aria-label={initial.id ? 'Edit recurring pickup' : 'New recurring pickup'}>
       <h2 className="font-serif text-2xl text-forest">{initial.id ? 'Edit recurring pickup' : 'New recurring pickup'}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Address" id="rp-address" error={errors.address_id}>
           <select id="rp-address" value={form.address_id} onChange={set('address_id')} className={inputClass(errors.address_id)}>
             <option value="">Choose…</option>
@@ -129,7 +129,7 @@ function ScheduleForm({ initial, addresses, categories, slots, onSaved, onCancel
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="Repeats" id="rp-rec" error={errors.recurrence_type}>
           <select id="rp-rec" value={t} onChange={set('recurrence_type')} className={inputClass(errors.recurrence_type)}>
             {RECURRENCE.map(([v, l]) => (
@@ -172,7 +172,7 @@ function ScheduleForm({ initial, addresses, categories, slots, onSaved, onCancel
         </Field>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Start date" id="rp-start" error={errors.start_date}>
           <input id="rp-start" type="date" min={isoDate(0)} value={form.start_date} onChange={set('start_date')} className={inputClass(errors.start_date)} />
         </Field>
@@ -298,7 +298,7 @@ export default function RecurringPickups() {
           ) : schedules.length === 0 ? (
             <p className={`${panel} p-8 text-center text-sm text-ink/65`}>No recurring pickups yet.</p>
           ) : (
-            <ul className="grid gap-4 md:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {schedules.map((s) => (
                 <li key={s.id} className={`${panel} space-y-3 p-5`}>
                   <div className="flex items-start justify-between gap-2">

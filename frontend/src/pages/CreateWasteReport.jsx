@@ -245,7 +245,7 @@ export default function CreateWasteReport() {
             Check your report
           </h2>
           <p className="mt-1 text-sm text-ink/60">Nothing has been sent yet.</p>
-          <dl className="mt-5 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+          <dl className="mt-5 grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
             {[
               ['Type', typeLabel(form.report_type)],
               ['Waste category', category?.name ?? 'Not sure'],
@@ -284,7 +284,7 @@ export default function CreateWasteReport() {
           <Section title="What’s the problem?">
             <fieldset>
               <legend className="text-sm font-semibold text-ink">Report type</legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {REPORT_TYPES.map(([value, label, hint]) => (
                   <label
                     key={value}
@@ -415,7 +415,7 @@ export default function CreateWasteReport() {
               </p>
             )}
             <LocationPicker value={point} onChange={placePoint} height={320} />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Latitude" id="r-lat" error={errors.latitude}>
                 <input
                   id="r-lat"
@@ -459,7 +459,7 @@ export default function CreateWasteReport() {
           >
             <fieldset>
               <legend className="sr-only">Priority</legend>
-              <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {PRIORITIES.map(([value, label, hint]) => (
                   <label
                     key={value}
@@ -474,7 +474,7 @@ export default function CreateWasteReport() {
                 ))}
               </div>
             </fieldset>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
                 label={isDumping ? 'When did you see it?' : 'When did you see it? (optional)'}
                 id="r-observed"

@@ -13,6 +13,8 @@ servers:
 tags:
   - name: Health
   - name: Auth
+  - name: Vehicles
+    description: Vehicle management (STEP 12). Full list in API.md; guide in vehicle-management.md.
 security:
   - bearerAuth: []
 
@@ -193,6 +195,119 @@ paths:
               schema: { $ref: '#/components/schemas/Envelope' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /admin/vehicles:
+    get:
+      tags: [Vehicles]
+      summary: List vehicles (vehicles.view)
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: vehicle_type, in: query, schema: { type: string, enum: [van, truck, pickup, rickshaw_van, electric_cart] } }
+        - { name: status, in: query, schema: { type: string, enum: [available, in_service, maintenance, retired] } }
+        - { name: energy_type, in: query, schema: { type: string, enum: [diesel, petrol, cng, lpg, electric, manual] } }
+        - { name: document_state, in: query, schema: { type: string, enum: [valid, expiring_soon, expired, missing] } }
+        - { name: maintenance_due, in: query, schema: { type: boolean } }
+        - { name: available_on, in: query, schema: { type: string, format: date } }
+        - { name: pickup_time_slot_id, in: query, schema: { type: integer } }
+        - { name: archived, in: query, schema: { type: string, enum: [with, only] } }
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: per_page, in: query, schema: { type: integer, maximum: 100 } }
+      responses:
+        '200': { description: Paginated vehicles, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: Missing permission }
+    post:
+      tags: [Vehicles]
+      summary: Register a vehicle (vehicles.manage); code generated when empty
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [registration_number, vehicle_type, capacity]
+              properties:
+                vehicle_code: { type: string }
+                registration_number: { type: string }
+                vehicle_type: { type: string }
+                energy_type: { type: string }
+                capacity: { type: number, exclusiveMinimum: 0, description: kg }
+                photo: { type: string, format: binary }
+      responses:
+        '201': { description: Registered }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /admin/vehicles/summary:
+    get:
+      tags: [Vehicles]
+      summary: Counts for the summary cards
+      responses: { '200': { description: 'total, available, in_service, maintenance, documents_expiring_soon, documents_expired' } }
+  /admin/vehicles/cost-report:
+    get:
+      tags: [Vehicles]
+      summary: Cost per km (vehicles.reports); defaults to this month in Asia/Dhaka
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: vehicle_id, in: query, schema: { type: integer } }
+        - { name: vehicle_type, in: query, schema: { type: string } }
+        - { name: energy_type, in: query, schema: { type: string } }
+      responses: { '200': { description: 'period, fleet, vehicles (distance, costs, cost per km or a reason), monthly' } }
+  /admin/vehicles/cost-report/csv:
+    get:
+      tags: [Vehicles]
+      summary: The same report as CSV (formula-safe)
+      responses: { '200': { description: CSV file, content: { text/csv: {} } }, '429': { $ref: '#/components/responses/TooManyRequests' } }
+  /admin/vehicles/{vehicle}:
+    parameters: [{ name: vehicle, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Vehicles]
+      summary: One vehicle with papers, next service, current collector and active work
+      responses: { '200': { description: Vehicle }, '404': { description: Not found } }
+    put:
+      tags: [Vehicles]
+      summary: Update details (may return capacity warnings)
+      responses: { '200': { description: Updated }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/vehicles/{vehicle}/assign:
+    parameters: [{ name: vehicle, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Vehicles]
+      summary: Hand the vehicle to a verified collector
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [collector_id]
+              properties:
+                collector_id: { type: integer }
+                notes: { type: string }
+                confirm: { type: boolean, description: Required to replace the current collector }
+      responses:
+        '200': { description: Assigned }
+        '409': { description: 'requires_confirmation: true, with details of who has it' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /admin/vehicles/{vehicle}/availability:
+    parameters: [{ name: vehicle, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Vehicles]
+      summary: Can the vehicle be used on a date and slot? (same answer as the assignment forms)
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { name: pickup_time_slot_id, in: query, schema: { type: integer } }
+      responses: { '200': { description: 'available, reasons, warnings, conflicts' } }
+  /collector/vehicle:
+    get:
+      tags: [Vehicles]
+      summary: The signed-in collector's current vehicle (vehicles.log-usage)
+      responses: { '200': { description: 'vehicle (no costs) and open_trip, or vehicle null with a message' } }
+  /collector/vehicle/fuel-logs:
+    post:
+      tags: [Vehicles]
+      summary: Add a fuel log for my current vehicle (total cost is set by the server)
+      responses: { '201': { description: Saved }, '404': { description: No vehicle assigned }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /collector/vehicle/trips:
+    post:
+      tags: [Vehicles]
+      summary: Start a trip with my current vehicle
+      responses: { '201': { description: Started }, '409': { description: A trip is already in progress } }
 
 components:
   securitySchemes:

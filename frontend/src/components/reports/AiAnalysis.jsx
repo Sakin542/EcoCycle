@@ -267,7 +267,7 @@ export function AiPhotos({ images }) {
           Show detected items
         </label>
       )}
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {images.map((img, n) => (
           <li key={img.id}>
             <figure className="overflow-hidden rounded-xl ring-1 ring-ink/10">

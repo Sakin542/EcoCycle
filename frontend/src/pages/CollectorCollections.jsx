@@ -100,7 +100,7 @@ function ProfileBar({ profile, onSaved }) {
             e.preventDefault()
             save({ emergency_contact_name: form.emergency_contact_name || null, emergency_contact_phone: form.emergency_contact_phone || null }, 'Emergency contact saved')
           }}
-          className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+          className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]"
         >
           <input value={form.emergency_contact_name} onChange={(e) => setForm((f) => ({ ...f, emergency_contact_name: e.target.value }))} placeholder="Name" aria-label="Emergency contact name" className={inputClass()} />
           <input value={form.emergency_contact_phone} onChange={(e) => setForm((f) => ({ ...f, emergency_contact_phone: e.target.value }))} placeholder="Phone" aria-label="Emergency contact phone" className={inputClass()} />
@@ -192,7 +192,7 @@ function CompleteForm({ run, resubmit, onDone, onCancel }) {
   return (
     <form onSubmit={submit} className="space-y-3 rounded-xl bg-white/70 p-4 ring-1 ring-ink/10" aria-label={resubmit ? 'Send a new proof' : 'Record the collection'}>
       <p className="text-sm font-semibold text-forest">{resubmit ? 'Send a new proof' : 'Record the collection'}</p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="text-xs font-semibold text-ink/70">
           Weight collected (kg) *
           <input type="number" inputMode="decimal" min="0.1" step="0.1" required value={weight} onChange={(e) => setWeight(e.target.value)} className={`${inputClass()} mt-1`} />
@@ -286,7 +286,7 @@ function Task({ run, onChanged }) {
           <Badge status={run.status} label={run.status_label} />
         </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
         <div className="space-y-3 text-sm">
           <p>
             <span className="font-semibold">{r?.address?.formatted_address}</span>

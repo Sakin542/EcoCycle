@@ -1147,3 +1147,22 @@
   isolation: isolate;
   z-index: 0;
 }
+
+/* No sideways scrolling on any page. Each layout is fixed to fit its screen; this is the
+   safety net. `clip` (not `hidden`) keeps sticky headers working. */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Date inputs have a large built-in minimum width; let them shrink on phones. */
+input[type='date'] {
+  min-width: 0;
+}
+
+/* Sideways-scrolling boxes (wide tables) keep their absolutely positioned children, such
+   as screen-reader-only labels, inside them. Without this those children escape the box
+   and widen the whole page on phones. */
+.overflow-x-auto {
+  position: relative;
+}

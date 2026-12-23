@@ -87,9 +87,9 @@ export default function CollectionHistory() {
         <input value={filters.area} onChange={setFilter('area')} placeholder="Area" aria-label="Area" className={`${inputClass()} lg:w-36`} />
         <div className="flex items-center gap-2 text-xs text-ink/60">
           <label htmlFor="h-from">From</label>
-          <input id="h-from" type="date" value={filters.from} onChange={setFilter('from')} className={`${inputClass()} sm:w-auto`} />
+          <input id="h-from" type="date" value={filters.from} onChange={setFilter('from')} className={`${inputClass()} min-w-0 flex-1 sm:w-auto sm:flex-none`} />
           <label htmlFor="h-to">to</label>
-          <input id="h-to" type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} className={`${inputClass()} sm:w-auto`} />
+          <input id="h-to" type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} className={`${inputClass()} min-w-0 flex-1 sm:w-auto sm:flex-none`} />
         </div>
       </div>
 

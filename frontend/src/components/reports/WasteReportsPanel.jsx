@@ -48,7 +48,7 @@ export default function WasteReportsPanel({ className = '' }) {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
         <dl className="grid grid-cols-3 gap-2 md:grid-cols-1">
           {COUNTS.map(([label, count]) => (
             <div key={label} className="rounded-xl bg-sage-100/60 px-3 py-2">

@@ -99,8 +99,9 @@ function AssignForm({ request, onDone }) {
         <select value={vehicle} onChange={(e) => setVehicle(e.target.value)} className={`${inputClass()} mt-1`}>
           <option value="">No vehicle</option>
           {vehicles.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.vehicle_code} · {v.vehicle_type} · {v.capacity} kg
+            // STEP 12: unavailable vehicles stay visible, disabled, with the reason.
+            <option key={v.id} value={v.id} disabled={v.available === false && String(v.id) !== vehicle}>
+              {v.vehicle_code} · {v.vehicle_type} · {v.capacity} kg{v.available === false ? ` — ${v.unavailable_reason}` : v.warnings?.length ? ` (! ${v.warnings[0]})` : ''}
             </option>
           ))}
         </select>
@@ -146,7 +147,7 @@ function ProofBlock({ request, run, onDone }) {
   const check = run.proof_check
   return (
     <Block title="Proof of collection">
-      <div className="grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
         {run.proof_image_url ? (
           <a href={run.proof_image_url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl ring-1 ring-ink/10">
             <img src={run.proof_image_url} alt="Proof photo sent by the collector" className="h-48 w-full object-cover" />
@@ -178,7 +179,7 @@ function ProofBlock({ request, run, onDone }) {
         </div>
       </div>
       {check?.status === 'pending' && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Action label="Proof is valid" onSubmit={async () => onDone(await adminVerifyProof(request.id, 'verified', note), 'Proof verified')}>
             <p className="text-xs text-ink/65">The weight and photo match the pickup.</p>
           </Action>
@@ -261,7 +262,7 @@ export default function CollectionDrawer({ requestId, onClose, onChanged }) {
               </div>
             </header>
 
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               {[
                 ['Resident', r.resident ? `${r.resident.name}${r.resident.phone ? ` · ${r.resident.phone}` : ''}` : '—'],
                 ['Address', r.address?.formatted_address],
@@ -281,7 +282,7 @@ export default function CollectionDrawer({ requestId, onClose, onChanged }) {
 
             {r.status === 'pending' && (
               <Block title="Approval">
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Action label="Approve" onSubmit={async () => done(await adminApproveCollection(r.id), 'Approved')}>
                     <p className="text-xs text-ink/65">Accept the request as booked. You can then schedule and assign it.</p>
                   </Action>

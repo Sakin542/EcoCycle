@@ -156,9 +156,9 @@ export default function WasteReports() {
         </select>
         <div className="flex items-center gap-2 text-xs text-ink/60">
           <label htmlFor="f-from">From</label>
-          <input id="f-from" type="date" value={filters.from} onChange={setFilter('from')} className={`${inputClass()} w-auto`} />
+          <input id="f-from" type="date" value={filters.from} onChange={setFilter('from')} className={`${inputClass()} min-w-0 flex-1 sm:w-auto sm:flex-none`} />
           <label htmlFor="f-to">to</label>
-          <input id="f-to" type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} className={`${inputClass()} w-auto`} />
+          <input id="f-to" type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} className={`${inputClass()} min-w-0 flex-1 sm:w-auto sm:flex-none`} />
         </div>
       </div>
 

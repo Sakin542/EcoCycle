@@ -26,9 +26,8 @@ export const setUnauthorizedHandler = (fn) => {
 // `withMeta` resolves to { data, meta } instead of data alone (lists with counts).
 async function request(method, path, body, { withMeta = false } = {}) {
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData
-  let res
-  try {
-    res = await fetch(`${API_URL}${path}`, {
+  const send = () =>
+    fetch(`${API_URL}${path}`, {
       method,
       headers: {
         Accept: 'application/json',
@@ -38,8 +37,23 @@ async function request(method, path, body, { withMeta = false } = {}) {
       },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
+  let res
+  try {
+    res = await send()
   } catch {
-    throw new Error("We couldn't reach the EcoCycle server. Please check your connection and try again.")
+    // A dropped connection (server restarting, busy dev server, flaky network). Reading is
+    // safe to repeat, so GETs try twice more after a short pause; writes are never resent.
+    if (method !== 'GET') throw new Error("We couldn't reach the EcoCycle server. Please check your connection and try again.")
+    for (const wait of [700, 2000]) {
+      await new Promise((r) => setTimeout(r, wait))
+      try {
+        res = await send()
+        break
+      } catch {
+        /* try again */
+      }
+    }
+    if (!res) throw new Error("We couldn't reach the EcoCycle server. Please check your connection and try again.")
   }
 
   const payload = await res.json().catch(() => ({}))
@@ -51,6 +65,9 @@ async function request(method, path, body, { withMeta = false } = {}) {
       res.status === 429 ? 'Too many attempts. Please wait a minute and try again.' : payload.message || 'Something went wrong. Please try again.'
     )
     err.status = res.status
+    // 409 "please confirm" answers (STEP 12): show the details, then resend with confirm = true.
+    err.requiresConfirmation = !!payload.requires_confirmation
+    err.details = payload.details ?? null
     err.fields = Object.fromEntries(Object.entries(payload.errors || {}).map(([k, v]) => [k, v[0]]))
     throw err
   }
@@ -288,7 +305,8 @@ export function submitAdditionalEvidence(id, information, images = []) {
 // Staff (needs cleanups.manage).
 export const adminCleanupAssignments = (params) => request('GET', `/admin/cleanup-assignments${query(params)}`, undefined, { withMeta: true })
 /** Resolves to { reports, collectors, vehicles } for the assignment form. */
-export const adminCleanupOptions = () => request('GET', '/admin/cleanup-assignments/options')
+/** `scheduled_at` (ISO) makes each vehicle say if it is free then (STEP 12). */
+export const adminCleanupOptions = (params) => request('GET', `/admin/cleanup-assignments/options${query(params)}`)
 export const adminGetCleanup = (id) => request('GET', `/admin/cleanup-assignments/${id}`)
 /** `fields`: { waste_report_id, collector_id?, vehicle_id?, scheduled_at?, priority?, instructions? }. */
 export const adminCreateCleanup = (fields) => request('POST', '/admin/cleanup-assignments', fields)
@@ -412,6 +430,93 @@ export function completeCollectorPickup(id, fields, photo) {
   form.append('photo', photo)
   return request('POST', `/collector/collections/${id}/complete`, form)
 }
+
+// --- Vehicles (STEP 12) --------------------------------------------------------
+
+/** Send `fields` as multipart when a file is attached (PUT is sent as POST + _method). */
+function withFiles(method, path, fields, files = {}) {
+  const attached = Object.entries(files).filter(([, f]) => f)
+  if (!attached.length) return request(method, path, fields)
+  const form = new FormData()
+  if (method !== 'POST') form.append('_method', method)
+  Object.entries(fields).forEach(([k, v]) => v != null && v !== '' && form.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : v))
+  attached.forEach(([k, f]) => form.append(k, f))
+  return request('POST', path, form)
+}
+
+export const adminVehicles = (params) => request('GET', `/admin/vehicles${query(params)}`, undefined, { withMeta: true })
+export const adminVehicleSummary = () => request('GET', '/admin/vehicles/summary')
+export const adminVehicleCollectorOptions = () => request('GET', '/admin/vehicles/collector-options')
+export const adminVehicle = (id) => request('GET', `/admin/vehicles/${id}`)
+export const adminCreateVehicle = (fields, photo) => withFiles('POST', '/admin/vehicles', fields, { photo })
+export const adminUpdateVehicle = (id, fields, photo) => withFiles('PUT', `/admin/vehicles/${id}`, fields, { photo })
+export const adminVehicleStatus = (id, status) => request('PATCH', `/admin/vehicles/${id}/status`, { status })
+export const adminArchiveVehicle = (id) => request('PATCH', `/admin/vehicles/${id}/archive`)
+export const adminRestoreVehicle = (id) => request('PATCH', `/admin/vehicles/${id}/restore`)
+export const adminRetireVehicle = (id, reason) => request('PATCH', `/admin/vehicles/${id}/retire`, { reason })
+export const adminVehicleAvailability = (id, params) => request('GET', `/admin/vehicles/${id}/availability${query(params)}`)
+/** 409 with `requires_confirmation` when someone else has it: call again with confirm = true. */
+export const adminAssignVehicle = (id, collectorId, notes, confirm = false) => request('POST', `/admin/vehicles/${id}/assign`, { collector_id: collectorId, notes: notes || null, confirm })
+export const adminReleaseVehicle = (id, notes) => request('PATCH', `/admin/vehicles/${id}/release`, { notes: notes || null })
+export const adminVehicleAssignments = (id) => request('GET', `/admin/vehicles/${id}/assignments`)
+export const adminVehicleDocuments = (id) => request('GET', `/admin/vehicles/${id}/documents`)
+export const adminAddVehicleDocument = (id, fields, file) => withFiles('POST', `/admin/vehicles/${id}/documents`, fields, { file })
+export const adminRenewVehicleDocument = (id, docId, fields, file) => withFiles('POST', `/admin/vehicles/${id}/documents/${docId}/renew`, fields, { file })
+export const adminArchiveVehicleDocument = (id, docId) => request('PATCH', `/admin/vehicles/${id}/documents/${docId}/archive`)
+export const adminVehicleDocumentLink = (id, docId) => request('GET', `/admin/vehicles/${id}/documents/${docId}/download`)
+export const adminVehicleMaintenance = (id, params) => request('GET', `/admin/vehicles/${id}/maintenance${query(params)}`, undefined, { withMeta: true })
+export const adminAddMaintenance = (id, fields) => request('POST', `/admin/vehicles/${id}/maintenance`, fields)
+export const adminStartMaintenance = (id, recordId, confirm = false) => request('PATCH', `/admin/vehicles/${id}/maintenance/${recordId}/start`, { confirm })
+export const adminCompleteMaintenance = (id, recordId, fields) => request('PATCH', `/admin/vehicles/${id}/maintenance/${recordId}/complete`, fields)
+export const adminCancelMaintenance = (id, recordId) => request('PATCH', `/admin/vehicles/${id}/maintenance/${recordId}/cancel`)
+export const adminVehicleFuelLogs = (id, params) => request('GET', `/admin/vehicles/${id}/fuel-logs${query(params)}`, undefined, { withMeta: true })
+export const adminAddFuelLog = (id, fields, receipt) => withFiles('POST', `/admin/vehicles/${id}/fuel-logs`, fields, { receipt })
+export const adminVoidFuelLog = (id, logId, reason) => request('PATCH', `/admin/vehicles/${id}/fuel-logs/${logId}/void`, { reason })
+export const adminVehicleUsageLogs = (id, params) => request('GET', `/admin/vehicles/${id}/usage-logs${query(params)}`, undefined, { withMeta: true })
+export const adminAddUsageLog = (id, fields) => request('POST', `/admin/vehicles/${id}/usage-logs`, fields)
+export const adminEndUsageLog = (id, logId, fields) => request('PATCH', `/admin/vehicles/${id}/usage-logs/${logId}/end`, fields)
+export const adminVoidUsageLog = (id, logId, reason) => request('PATCH', `/admin/vehicles/${id}/usage-logs/${logId}/void`, { reason })
+export const adminVehicleCostReport = (params) => request('GET', `/admin/vehicles/cost-report${query(params)}`)
+
+/** Downloads the cost report CSV with the signed-in token. */
+export async function downloadVehicleCostCsv(params) {
+  const res = await fetch(`${API_URL}/admin/vehicles/cost-report/csv${query(params)}`, { headers: { Accept: 'text/csv', Authorization: `Bearer ${accessToken}` } })
+  if (!res.ok) throw new Error(res.status === 429 ? 'Too many downloads. Please wait a minute.' : 'The CSV could not be created.')
+  const blob = await res.blob()
+  const name = (res.headers.get('content-disposition') || '').match(/filename="?([^";]+)"?/)?.[1] || 'vehicle-cost-report.csv'
+  const url = URL.createObjectURL(blob)
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+// The collector's own vehicle.
+export const myVehicle = () => request('GET', '/collector/vehicle')
+export const myVehicleLogs = () => request('GET', '/collector/vehicle/logs')
+export const addMyFuelLog = (fields, receipt) => withFiles('POST', '/collector/vehicle/fuel-logs', fields, { receipt })
+export const correctMyFuelLog = (logId, fields) => request('PATCH', `/collector/vehicle/fuel-logs/${logId}`, fields)
+export const startMyTrip = (fields) => request('POST', '/collector/vehicle/trips', fields)
+export const endMyTrip = (logId, fields) => request('PATCH', `/collector/vehicle/trips/${logId}/end`, fields)
+
+// --- My dashboard pages (own data) ---------------------------------------------
+
+/** Points balance, level, where points came from, and the ledger. Resolves to { data, meta }. */
+export const myRewards = (params) => request('GET', `/rewards${query(params)}`, undefined, { withMeta: true })
+/** Waste handed over: totals, by category, per day (`days` 7|14|30), per month, entries. Resolves to { data, meta }. */
+export const myWaste = (params) => request('GET', `/my-waste${query(params)}`, undefined, { withMeta: true })
+/** Activity timeline. `type`: pickup | report | reward. Resolves to { data, meta }. */
+export const myActivity = (params) => request('GET', `/activity${query(params)}`, undefined, { withMeta: true })
+/** Environmental impact: totals, equivalents, monthly trend, by material, community month. */
+export const myImpact = () => request('GET', '/impact')
+/** Dashboard figures: this month's impact, points and level, next pickups. */
+export const dashboardSummary = () => request('GET', '/dashboard')
+
+// --- Recycling map -----------------------------------------------------------
+
+/** Recycling centres and smart bins (collection points). Bin fill levels then change live over the WebSocket. */
+export const mapPoints = () => request('GET', '/map/points')
 
 // --- Notifications -----------------------------------------------------------
 
