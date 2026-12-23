@@ -157,3 +157,51 @@ export function getBangladeshLocations() {
 /** Suggested address for a map point (server-side OpenStreetMap lookup). */
 export const reverseGeocode = (lat, lng) =>
   request('GET', `/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`)
+
+// --- Waste catalogue (STEP 07) ----------------------------------------------
+
+const query = (params = {}) => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''))
+  return q.toString() ? `?${q}` : ''
+}
+
+/** Public lists resolve to { data, meta: { pagination } }. */
+export const listWasteCategories = (params) => request('GET', `/waste-categories${query(params)}`, undefined, { withMeta: true })
+export const getWasteCategory = (slug) => request('GET', `/waste-categories/${encodeURIComponent(slug)}`)
+export const listCategoryItems = (slug, params) =>
+  request('GET', `/waste-categories/${encodeURIComponent(slug)}/items${query(params)}`, undefined, { withMeta: true })
+
+// Admin (needs waste-categories.manage). `image` is a File, sent as multipart
+// with _method=PUT on updates because PHP only parses multipart on POST.
+function catalogueBody(fields, { image = null, removeImage = false, update = false } = {}) {
+  if (!image) return removeImage ? { ...fields, remove_image: true } : fields
+  const form = new FormData()
+  if (update) form.append('_method', 'PUT')
+  Object.entries(fields).forEach(([k, v]) => {
+    if (v === undefined) return
+    form.append(k, v === null ? '' : typeof v === 'boolean' ? (v ? '1' : '0') : v)
+  })
+  form.append('image', image)
+  return form
+}
+
+export const adminListCategories = (params) => request('GET', `/admin/waste-categories${query(params)}`, undefined, { withMeta: true })
+export const adminCreateCategory = (fields, opts) => request('POST', '/admin/waste-categories', catalogueBody(fields, opts))
+export const adminUpdateCategory = (id, fields, opts = {}) =>
+  opts.image
+    ? request('POST', `/admin/waste-categories/${id}`, catalogueBody(fields, { ...opts, update: true }))
+    : request('PUT', `/admin/waste-categories/${id}`, catalogueBody(fields, opts))
+export const adminSetCategoryStatus = (id, status) => request('PATCH', `/admin/waste-categories/${id}/status`, { status })
+/** Archives; resolves to { data: null, meta: { history } }. */
+export const adminArchiveCategory = (id) => request('DELETE', `/admin/waste-categories/${id}`, undefined, { withMeta: true })
+export const adminRestoreCategory = (id) => request('PATCH', `/admin/waste-categories/${id}/restore`)
+
+export const adminListItems = (params) => request('GET', `/admin/waste-items${query(params)}`, undefined, { withMeta: true })
+export const adminCreateItem = (fields, opts) => request('POST', '/admin/waste-items', catalogueBody(fields, opts))
+export const adminUpdateItem = (id, fields, opts = {}) =>
+  opts.image
+    ? request('POST', `/admin/waste-items/${id}`, catalogueBody(fields, { ...opts, update: true }))
+    : request('PUT', `/admin/waste-items/${id}`, catalogueBody(fields, opts))
+export const adminSetItemStatus = (id, status) => request('PATCH', `/admin/waste-items/${id}/status`, { status })
+export const adminArchiveItem = (id) => request('DELETE', `/admin/waste-items/${id}`)
+export const adminRestoreItem = (id) => request('PATCH', `/admin/waste-items/${id}/restore`)

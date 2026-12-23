@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\API\AddressController;
+use App\Http\Controllers\API\Admin\WasteCategoryManagementController;
+use App\Http\Controllers\API\Admin\WasteItemManagementController;
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\CollectionAgentController;
 use App\Http\Controllers\API\DashboardController;
@@ -19,6 +21,7 @@ use App\Http\Controllers\API\RoleController;
 use App\Http\Controllers\API\TokenController;
 use App\Http\Controllers\API\UserController;
 use App\Http\Controllers\API\WasteCategoryController;
+use App\Http\Controllers\API\WasteItemController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -39,6 +42,13 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
 
     // Public reference data for address forms (divisions › districts › upazilas).
     Route::get('/locations/bangladesh', [LocationController::class, 'bangladesh'])->name('locations.bangladesh');
+
+    // Public waste catalogue (STEP 07): active categories by slug, and their active items.
+    Route::get('/waste-categories', [WasteCategoryController::class, 'index'])->name('waste-categories.index');
+    Route::get('/waste-categories/{slug}', [WasteCategoryController::class, 'show'])->name('waste-categories.show');
+    Route::get('/waste-categories/{slug}/items', [WasteCategoryController::class, 'items'])->name('waste-categories.items');
+    Route::get('/waste-items', [WasteItemController::class, 'index'])->name('waste-items.index');
+    Route::get('/waste-items/{id}', [WasteItemController::class, 'show'])->whereNumber('id')->name('waste-items.show');
 
     // --- Authentication (public) -------------------------------------------
     Route::prefix('auth')->name('auth.')->group(function () {
@@ -83,8 +93,6 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:auth')->name('profile.password');
 
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-        Route::get('/waste-categories', [WasteCategoryController::class, 'index'])->name('waste-categories.index');
-        Route::get('/waste-categories/{waste_category}', [WasteCategoryController::class, 'show'])->name('waste-categories.show');
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     });
 
@@ -103,10 +111,29 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::patch('/users/{user}', [UserController::class, 'update'])->middleware('permission:users.manage')->name('users.update');
         Route::put('/users/{user}/roles', [UserController::class, 'assignRoles'])->middleware('permission:roles.assign')->name('users.roles');
 
-        Route::middleware('permission:waste-categories.manage')->group(function () {
-            Route::post('/waste-categories', [WasteCategoryController::class, 'store'])->name('waste-categories.store');
-            Route::patch('/waste-categories/{waste_category}', [WasteCategoryController::class, 'update'])->name('waste-categories.update');
-            Route::delete('/waste-categories/{waste_category}', [WasteCategoryController::class, 'destroy'])->name('waste-categories.destroy');
+        // Waste catalogue management (STEP 07). "Delete" archives; nothing is hard deleted.
+        // Image uploads: POST with _method=PUT (multipart).
+        Route::prefix('admin')->name('admin.')->middleware('permission:waste-categories.manage')->group(function () {
+            Route::get('/waste-categories', [WasteCategoryManagementController::class, 'index'])->name('waste-categories.index');
+            Route::post('/waste-categories', [WasteCategoryManagementController::class, 'store'])->name('waste-categories.store');
+            Route::get('/waste-categories/{waste_category}', [WasteCategoryManagementController::class, 'show'])
+                ->whereNumber('waste_category')->withTrashed()->name('waste-categories.show');
+            Route::put('/waste-categories/{waste_category}', [WasteCategoryManagementController::class, 'update'])
+                ->whereNumber('waste_category')->name('waste-categories.update');
+            Route::patch('/waste-categories/{waste_category}/status', [WasteCategoryManagementController::class, 'status'])
+                ->whereNumber('waste_category')->name('waste-categories.status');
+            Route::delete('/waste-categories/{waste_category}', [WasteCategoryManagementController::class, 'destroy'])
+                ->whereNumber('waste_category')->name('waste-categories.destroy');
+            Route::patch('/waste-categories/{waste_category}/restore', [WasteCategoryManagementController::class, 'restore'])
+                ->whereNumber('waste_category')->withTrashed()->name('waste-categories.restore');
+
+            Route::get('/waste-items', [WasteItemManagementController::class, 'index'])->name('waste-items.index');
+            Route::post('/waste-items', [WasteItemManagementController::class, 'store'])->name('waste-items.store');
+            Route::put('/waste-items/{waste_item}', [WasteItemManagementController::class, 'update'])->whereNumber('waste_item')->name('waste-items.update');
+            Route::patch('/waste-items/{waste_item}/status', [WasteItemManagementController::class, 'status'])->whereNumber('waste_item')->name('waste-items.status');
+            Route::delete('/waste-items/{waste_item}', [WasteItemManagementController::class, 'destroy'])->whereNumber('waste_item')->name('waste-items.destroy');
+            Route::patch('/waste-items/{waste_item}/restore', [WasteItemManagementController::class, 'restore'])
+                ->whereNumber('waste_item')->withTrashed()->name('waste-items.restore');
         });
 
         // Planned modules: gated by role permissions now, answer 501 until built.

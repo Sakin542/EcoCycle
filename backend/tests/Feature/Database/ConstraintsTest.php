@@ -74,7 +74,7 @@ class ConstraintsTest extends TestCase
 
         DB::table('waste_items')->insert([
             'waste_category_id' => 999999, 'name' => 'Orphan', 'unit' => 'kg', 'estimated_price' => 0,
-            'is_recyclable' => true, 'is_active' => true,
+            'slug' => 'orphan', 'is_recyclable' => true, 'status' => 'active',
         ]);
     }
 

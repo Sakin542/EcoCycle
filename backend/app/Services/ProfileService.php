@@ -5,10 +5,8 @@ namespace App\Services;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
-use Throwable;
 
 /**
  * The signed-in user's own profile. Role, permissions, status and email are
@@ -17,19 +15,18 @@ use Throwable;
  */
 class ProfileService
 {
-    public const DISK = 'public';
+    public const DISK = PublicImageStorage::DISK;
 
     public const IMAGE_DIR = 'profile-images';
+
+    public function __construct(private readonly PublicImageStorage $images) {}
 
     /**
      * @param  array{name?: string, phone?: string}  $data
      */
     public function update(User $user, array $data, ?UploadedFile $image = null, bool $removeImage = false): User
     {
-        $oldPath = $user->profile_image_path;
-        $newPath = $image ? $this->storeImage($image) : null;
-
-        try {
+        $this->images->replace($image, $removeImage, $user->profile_image_path, self::IMAGE_DIR, function (?string $newPath) use ($user, $data, $removeImage) {
             DB::transaction(function () use ($user, $data, $newPath, $removeImage) {
                 $user->fill(array_intersect_key($data, array_flip(['name', 'phone'])));
 
@@ -41,18 +38,7 @@ class ProfileService
 
                 $user->save();
             });
-        } catch (Throwable $e) {
-            // The database was not updated: don't leave the new file orphaned.
-            if ($newPath !== null) {
-                Storage::disk(self::DISK)->delete($newPath);
-            }
-            throw $e;
-        }
-
-        // Only after the database points at the new image is the old one removed.
-        if ($oldPath !== null && ($newPath !== null || $removeImage)) {
-            Storage::disk(self::DISK)->delete($oldPath);
-        }
+        });
 
         return $user->refresh()->load(['roles.permissions', 'addresses']);
     }
@@ -72,18 +58,6 @@ class ProfileService
 
     public function imageUrl(?string $path): ?string
     {
-        return $path ? Storage::disk(self::DISK)->url($path) : null;
-    }
-
-    /** Random file name (never the client's), extension from the detected MIME type. */
-    private function storeImage(UploadedFile $image): string
-    {
-        $extension = match ($image->getMimeType()) {
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-            default => 'jpg',
-        };
-
-        return $image->storeAs(self::IMAGE_DIR, Str::uuid()->toString().'.'.$extension, self::DISK);
+        return $this->images->url($path);
     }
 }

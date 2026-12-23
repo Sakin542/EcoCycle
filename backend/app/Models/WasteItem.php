@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CatalogStatus;
 use App\Enums\WasteUnit;
 use Database\Factories\WasteItemFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,20 +12,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/** A specific item within a category (PET bottle, newspaper, ...) with a guide price. */
+/** A specific item within a category (PET bottle, newspaper, ...) with an optional guide price. */
 class WasteItem extends Model
 {
     /** @use HasFactory<WasteItemFactory> */
     use HasFactory, SoftDeletes;
 
+    /** image_path and status change through WasteItemService. */
     protected $fillable = [
         'waste_category_id',
         'name',
+        'slug',
         'description',
         'unit',
         'estimated_price',
         'is_recyclable',
-        'is_active',
+    ];
+
+    protected $attributes = [
+        'status' => 'active',
     ];
 
     protected function casts(): array
@@ -33,7 +39,7 @@ class WasteItem extends Model
             'unit' => WasteUnit::class,
             'estimated_price' => 'decimal:2',
             'is_recyclable' => 'boolean',
-            'is_active' => 'boolean',
+            'status' => CatalogStatus::class,
         ];
     }
 
@@ -47,9 +53,20 @@ class WasteItem extends Model
         return $this->hasMany(WasteTransaction::class);
     }
 
+    public function isActive(): bool
+    {
+        return $this->status === CatalogStatus::Active;
+    }
+
     /** @param Builder<WasteItem> $query */
     public function scopeActive(Builder $query): void
     {
-        $query->where('is_active', true);
+        $query->where('status', CatalogStatus::Active->value);
+    }
+
+    /** Visible to the public: active, in an active category that isn't archived. @param Builder<WasteItem> $query */
+    public function scopePubliclyVisible(Builder $query): void
+    {
+        $query->active()->whereHas('category', fn ($q) => $q->active());
     }
 }

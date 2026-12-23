@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Enums\Biodegradability;
 use App\Models\SmartBin;
 use App\Models\WasteCategory;
 use App\Models\WasteItem;
@@ -16,13 +17,13 @@ class WasteCatalogueTest extends TestCase
 
     public function test_categories_and_items_are_linked_both_ways(): void
     {
-        $category = WasteCategory::factory()->create(['is_biodegradable' => true, 'icon' => 'leaf']);
+        $category = WasteCategory::factory()->create(['biodegradable' => Biodegradability::Yes, 'icon' => 'leaf']);
         $item = WasteItem::factory()->for($category, 'category')->create(['estimated_price' => 35]);
 
         $this->assertTrue($category->wasteItems->contains($item));
         $this->assertTrue($item->category->is($category));
         $this->assertSame('35.00', $item->estimated_price);
-        $this->assertTrue($category->fresh()->is_biodegradable);
+        $this->assertSame(Biodegradability::Yes, $category->fresh()->biodegradable);
     }
 
     public function test_item_names_are_unique_within_a_category(): void

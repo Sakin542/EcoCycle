@@ -8,7 +8,7 @@ use App\Models\WasteCategory;
 
 class WasteCategoryPolicy
 {
-    /** Any signed-in user may list categories (inactive ones are filtered for non-managers). */
+    /** Anyone may browse the public catalogue; inactive and archived categories need waste-categories.manage. */
     public function viewAny(User $actor): bool
     {
         return true;
@@ -16,7 +16,7 @@ class WasteCategoryPolicy
 
     public function view(User $actor, WasteCategory $category): bool
     {
-        return $category->is_active || $this->manage($actor);
+        return ($category->isActive() && ! $category->trashed()) || $this->manage($actor);
     }
 
     public function create(User $actor): bool
