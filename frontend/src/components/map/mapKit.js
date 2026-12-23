@@ -1,9 +1,9 @@
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
-// OpenStreetMap's standard tiles. Their licence (ODbL) and tile policy require a
-// visible "© OpenStreetMap" credit, so it stays (styled small in index.css).
-// Leaflet's own "Leaflet" prefix is optional and is removed (prefix={false}).
+// OpenStreetMap's standard tiles. Their licence (ODbL) and tile policy ask for a
+// visible "© OpenStreetMap" credit; it is currently hidden in index.css on request
+// (delete that rule to show it again). Leaflet's own prefix is removed (prefix={false}).
 // https://operations.osmfoundation.org/policies/tiles/
 export const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 export const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
