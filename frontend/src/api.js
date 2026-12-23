@@ -386,6 +386,33 @@ export function updateCollectorCollection(id, fields, proof) {
   return request('POST', `/collector/collections/${id}/status`, form)
 }
 
+// --- Collector management (STEP 11) ------------------------------------------
+
+// Staff (needs pickups.manage).
+export const adminCollectors = (params) => request('GET', `/admin/collectors${query(params)}`, undefined, { withMeta: true })
+export const adminCollectorCandidates = (search) => request('GET', `/admin/collectors/candidates${query({ search })}`)
+/** { date, timezone, totals, collectors: [...] } for one service day (Asia/Dhaka). */
+export const adminCollectorStats = (date) => request('GET', `/admin/collectors/stats${query({ date })}`)
+export const adminRegisterCollector = (fields) => request('POST', '/admin/collectors', fields)
+export const adminGetCollector = (id) => request('GET', `/admin/collectors/${id}`)
+export const adminUpdateCollector = (id, fields) => request('PUT', `/admin/collectors/${id}`, fields)
+/** `decision`: 'verified' | 'rejected' (a note is required to reject). */
+export const adminDecideCollector = (id, decision, note) => request('PATCH', `/admin/collectors/${id}/verification`, { decision, note: note || null })
+/** Check the proof photo of a collected pickup (`id` = the collection request). */
+export const adminVerifyProof = (id, decision, note) => request('PATCH', `/admin/collections/${id}/verify-proof`, { decision, note: note || null })
+
+// The signed-in collector.
+export const collectorProfile = () => request('GET', '/collector/profile')
+export const updateCollectorProfile = (fields) => request('PUT', '/collector/profile', fields)
+export const collectorStats = (date) => request('GET', `/collector/stats${query({ date })}`)
+/** Mark collected: `fields` { actual_weight, partial?, failure_reason?, notes?, latitude?, longitude? }, `photo` File (required). */
+export function completeCollectorPickup(id, fields, photo) {
+  const form = new FormData()
+  Object.entries(fields).forEach(([k, v]) => v != null && v !== '' && form.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : v))
+  form.append('photo', photo)
+  return request('POST', `/collector/collections/${id}/complete`, form)
+}
+
 // --- Notifications -----------------------------------------------------------
 
 /** Resolves to { data, meta: { unread_count, pagination } }. */

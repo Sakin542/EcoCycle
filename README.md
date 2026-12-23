@@ -892,7 +892,7 @@ ecocycle/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
-└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, profile-address-management)
+└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, profile-address-management)
 ```
 
 </details>
@@ -1181,6 +1181,7 @@ Inside the backend container, `docker-compose.yml` overrides the hosts to `mysql
 | **Laravel API** | `http://127.0.0.1:8080/api/v1` |
 | **phpMyAdmin** | `http://127.0.0.1:8081` |
 | **Mailpit** (local email) | `http://127.0.0.1:8025` (SMTP `1025`) |
+| **WebSockets** (Reverb, live notifications) | `ws://127.0.0.1:8085` |
 | **MySQL** | `127.0.0.1:3307` |
 | **ML Service** | `http://localhost:8001` (planned) |
 | **Redis** | `localhost:6379` (planned) |
@@ -1272,7 +1273,7 @@ flowchart TD
 EcoCycle can be containerized as **Frontend, Backend, MySQL, Redis, Nginx, ML Service, Queue Worker, Horizon** and **MQTT**.
 
 **Running today** (`docker-compose.yml`): `ecocycle-mysql` (MySQL 8.0), `ecocycle-phpmyadmin`,
-`ecocycle-mailpit` and `ecocycle-backend` (Laravel), on the `ecocycle-network` network with
+`ecocycle-mailpit`, `ecocycle-backend` (Laravel), `ecocycle-queue`, `ecocycle-reverb` (WebSockets) and `ecocycle-vision`, on the `ecocycle-network` network with
 persistent `mysql-data` and `mailpit-data` volumes.
 
 ```bash
@@ -1358,6 +1359,8 @@ All guides are Markdown files at the repository root, next to this README.
 | [AI photo analysis](waste-vision.md) | Classifier and detector that suggest a category from report photos (STEP 08b) |
 | [Report verification & cleanup](waste-report-verification.md) | Verification, duplicate detection, cleanup assignment, before/after photos (STEP 09) |
 | [Waste collection](waste-collection-management.md) | Pickup booking, time slots, scheduling, recurring pickups, missed pickups, history (STEP 10) |
+| [Collector management](collector-management.md) | Collector profiles, verification, pickup work, proof checks and daily statistics (STEP 11) |
+| [Real-time notifications](realtime-notifications.md) | Live notifications over WebSockets with Laravel Reverb |
 | [ML models](ML.md) | Training and evaluating the waste vision models |
 | [Training datasets](DATASETS.md) | Public datasets used and their licences |
 
@@ -1512,7 +1515,8 @@ See [LICENSE](LICENSE) for the terms.
 | 08 | Waste reporting and AI photo analysis | ✅ Done | [Waste reporting](waste-reporting.md) · [AI photo analysis](waste-vision.md) |
 | 09 | Report verification and cleanup assignment | ✅ Done | [Verification & cleanup](waste-report-verification.md) |
 | 10 | Waste collection management | ✅ Done | [Waste collection](waste-collection-management.md) |
-| 11 | Collector and vehicle management | ⏳ Next | |
+| 11 | Collector management | ✅ Done | [Collector management](collector-management.md) |
+| 12 | Vehicle management | ⏳ Next | |
 
 </div>
 

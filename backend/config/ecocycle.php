@@ -80,6 +80,9 @@ return [
         // Workload limits per collector.
         'collector_max_per_slot' => (int) env('COLLECTOR_MAX_PER_SLOT', 4),
         'collector_max_per_day' => (int) env('COLLECTOR_MAX_PER_DAY', 16),
+        // Automatic proof-photo checks (STEP 11): how far from the address and how old a photo may be.
+        'proof_max_distance_meters' => (int) env('PROOF_MAX_DISTANCE_METERS', 300),
+        'proof_max_age_hours' => (int) env('PROOF_MAX_AGE_HOURS', 24),
         // Rough weight per unit when checking vehicle capacity for non-kg quantities.
         'kg_per_item' => 5.0,
         'kg_per_liter' => 1.0,

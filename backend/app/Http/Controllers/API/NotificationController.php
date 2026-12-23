@@ -5,12 +5,15 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Notification;
+use App\Services\NotificationBroadcaster;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /** The signed-in user's in-app notifications (table user_notifications). Built in STEP 08 for waste report updates. */
 class NotificationController extends Controller
 {
+    public function __construct(private readonly NotificationBroadcaster $broadcaster) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -25,7 +28,7 @@ class NotificationController extends Controller
             ->paginate($validated['per_page'] ?? 15);
 
         return ApiResponse::success(
-            $page->getCollection()->map(fn (Notification $n) => $this->present($n))->values(),
+            $page->getCollection()->map(fn (Notification $n) => $n->present())->values(),
             'Notifications retrieved successfully',
             meta: [
                 'unread_count' => $user->appNotifications()->unread()->count(),
@@ -37,29 +40,21 @@ class NotificationController extends Controller
     public function markRead(Request $request, int $id): JsonResponse
     {
         $notification = $request->user()->appNotifications()->findOrFail($id);
-        $notification->markAsRead();
+        if (! $notification->isRead()) {
+            $notification->markAsRead();
+            $this->broadcaster->read($request->user()->id, [$notification->id]);
+        }
 
-        return ApiResponse::success($this->present($notification), 'Notification marked as read');
+        return ApiResponse::success($notification->present(), 'Notification marked as read');
     }
 
     public function markAllRead(Request $request): JsonResponse
     {
         $count = $request->user()->appNotifications()->unread()->update(['read_at' => now()]);
+        if ($count > 0) {
+            $this->broadcaster->read($request->user()->id, null);
+        }
 
         return ApiResponse::success(['marked' => $count], 'All notifications marked as read');
-    }
-
-    /** @return array<string, mixed> */
-    private function present(Notification $n): array
-    {
-        return [
-            'id' => $n->id,
-            'title' => $n->title,
-            'message' => $n->message,
-            'type' => $n->type?->value,
-            'data' => $n->data,
-            'read_at' => $n->read_at?->toIso8601String(),
-            'created_at' => $n->created_at?->toIso8601String(),
-        ];
     }
 }

@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\API\Admin;
 
+use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Collection\AssignCollectionRequest;
+use App\Http\Requests\Collector\CollectorVerificationRequest;
 use App\Http\Resources\CollectionRequestResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\CollectionRequest;
@@ -25,16 +27,24 @@ class CollectionAssignmentController extends Controller
     /** Collectors (with their load on the date and slot), vehicles and slots for the assignment form. */
     public function options(Request $request): JsonResponse
     {
-        $v = $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'pickup_time_slot_id' => ['nullable', 'integer', 'min:1']]);
+        $v = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'pickup_time_slot_id' => ['nullable', 'integer', 'min:1'],
+            'collection_request_id' => ['nullable', 'integer', 'min:1'],
+        ]);
         $date = isset($v['date']) ? Carbon::parse($v['date']) : null;
+        // STEP 11: leave out the resident who made the request (nobody collects their own).
+        $residentId = isset($v['collection_request_id']) ? CollectionRequest::query()->whereKey($v['collection_request_id'])->value('user_id') : null;
 
         return ApiResponse::success([
-            'collectors' => $this->assignments->collectorOptions($date, $v['pickup_time_slot_id'] ?? null)->map(fn ($row) => [
+            'collectors' => $this->assignments->collectorOptions($date, $v['pickup_time_slot_id'] ?? null, $residentId)->map(fn ($row) => [
                 'id' => $row['collector']->id,
                 'name' => $row['collector']->user?->name,
                 'employee_code' => $row['collector']->employee_code,
                 'availability' => $row['collector']->availability_status?->value,
                 'current_vehicle_id' => $row['collector']->vehicles->first()?->id,
+                'open_pickups' => (int) $row['collector']->open_collections_count,
+                'service_area' => $row['collector']->service_area,
                 'day_load' => $row['day_load'],
                 'slot_load' => $row['slot_load'],
                 'available' => $row['available'],
@@ -53,6 +63,16 @@ class CollectionAssignmentController extends Controller
                 'collector_max_per_day' => config('ecocycle.collection.collector_max_per_day'),
             ],
         ], 'Assignment options retrieved successfully');
+    }
+
+    /** STEP 11: verify or reject the proof photo of the request's latest collected run. */
+    public function verifyProof(CollectorVerificationRequest $request, CollectionRequest $collectionRequest): JsonResponse
+    {
+        $decision = VerificationStatus::from($request->validated('decision'));
+        $this->assignments->verifyProof($collectionRequest, $request->user(), $decision, $request->validated('note'));
+
+        return ApiResponse::success((new CollectionRequestResource($this->requests->loadDetail($collectionRequest->refresh(), staff: true)))->forStaff(),
+            $decision === VerificationStatus::Verified ? 'Proof verified' : 'Proof rejected; the collector can send a corrected one');
     }
 
     public function assign(AssignCollectionRequest $request, CollectionRequest $collectionRequest): JsonResponse

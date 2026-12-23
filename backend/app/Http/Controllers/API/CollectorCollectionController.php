@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\API\Concerns\PaginatesResources;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Collection\CollectorProgressRequest;
+use App\Http\Requests\Collector\CompletePickupRequest;
 use App\Http\Resources\CollectionResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\Collection;
@@ -22,10 +23,10 @@ class CollectorCollectionController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $filters = $request->validate(['scope' => ['nullable', 'in:today,upcoming,past'], 'per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
+        $filters = $request->validate(['scope' => ['nullable', 'in:today,upcoming,history,past'], 'per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
         $collector = $request->user()->collector()->first();
         if (! $collector) {
-            return ApiResponse::error('Your account has no collector profile yet. Ask an administrator to set one up.', 404);
+            return ApiResponse::error(CollectorProfileController::NO_PROFILE, 404);
         }
 
         return $this->paginated($this->assignments->paginateForCollector($collector, $filters), $request,
@@ -39,6 +40,17 @@ class CollectorCollectionController extends Controller
         return ApiResponse::success(new CollectionResource($collection->load([
             'collectionRequest' => fn ($q) => $q->with(['category', 'item', 'address', 'timeSlot', 'user']), 'vehicle', 'timeSlot', 'trackingEvents',
         ])), 'Collection retrieved successfully');
+    }
+
+    /** STEP 11: mark collected with weight + proof photo, or resend a rejected proof. */
+    public function complete(CompletePickupRequest $request, Collection $collection): JsonResponse
+    {
+        Gate::authorize('updateProgress', $collection);
+        $run = $this->assignments->complete($collection, $request->user(), $request->safe()->except('photo'), $request->file('photo'));
+
+        return ApiResponse::success(new CollectionResource($run->load([
+            'collectionRequest' => fn ($q) => $q->with(['category', 'item', 'address', 'timeSlot', 'user']), 'vehicle', 'timeSlot', 'trackingEvents',
+        ])), $run->wasChanged('collection_status') || $run->verification_status?->value === 'pending' ? 'Pickup recorded. Staff will check the proof.' : 'Pickup updated');
     }
 
     public function status(CollectorProgressRequest $request, Collection $collection): JsonResponse

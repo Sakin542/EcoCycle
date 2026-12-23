@@ -52,13 +52,13 @@ class RoleAccessTest extends TestCase
     {
         $matrix = [
             'resident' => ['pickup-requests' => 501, 'rewards' => 501, 'feedback' => 501,
-                'collection-agents' => 403, 'recycling-centers' => 403, 'recycling-records' => 403],
+                'recycling-centers' => 403, 'recycling-records' => 403],
             'collection_agent' => ['pickup-requests' => 501, 'rewards' => 403, 'feedback' => 403,
-                'collection-agents' => 403, 'recycling-centers' => 403, 'recycling-records' => 403],
+                'recycling-centers' => 403, 'recycling-records' => 403],
             'recycling_center_manager' => ['pickup-requests' => 403, 'rewards' => 403, 'feedback' => 403,
-                'collection-agents' => 403, 'recycling-centers' => 501, 'recycling-records' => 501],
+                'recycling-centers' => 501, 'recycling-records' => 501],
             'admin' => ['pickup-requests' => 501, 'rewards' => 501, 'feedback' => 501,
-                'collection-agents' => 501, 'recycling-centers' => 501, 'recycling-records' => 501],
+                'recycling-centers' => 501, 'recycling-records' => 501],
         ];
 
         foreach ($matrix as $role => $expectations) {

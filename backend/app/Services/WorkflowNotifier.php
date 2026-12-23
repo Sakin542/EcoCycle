@@ -47,7 +47,7 @@ class WorkflowNotifier
             ? ['collection_request', (string) $subject->request_code, $subject->request_type?->label() ?? 'Waste collection']
             : ['waste_report', (string) $subject->reference_number, $subject->title];
         $key = $dedupeKey ?? $event.(isset($data['cleanup_assignment_id']) ? ':'.$data['cleanup_assignment_id'] : '');
-        $data = ['event' => $event, 'dedupe_key' => $key, 'subject' => $type, "{$type}_id" => $subject->id, 'reference_number' => $reference] + $data;
+        $data = ['event' => $event, 'dedupe_key' => $key, 'subject' => $type, "{$type}_id" => $subject->id, 'reference_number' => $reference, 'path' => $path] + $data;
         if ($this->recentlySent($recipient, $key, $type, $subject->id)) {
             return;
         }

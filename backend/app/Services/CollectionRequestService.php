@@ -47,9 +47,9 @@ class CollectionRequestService
     {
         return $request->load([
             'category', 'item', 'timeSlot', 'address', 'user', 'approver', 'wasteReport', 'recurringSchedule',
-            'latestCollection' => fn ($q) => $q->with(['collector.user', 'vehicle', 'timeSlot']),
+            'latestCollection' => fn ($q) => $q->with(['collector.user', 'vehicle', 'timeSlot', 'verifier']),
             'collections' => fn ($q) => $q->orderBy('id')->with([
-                'collector.user', 'vehicle', 'timeSlot', 'trackingEvents',
+                'collector.user', 'vehicle', 'timeSlot', 'trackingEvents', 'verifier',
                 'assignments' => fn ($a) => $a->with(['collector.user', 'vehicle', 'assigner']),
             ]),
             'statusHistory.changedBy',
@@ -301,6 +301,10 @@ class CollectionRequestService
         }
         if ($staff && ! empty($filters['collector_id'])) {
             $query->whereHas('collections', fn ($c) => $c->where('collector_id', $filters['collector_id'])->whereIn('collection_status', CollectionStatus::activeValues()));
+        }
+        if ($staff && ! empty($filters['proof'])) {
+            // STEP 11: pickups whose proof photo is pending / verified / rejected.
+            $query->whereHas('collections', fn ($c) => $c->where('verification_status', $filters['proof']));
         }
         if ($staff && ! empty($filters['vehicle_id'])) {
             $query->whereHas('collections', fn ($c) => $c->where('vehicle_id', $filters['vehicle_id'])->whereIn('collection_status', CollectionStatus::activeValues()));

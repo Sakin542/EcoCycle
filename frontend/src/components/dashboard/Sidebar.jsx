@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth'
+import { useNotifications } from '../../notifications'
 import { hasPermission } from '../waste/catalogue'
 import { Logo } from '../icons'
 import DIcon from './DashIcons'
@@ -20,7 +21,7 @@ export const navItems = [
   { label: 'Rewards', icon: 'trophy', target: 'rewards' },
   { label: 'Impact', icon: 'leaf', target: 'impact' },
   { label: 'History', icon: 'clock', target: 'history' },
-  { label: 'Notifications', icon: 'bell', target: 'history', badge: 3 },
+  { label: 'Notifications', icon: 'bell', to: '/dashboard/notifications', liveBadge: true },
   { label: 'My Addresses', icon: 'pin', to: '/dashboard/addresses' },
   { label: 'Profile & Settings', icon: 'gear', to: '/dashboard/profile' },
   { label: 'Manage Categories', icon: 'table', to: '/admin/waste-categories', permission: 'waste-categories.manage' },
@@ -28,9 +29,11 @@ export const navItems = [
   { label: 'Verify Reports', icon: 'star', to: '/admin/waste-report-verification', permission: 'waste-reports.verify' },
   { label: 'Cleanup Assignments', icon: 'calendar', to: '/admin/cleanup-assignments', permission: 'cleanups.manage' },
   { label: 'My Cleanups', icon: 'bag', to: '/collector/cleanup-assignments', permission: 'waste-reports.handle' },
-  { label: 'My Collections', icon: 'trash', to: '/collector/collections', permission: 'pickups.view-assigned' },
+  { label: 'My Pickups', icon: 'trash', to: '/collector/pickups', permission: 'pickups.view-assigned' },
   { label: 'Collection Scheduling', icon: 'calendar', to: '/admin/collection-scheduling', permission: 'pickups.manage' },
   { label: 'Collection Records', icon: 'table', to: '/admin/collection-history', permission: 'pickups.manage' },
+  { label: 'Pickup Assignments', icon: 'bag', to: '/admin/pickup-assignments', permission: 'pickups.manage' },
+  { label: 'Collectors', icon: 'user', to: '/admin/collectors', permission: 'pickups.manage' },
 ]
 
 // The website's own logo, on a cream card so its dark leaf stays visible against the green sidebar.
@@ -47,6 +50,7 @@ function Brand() {
 
 export default function Sidebar({ open, onClose, active, onNavigate }) {
   const { user } = useAuth()
+  const { unread } = useNotifications()
   const items = navItems.filter((item) => !item.permission || hasPermission(user, item.permission))
 
   return (
@@ -71,7 +75,8 @@ export default function Sidebar({ open, onClose, active, onNavigate }) {
         </div>
 
         <nav className="mt-8 shrink-0 space-y-1 px-4">
-          {items.map(({ label, icon, target, to, badge }, i) => {
+          {items.map(({ label, icon, target, to, liveBadge }, i) => {
+            const badge = liveBadge && unread > 0 ? (unread > 99 ? '99+' : unread) : null
             const isActive = active === label
             const className = `dash-rise group flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-sm transition ${
               isActive ? 'bg-[#3E7A4A] font-semibold shadow-inner' : 'text-white/90 hover:bg-white/10'

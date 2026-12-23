@@ -14,6 +14,7 @@ use App\Models\CollectionRequest;
 use App\Models\Collector;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Notifications\PickupAssignedNotification;
 use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -42,6 +43,7 @@ class CollectionAssignmentService
     public function __construct(
         private readonly CollectionRequestService $requests,
         private readonly WorkflowNotifier $notifier,
+        private readonly ProofCheckService $proofChecks,
     ) {}
 
     // ---------------------------------------------------------------- queries
@@ -51,16 +53,20 @@ class CollectionAssignmentService
      *
      * @return Collection<int, array{collector: Collector, day_load: int, slot_load: int, available: bool}>
      */
-    public function collectorOptions(?Carbon $date = null, ?int $slotId = null): Collection
+    public function collectorOptions(?Carbon $date = null, ?int $slotId = null, ?int $residentId = null): Collection
     {
         $config = config('ecocycle.collection');
 
         return Collector::query()
-            ->with(['user', 'vehicles' => fn ($q) => $q->wherePivotNull('released_at')])
+            ->with(['user.roles.permissions', 'vehicles' => fn ($q) => $q->wherePivotNull('released_at')])
+            ->withCount('openCollections')
             ->where('verification_status', VerificationStatus::Verified->value)
             ->whereIn('availability_status', [CollectorAvailability::Available->value, CollectorAvailability::OnDuty->value])
             ->whereHas('user', fn ($u) => $u->where('status', 'active'))
+            // STEP 11: the collector permission is required, and nobody collects their own request.
+            ->when($residentId, fn ($q) => $q->where('user_id', '!=', $residentId))
             ->get()
+            ->filter(fn (Collector $c) => $c->isEligible())
             ->map(function (Collector $c) use ($date, $slotId, $config) {
                 $day = $date ? $this->load($c->id, null, $date) : 0;
                 $slot = $date && $slotId ? $this->load($c->id, null, $date, $slotId) : 0;
@@ -90,9 +96,12 @@ class CollectionAssignmentService
         return CollectionRun::query()
             ->where('collector_id', $collector->id)
             ->with(['collectionRequest' => fn ($q) => $q->with(['category', 'item', 'address', 'timeSlot', 'user']), 'vehicle', 'timeSlot'])
-            ->when(($filters['scope'] ?? 'upcoming') === 'today', fn ($q) => $q->whereDate('scheduled_date', $today))
-            ->when(($filters['scope'] ?? 'upcoming') === 'upcoming', fn ($q) => $q->whereDate('scheduled_date', '>=', $today)->whereIn('collection_status', CollectionStatus::activeValues()))
-            ->when(($filters['scope'] ?? null) === 'past', fn ($q) => $q->where(fn ($w) => $w->whereDate('scheduled_date', '<', $today)->orWhereNotIn('collection_status', CollectionStatus::activeValues())))
+            // Today: everything planned for today plus overdue runs still open (STEP 11).
+            ->when(($filters['scope'] ?? 'today') === 'today', fn ($q) => $q->where(fn ($w) => $w->whereDate('scheduled_date', $today)
+                ->orWhere(fn ($o) => $o->whereDate('scheduled_date', '<', $today)->whereIn('collection_status', CollectionStatus::activeValues()))))
+            ->when(($filters['scope'] ?? 'today') === 'upcoming', fn ($q) => $q->whereDate('scheduled_date', '>', $today)->whereIn('collection_status', CollectionStatus::activeValues()))
+            // History: finished, failed or cancelled runs ('past' is the STEP 10 name).
+            ->when(in_array($filters['scope'] ?? 'today', ['history', 'past'], true), fn ($q) => $q->whereNotIn('collection_status', CollectionStatus::activeValues())->orderByDesc('scheduled_date'))
             ->orderBy('scheduled_date')
             ->orderBy('pickup_time_slot_id')
             ->orderBy('id')
@@ -121,9 +130,10 @@ class CollectionAssignmentService
             }
 
             $date = Carbon::parse($request->requested_date->toDateString());
-            $collector = $this->checkCollector($collectorId, $date, (int) $request->pickup_time_slot_id, $run?->id);
+            $collector = $this->checkCollector($collectorId, $date, (int) $request->pickup_time_slot_id, $run?->id, $request->user_id);
             $vehicleId ??= $run?->vehicle_id;
-            $vehicle = $vehicleId ? $this->checkVehicle($vehicleId, $request, $collector, $date, $run?->id) : null;
+            // STEP 11: default to the collector's current vehicle when it is usable for this pickup.
+            $vehicle = $vehicleId ? $this->checkVehicle($vehicleId, $request, $collector, $date, $run?->id) : $this->usableCurrentVehicle($collector, $request, $date, $run?->id);
             if (! $vehicle && $request->request_type->requiresVehicle()) {
                 throw ValidationException::withMessages(['vehicle_id' => "{$request->request_type->label()} needs a vehicle. Choose one that can carry it."]);
             }
@@ -180,8 +190,12 @@ class CollectionAssignmentService
                 $notices[] = fn () => $this->notifyCollector($previous, $request, 'collection_reassigned', 'Pickup reassigned.',
                     "the pickup {$request->request_code} was given to another collector. You no longer need to attend.");
             } else {
-                $notices[] = fn () => $this->requests->notifyResident($request, 'collector_assigned', 'Collector assigned.',
-                    "{$collector->user->name} will collect your waste on {$this->when($request)}.");
+                $notices[] = function () use ($request, $collector) {
+                    $this->requests->notifyResident($request, 'collector_assigned', 'Collector assigned.',
+                        "{$collector->user->name} will collect your waste on {$this->when($request)}.", email: false);
+                    // The email is the existing pickup template, queued (STEP 11).
+                    $request->user()->first()?->notify(new PickupAssignedNotification($request->request_code, $collector->user->name, $this->when($request)));
+                };
             }
         });
 
@@ -202,7 +216,7 @@ class CollectionAssignmentService
         $date = Carbon::parse($request->requested_date->toDateString());
 
         try {
-            $this->checkCollector($collector->id, $date, (int) $request->pickup_time_slot_id, $run->id);
+            $this->checkCollector($collector->id, $date, (int) $request->pickup_time_slot_id, $run->id, $request->user_id);
             if ($run->vehicle_id) {
                 $this->checkVehicle($run->vehicle_id, $request, $collector, $date, $run->id);
             }
@@ -254,23 +268,32 @@ class CollectionAssignmentService
      *
      * @param  array{status: string, actual_weight?: ?float, actual_quantity?: ?float, notes?: ?string, failure_reason?: ?string, latitude?: ?float, longitude?: ?float}  $data
      */
-    public function collectorUpdate(CollectionRun $run, User $collectorUser, array $data, ?UploadedFile $proof = null): CollectionRun
+    public function collectorUpdate(CollectionRun $run, User $collectorUser, array $data, ?UploadedFile $proof = null, bool $completing = false): CollectionRun
     {
         $next = CollectionStatus::from($data['status']);
         $written = null;
 
         try {
-            $run = DB::transaction(function () use ($run, $collectorUser, $next, $data, $proof, &$written) {
+            $run = DB::transaction(function () use ($run, $collectorUser, $next, $data, $proof, $completing, &$written) {
                 $run = CollectionRun::query()->lockForUpdate()->findOrFail($run->id);
                 $request = CollectionRequest::query()->lockForUpdate()->findOrFail($run->collection_request_id);
 
-                if (! $run->collection_status->collectorCanMoveTo($next)) {
+                // Completing with proof may also come straight from on the way or arrived (STEP 11).
+                $shortcut = $completing && in_array($run->collection_status, [CollectionStatus::EnRoute, CollectionStatus::Arrived], true);
+                if (! $run->collection_status->collectorCanMoveTo($next) && ! $shortcut) {
                     $allowed = implode(', ', array_map(fn ($s) => $s->label(), $run->collection_status->collectorNextStatuses())) ?: 'none';
                     throw ValidationException::withMessages(['status' => "A run that is {$run->collection_status->label()} can't move to {$next->label()}. Allowed: {$allowed}."]);
                 }
                 $finished = in_array($next, [CollectionStatus::Collected, CollectionStatus::PartiallyCollected], true);
-                if ($finished && empty($data['actual_weight']) && empty($data['actual_quantity'])) {
-                    throw ValidationException::withMessages(['actual_quantity' => 'Record how much waste you collected.']);
+                if ($finished && ! $proof) {
+                    // STEP 11: collecting needs a weight and a proof photo (POST .../complete).
+                    throw ValidationException::withMessages(['status' => 'Mark the pickup collected with its weight and a proof photo (complete).']);
+                }
+                if ($finished && empty($data['actual_weight'])) {
+                    throw ValidationException::withMessages(['actual_weight' => 'Record the weight collected, in kg.']);
+                }
+                if ($next === CollectionStatus::EnRoute && $run->scheduled_date && $run->scheduled_date->toDateString() > Carbon::now(config('ecocycle.collection.timezone'))->toDateString()) {
+                    throw ValidationException::withMessages(['status' => 'This pickup is planned for '.$run->scheduled_date->format('j M Y').'. It can\'t be started earlier.']);
                 }
                 if (in_array($next, [CollectionStatus::PartiallyCollected, CollectionStatus::Missed], true) && blank($data['failure_reason'] ?? null)) {
                     throw ValidationException::withMessages(['failure_reason' => 'Explain what could not be collected and why.']);
@@ -281,11 +304,21 @@ class CollectionAssignmentService
                     CollectionStatus::Arrived => ['arrived_at' => now()],
                     CollectionStatus::Collecting => ['collecting_at' => now()],
                     CollectionStatus::Collected, CollectionStatus::PartiallyCollected => ['completed_at' => now(), 'actual_collection_date' => now()],
+                    CollectionStatus::Delivered => ['delivered_at' => now()],
+                    CollectionStatus::Missed => ['failed_at' => now()],
                     default => [],
                 };
                 if ($proof) {
-                    $written = $this->storeProof($run, $proof);
-                    $stamp['proof_image_path'] = $written;
+                    [$written, $auto] = $this->acceptProof($run, $proof, $data);
+                    $stamp += [
+                        'proof_image_path' => $written,
+                        'proof_latitude' => $auto['latitude'],
+                        'proof_longitude' => $auto['longitude'],
+                        'proof_hash' => $auto['hash'],
+                        'proof_checks' => $auto['checks'],
+                        'verification_status' => VerificationStatus::Pending,
+                        'verified_by' => null, 'verified_at' => null, 'verification_note' => null,
+                    ];
                 }
                 $old = $run->collection_status;
                 $run->forceFill($stamp + array_filter([
@@ -300,6 +333,7 @@ class CollectionAssignmentService
                     CollectionStatus::EnRoute => TrackingStatus::EnRoute,
                     CollectionStatus::Arrived => TrackingStatus::Arrived,
                     CollectionStatus::Collected, CollectionStatus::PartiallyCollected => TrackingStatus::Collected,
+                    CollectionStatus::Delivered => TrackingStatus::Delivered,
                     default => null,
                 };
                 if ($tracking) {
@@ -346,6 +380,60 @@ class CollectionAssignmentService
         return $run->refresh();
     }
 
+    /**
+     * The collector marks the pickup collected (or partly collected, with a reason): the
+     * weight in kg and a proof photo are required, location and notes optional. After a
+     * staff rejection, the same call replaces the proof for a new check.
+     *
+     * @param  array{actual_weight: float, actual_quantity?: ?float, partial?: bool, failure_reason?: ?string, notes?: ?string, latitude?: ?float, longitude?: ?float}  $data
+     */
+    public function complete(CollectionRun $run, User $collectorUser, array $data, UploadedFile $photo): CollectionRun
+    {
+        $run->refresh();
+        if (in_array($run->collection_status, [CollectionStatus::Collected, CollectionStatus::PartiallyCollected, CollectionStatus::Delivered], true)) {
+            return $this->resubmitProof($run, $collectorUser, $data, $photo);
+        }
+        if (! in_array($run->collection_status, [CollectionStatus::EnRoute, CollectionStatus::Arrived, CollectionStatus::Collecting], true)) {
+            throw ValidationException::withMessages(['status' => "Start the pickup before marking it collected. It is {$run->collection_status->label()}."]);
+        }
+        $next = ! empty($data['partial']) ? CollectionStatus::PartiallyCollected : CollectionStatus::Collected;
+
+        return $this->collectorUpdate($run, $collectorUser, ['status' => $next->value] + $data, $photo, completing: true);
+    }
+
+    /** Staff check of the proof photo. Rejecting needs a note; nobody checks their own pickup. */
+    public function verifyProof(CollectionRequest $request, User $actor, VerificationStatus $decision, ?string $note): CollectionRun
+    {
+        if ($decision === VerificationStatus::Pending) {
+            throw ValidationException::withMessages(['decision' => 'Choose verified or rejected.']);
+        }
+        if ($decision === VerificationStatus::Rejected && blank($note)) {
+            throw ValidationException::withMessages(['note' => 'Tell the collector what is wrong with the proof.']);
+        }
+
+        $run = DB::transaction(function () use ($request, $actor, $decision, $note) {
+            $run = $request->collections()->where('verification_status', VerificationStatus::Pending->value)->lockForUpdate()->latest('id')->first();
+            if (! $run) {
+                throw ValidationException::withMessages(['decision' => 'There is no proof waiting for a check on this pickup.']);
+            }
+            abort_if($run->collector()->value('user_id') === $actor->id, 403, 'You cannot verify your own pickup.');
+
+            $run->forceFill(['verification_status' => $decision, 'verified_by' => $actor->id, 'verified_at' => now(), 'verification_note' => $note ?: null])->save();
+            $this->requests->record($request, $actor, 'note', $request->status, $request->status,
+                'Proof '.($decision === VerificationStatus::Verified ? 'verified' : 'rejected').($note ? ": {$note}" : '.'), $run->id);
+
+            return $run;
+        });
+
+        $this->notifyCollector($run->collector()->with('user')->first(), $request, 'collection_proof_'.$decision->value,
+            $decision === VerificationStatus::Verified ? 'Pickup proof verified.' : 'Pickup proof needs correcting.',
+            $decision === VerificationStatus::Verified ? "your proof for {$request->request_code} was checked and accepted."
+                : "your proof for {$request->request_code} was not accepted. Please send a corrected photo and weight.",
+            $note, email: false);
+
+        return $run->refresh();
+    }
+
     public function proofUrl(CollectionRun $run): ?string
     {
         if (! $run->proof_image_path || ! Storage::disk('local')->exists($run->proof_image_path)) {
@@ -357,14 +445,16 @@ class CollectionAssignmentService
 
     // -------------------------------------------------------------- helpers
 
-    private function checkCollector(int $collectorId, Carbon $date, int $slotId, ?int $ignoreRunId): Collector
+    private function checkCollector(int $collectorId, Carbon $date, int $slotId, ?int $ignoreRunId, ?int $residentId = null): Collector
     {
-        $collector = Collector::query()->with('user')->lockForUpdate()->find($collectorId);
+        $collector = Collector::query()->with('user.roles.permissions')->lockForUpdate()->find($collectorId);
         $config = config('ecocycle.collection');
 
-        if (! $collector || $collector->verification_status !== VerificationStatus::Verified || ! $collector->user?->isActive()
-            || ! in_array($collector->availability_status, [CollectorAvailability::Available, CollectorAvailability::OnDuty], true)) {
+        if (! $collector || ! $collector->isEligible()) {
             throw ValidationException::withMessages(['collector_id' => 'This collector is not available. Choose a verified collector who is available or on duty.']);
+        }
+        if ($residentId !== null && $collector->user_id === $residentId) {
+            throw ValidationException::withMessages(['collector_id' => 'A collector cannot be given their own pickup request.']);
         }
         if ($this->load($collector->id, $ignoreRunId, $date, $slotId) >= $config['collector_max_per_slot']) {
             throw ValidationException::withMessages(['collector_id' => "{$collector->user->name} already has {$config['collector_max_per_slot']} pickups in this slot."]);
@@ -441,11 +531,87 @@ class CollectionAssignmentService
             ->update(['assignment_status' => $assignment->value, 'unassigned_at' => now(), 'updated_at' => now()]);
     }
 
+    /** A corrected proof after a rejection: new photo and weight, back to pending. */
+    private function resubmitProof(CollectionRun $run, User $collectorUser, array $data, UploadedFile $photo): CollectionRun
+    {
+        $written = null;
+        try {
+            DB::transaction(function () use ($run, $collectorUser, $data, $photo, &$written) {
+                $run = CollectionRun::query()->lockForUpdate()->findOrFail($run->id);
+                if ($run->verification_status !== VerificationStatus::Rejected) {
+                    throw ValidationException::withMessages(['photo' => 'A new proof can only be sent after staff reject the current one.']);
+                }
+                if ($run->proof_hash && hash_file('sha256', $photo->getRealPath()) === $run->proof_hash) {
+                    throw ValidationException::withMessages(['photo' => 'This is the same photo that was rejected. Take a new one.']);
+                }
+                [$written, $auto] = $this->acceptProof($run, $photo, $data);
+                // The old file is kept; audit_logs records the previous path.
+                $run->forceFill(['proof_hash' => $auto['hash'], 'proof_checks' => $auto['checks']] + array_filter([
+                    'proof_image_path' => $written,
+                    'proof_latitude' => $auto['latitude'],
+                    'proof_longitude' => $auto['longitude'],
+                    'actual_weight' => $data['actual_weight'] ?? null,
+                    'actual_quantity' => $data['actual_quantity'] ?? null,
+                    'notes' => $data['notes'] ?? null,
+                ], fn ($v) => $v !== null) + ['verification_status' => VerificationStatus::Pending, 'verified_by' => null, 'verified_at' => null])->save();
+                $request = $run->collectionRequest()->first();
+                $this->requests->record($request, $collectorUser, 'note', $request->status, $request->status, 'Corrected proof submitted.', $run->id);
+            });
+        } catch (\Throwable $e) {
+            if ($written) {
+                Storage::disk('local')->delete($written);
+            }
+            throw $e;
+        }
+
+        return $run->refresh();
+    }
+
+    /**
+     * Stores a proof photo and runs the automatic checks (ProofCheckService). A reused photo
+     * is refused; the caller's transaction and catch remove the stored file then.
+     *
+     * @return array{0: string, 1: array{hash: string, latitude: ?float, longitude: ?float, checks: array<string, mixed>}}
+     */
+    private function acceptProof(CollectionRun $run, UploadedFile $photo, array $data): array
+    {
+        $path = $this->storeProof($run, $photo);
+        try {
+            $bytes = (string) file_get_contents($photo->getRealPath());
+            $mime = getimagesizefromstring($bytes)['mime'] ?? 'image/jpeg';
+            $auto = $this->proofChecks->check($run, $bytes, $mime, $photo->getRealPath(),
+                isset($data['latitude']) ? (float) $data['latitude'] : null, isset($data['longitude']) ? (float) $data['longitude'] : null);
+        } catch (\Throwable $e) {
+            Storage::disk('local')->delete($path);
+            throw $e;
+        }
+
+        return [$path, $auto];
+    }
+
+    /** The collector's current vehicle if it can take this pickup now; otherwise none. */
+    private function usableCurrentVehicle(Collector $collector, CollectionRequest $request, Carbon $date, ?int $ignoreRunId): ?Vehicle
+    {
+        $current = $collector->currentVehicle();
+        if (! $current) {
+            return null;
+        }
+        try {
+            return $this->checkVehicle($current->id, $request, $collector, $date, $ignoreRunId);
+        } catch (ValidationException) {
+            return null;
+        }
+    }
+
     private function storeProof(CollectionRun $run, UploadedFile $file): string
     {
         $bytes = (string) @file_get_contents($file->getRealPath());
         $info = @getimagesizefromstring($bytes);
         $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$info['mime'] ?? ''] ?? null;
+        // It must decode as the image it claims to be, not just carry an image header.
+        if ($ext && @imagecreatefromstring($bytes) === false) {
+            $ext = null;
+        }
         if (! $ext) {
             throw ValidationException::withMessages(['proof_image' => 'The photo must be a JPG, PNG or WebP image.']);
         }
@@ -462,9 +628,9 @@ class CollectionAssignmentService
         return trim($request->requested_date?->format('D j M Y').($slot ? ", {$slot->name} {$slot->window()}" : ''));
     }
 
-    private function notifyCollector(?Collector $collector, CollectionRequest $request, string $event, string $headline, string $intro, ?string $reason = null, ?string $dedupeKey = null): void
+    private function notifyCollector(?Collector $collector, CollectionRequest $request, string $event, string $headline, string $intro, ?string $reason = null, ?string $dedupeKey = null, bool $email = true): void
     {
-        $this->notifier->send($collector?->user, $request, $event, $headline, $intro, '/collector/collections', $reason,
-            data: ['collection_request_id' => $request->id], dedupeKey: $dedupeKey);
+        $this->notifier->send($collector?->user, $request, $event, $headline, $intro, '/collector/pickups', $reason,
+            data: ['collection_request_id' => $request->id], email: $email, dedupeKey: $dedupeKey);
     }
 }

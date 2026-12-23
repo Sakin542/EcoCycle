@@ -10,9 +10,13 @@ use App\Models\Collection;
 use App\Models\CollectionRequest;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Notifications\PickupAssignedNotification;
 use App\Notifications\WorkflowUpdateNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CollectionFixtures;
 use Tests\TestCase;
 
@@ -27,6 +31,7 @@ class CollectionSchedulingTest extends TestCase
     {
         parent::setUp();
         Notification::fake();
+        Storage::fake('local', ['serve' => true]);
         $this->setUpCollections();
         $this->admin = $this->userWithRole(RoleSlug::Admin);
     }
@@ -138,7 +143,9 @@ class CollectionSchedulingTest extends TestCase
         $this->patchJson("/api/v1/admin/collections/{$bulk->id}/assign", ['collector_id' => $other->id, 'vehicle_id' => $truck->id])->assertOk();
 
         Notification::assertSentTo($collector->user, WorkflowUpdateNotification::class, fn ($n) => $n->event === 'collection_assigned');
-        Notification::assertSentTo($this->resident, WorkflowUpdateNotification::class, fn ($n) => $n->event === 'collector_assigned');
+        // STEP 11: the resident's email is the pickup-assigned template; the in-app note stays.
+        Notification::assertSentTo($this->resident, PickupAssignedNotification::class);
+        $this->assertTrue($this->resident->appNotifications()->where('data->event', 'collector_assigned')->exists());
     }
 
     public function test_reassignment_keeps_the_assignment_history(): void
@@ -182,14 +189,20 @@ class CollectionSchedulingTest extends TestCase
             ->assertJsonPath('data.0.request.special_instructions', 'Ring the bell twice.')
             ->assertJsonMissingPath('data.0.request.resident.email');
         $this->patchJson($url, ['status' => 'collected', 'actual_weight' => 5])->assertUnprocessable()->assertJsonValidationErrors('status'); // can't skip steps
+        // STEP 11: not before the planned day (the pickup is tomorrow, Tuesday 5 January).
+        $this->patchJson($url, ['status' => 'en_route'])->assertUnprocessable()->assertJsonValidationErrors('status');
+        Carbon::setTestNow(Carbon::parse('2027-01-05 08:15', 'Asia/Dhaka'));
         $this->patchJson($url, ['status' => 'en_route'])->assertOk()->assertJsonPath('data.status', 'en_route');
         $this->assertSame(CollectionRequestStatus::InProgress, $request->fresh()->status);
         // "On the way" is in-app only: no email for a short-notice update.
         $this->assertTrue($this->resident->appNotifications()->where('data->event', 'collector_on_the_way')->exists());
         $this->patchJson($url, ['status' => 'arrived'])->assertOk();
         $this->patchJson($url, ['status' => 'collecting'])->assertOk();
-        $this->patchJson($url, ['status' => 'collected'])->assertUnprocessable()->assertJsonValidationErrors('actual_quantity');
-        $this->patchJson($url, ['status' => 'collected', 'actual_weight' => 5.5, 'notes' => 'Three bags'])->assertOk()->assertJsonPath('data.actual_weight', 5.5);
+        // STEP 11: collecting needs the weight and a proof photo, through .../complete.
+        $this->patchJson($url, ['status' => 'collected'])->assertUnprocessable()->assertJsonValidationErrors('status');
+        $this->post("/api/v1/collector/collections/{$run->id}/complete", ['notes' => 'Three bags'], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors(['actual_weight', 'photo']);
+        $this->post("/api/v1/collector/collections/{$run->id}/complete", ['actual_weight' => 5.5, 'notes' => 'Three bags', 'photo' => UploadedFile::fake()->image('bags.jpg', 640, 480)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.actual_weight', 5.5)->assertJsonPath('data.proof_check.status', 'pending');
 
         $run->refresh();
         $this->assertNotNull($run->en_route_at);

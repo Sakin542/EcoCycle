@@ -1,0 +1,121 @@
+# Real-time notifications (WebSockets)
+
+EcoCycle pushes in-app notifications to the browser the moment they are saved. It uses
+[Laravel Reverb](https://laravel.com/docs/reverb), a WebSocket server that speaks the Pusher
+protocol, and [Laravel Echo](https://github.com/laravel/echo) with `pusher-js` in the React app.
+
+## What users see
+
+- A **bell** in the top bar with the live unread count. Clicking it opens the latest 10
+  notifications, a "Mark all read" button and a link to all of them. Clicking a notification
+  marks it read and opens its page.
+- A **toast** when a new notification arrives.
+- The **Notifications** item in the sidebar shows the same count and opens
+  `/dashboard/notifications`, the full list with an "Unread only" filter.
+- Reading in one tab or on one device updates the count everywhere else.
+- The bell shows the connection: **Live**, **Connecting…**, or **Offline: checking every minute**.
+
+## How it works
+
+```text
+service creates a Notification row (user_notifications)
+  └─ Notification::created → NotificationBroadcaster (after the DB transaction commits)
+       └─ broadcast NotificationCreated → Reverb (reverb:8080 in Docker)
+            └─ WebSocket → every open tab of that user, channel private-users.{id}
+                 └─ NotificationsProvider: add to the list, update the count, show a toast
+```
+
+- **One hook for every notification.** The `created` event on the `Notification` model
+  broadcasts it, so every part of the app that saves one is covered: reports, cleanup,
+  collection, collectors and proof checks. Nothing else needs to change.
+- **Private channels.** A user can only join `users.{their id}`, and only while the account is
+  active. The browser signs the join with its Sanctum token through
+  `POST /api/v1/broadcasting/auth`; no cookies are used.
+- **After commit only.** If a transaction rolls back, nothing is announced.
+- **Sent at once, not queued.** Events use `ShouldBroadcastNow`, so live updates work without a
+  queue worker. Email is still queued as before.
+- **Never breaks a request.** If Reverb is down, the error is logged (`rescue`) and the
+  notification is still saved. The client gives up after a 1-second connect timeout.
+- **Nothing is missed.** While the WebSocket is down, the app fetches the list every 60
+  seconds and when the tab becomes visible. It fetches again as soon as the connection is back.
+
+## Running it
+
+Docker (recommended): the `reverb` service starts with the rest.
+
+```bash
+docker compose up -d --build     # --build once: the image now includes the pcntl extension
+```
+
+| Where | Address |
+| --- | --- |
+| Browser → Reverb | `ws://127.0.0.1:8085` |
+| Backend and queue containers → Reverb | `http://reverb:8080` (set in `docker-compose.yml`) |
+
+Laravel on the host instead: `php artisan reverb:start --port=8085` in `backend/`.
+
+After you change a `VITE_*` value, restart `npm run dev`.
+
+## Configuration
+
+`backend/.env`:
+
+| Variable | Example | Notes |
+| --- | --- | --- |
+| `BROADCAST_CONNECTION` | `reverb` | `log` or `null` turns live updates off (the app falls back to polling) |
+| `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | random | Generate your own. Keep the secret out of git |
+| `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | `127.0.0.1`, `8085`, `http` | Where Laravel publishes to. Docker overrides them to `reverb`, `8080` |
+| `FRONTEND_URLS` | `http://localhost:5173,…` | Also the WebSocket origin allow-list (host names) |
+
+`frontend/.env`:
+
+| Variable | Example |
+| --- | --- |
+| `VITE_REVERB_APP_KEY` | same as `REVERB_APP_KEY` (the key is public; the secret never goes to the browser) |
+| `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` | `127.0.0.1`, `8085`, `http` |
+
+### Production
+
+- Serve Reverb behind TLS (`wss://`) with `REVERB_SCHEME=https` and `VITE_REVERB_SCHEME=https`.
+- Set `FRONTEND_URLS` to the real site.
+- Run Reverb under a process manager (Supervisor or systemd), and raise the open-file limit
+  for many connections.
+- For more than one Reverb server, turn on `REVERB_SCALING_ENABLED` with Redis.
+
+## Events
+
+| Event (`broadcastAs`) | Channel | Payload |
+| --- | --- | --- |
+| `notification.created` | `private-users.{id}` | `notification` (same shape as `GET /notifications`) and `unread_count` |
+| `notifications.read` | `private-users.{id}` | `ids` (`null` = all) and `unread_count` |
+
+Notifications carry `data.path`, the page in the React app to open.
+
+## Code
+
+| File | Role |
+| --- | --- |
+| `backend/app/Events/NotificationCreated.php`, `NotificationsRead.php` | The broadcast events |
+| `backend/app/Services/NotificationBroadcaster.php` | Sends after commit and never throws |
+| `backend/app/Models/Notification.php` | `created` hook, `present()` shape |
+| `backend/routes/channels.php` | Who may join `users.{id}` |
+| `backend/bootstrap/app.php` | `POST /api/v1/broadcasting/auth` with `auth:sanctum` and `active` |
+| `backend/config/broadcasting.php`, `config/reverb.php` | Connection, timeouts, allowed origins |
+| `frontend/src/realtime.js` | Echo connection with token-signed private channels |
+| `frontend/src/notifications.jsx` | State, live listeners, polling fallback, mark read |
+| `frontend/src/components/dashboard/NotificationBell.jsx` | Bell and dropdown |
+| `frontend/src/pages/Notifications.jsx` | `/dashboard/notifications` |
+
+## Testing
+
+```bash
+cd backend && php artisan test --filter=RealtimeNotificationTest
+```
+
+The tests cover:
+
+- the push to the right channel with the right payload;
+- nothing sent on a rollback;
+- read events for one notification and for all, with nothing sent when nothing changed;
+- channel sign-in for the owner (`200`), another user (`403`), a guest (`401`) and a suspended account (`403`);
+- a down Reverb server not breaking the request.

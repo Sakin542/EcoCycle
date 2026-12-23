@@ -54,6 +54,8 @@ enum CollectionStatus: string
             self::EnRoute => [self::Arrived, self::Missed],
             self::Arrived => [self::Collecting, self::Missed],
             self::Collecting => [self::Collected, self::PartiallyCollected],
+            // STEP 11: the collector drops the waste at a centre.
+            self::Collected, self::PartiallyCollected => [self::Delivered],
             default => [],
         };
     }

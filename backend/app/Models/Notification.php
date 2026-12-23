@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\NotificationType;
+use App\Services\NotificationBroadcaster;
 use Database\Factories\NotificationFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +30,12 @@ class Notification extends Model
         'data',
     ];
 
+    /** Every new in-app notification is pushed to the recipient over the WebSocket. */
+    protected static function booted(): void
+    {
+        static::created(fn (Notification $n) => app(NotificationBroadcaster::class)->created($n));
+    }
+
     protected function casts(): array
     {
         return [
@@ -53,6 +60,20 @@ class Notification extends Model
     public function isRead(): bool
     {
         return $this->read_at !== null;
+    }
+
+    /** The shape the API and the WebSocket both send. @return array<string, mixed> */
+    public function present(): array
+    {
+        return [
+            'id' => $this->id,
+            'title' => $this->title,
+            'message' => $this->message,
+            'type' => $this->type?->value,
+            'data' => $this->data,
+            'read_at' => $this->read_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
+        ];
     }
 
     /** @param Builder<Notification> $query */
