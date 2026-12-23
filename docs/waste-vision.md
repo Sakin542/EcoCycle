@@ -102,4 +102,3 @@ report's analysed photos. The model's own answer is kept beside it. Each change 
 `audit_logs`. `php artisan vision:export-training-data` labels corrected photos with the
 correction, even before the report is confirmed; `--corrections-only` exports just those.
 Retrain with that export to improve the model where it was wrong.
-
