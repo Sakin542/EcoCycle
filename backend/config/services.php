@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    // AI photo analysis service (ml/service, STEP 08b). Empty URL or token = analysis off.
+    'vision' => [
+        'url' => env('VISION_URL'),
+        'token' => env('VISION_TOKEN'),
+        'timeout' => (int) env('VISION_TIMEOUT', 30),
+        'queue' => env('VISION_QUEUE', 'vision'),
+    ],
+
 ];

@@ -10,6 +10,16 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** @mixin WasteReportImage */
 class WasteReportImageResource extends JsonResource
 {
+    private bool $withAnalysis = false;
+
+    /** Staff only: include what the vision models found in this photo. */
+    public function withAnalysis(bool $on = true): static
+    {
+        $this->withAnalysis = $on;
+
+        return $this;
+    }
+
     public function toArray(Request $request): array
     {
         return [
@@ -22,6 +32,15 @@ class WasteReportImageResource extends JsonResource
             'width' => $this->width,
             'height' => $this->height,
             'uploaded_at' => $this->uploaded_at?->toIso8601String(),
+            $this->mergeWhen($this->withAnalysis, fn () => ['analysis' => $this->analysis ? [
+                'status' => $this->analysis->status,
+                'predicted_category' => $this->analysis->predicted_category,
+                'confidence' => $this->analysis->confidence,
+                'top_predictions' => $this->analysis->top_predictions ?? [],
+                'detections' => $this->analysis->detections ?? [],
+                'error' => $this->analysis->status === 'failed' ? $this->analysis->error : null,
+                'analysed_at' => $this->analysis->analysed_at?->toIso8601String(),
+            ] : null]),
         ];
     }
 }

@@ -1,0 +1,6 @@
+fastapi==0.115.*
+uvicorn[standard]==0.32.*
+python-multipart==0.0.*
+onnxruntime>=1.22
+numpy>=2.1
+pillow==11.*

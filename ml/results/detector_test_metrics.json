@@ -1,0 +1,27 @@
+{
+  "model": "yolo11s.pt",
+  "imgsz": 640,
+  "epochs": 60,
+  "test_map50": 0.7879,
+  "test_map50_95": 0.6979,
+  "test_precision": 0.7832,
+  "test_recall": 0.7709,
+  "per_item_map50_95": {
+    "plastic_bottle": 0.293,
+    "plastic_bag": 0.6523,
+    "plastic_other": 0.5757,
+    "metal": 0.6898,
+    "glass": 0.8084,
+    "paper": 0.8057,
+    "organic": 0.148,
+    "battery": 0.7344,
+    "medical_waste": 0.8294,
+    "light_bulb": 0.88,
+    "electronics": 0.8424,
+    "circuit_board": 0.903,
+    "rubble": 0.9663,
+    "wood": 0.8497,
+    "construction_other": 0.8112,
+    "general_trash": 0.3767
+  }
+}

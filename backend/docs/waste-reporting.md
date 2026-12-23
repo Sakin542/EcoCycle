@@ -95,6 +95,9 @@ Photos can be added (`POST /waste-reports/{id}/images`, multipart `images[]`) an
 (`DELETE /waste-reports/{id}/images/{imageId}`) by the reporter while the report is Submitted.
 An illegal dumping report must keep at least one photo.
 
+Each photo is also analysed by EcoCycle's own vision models; staff see a suggested
+category and detected items. See [waste-vision.md](waste-vision.md).
+
 ## Status workflow
 
 ```text

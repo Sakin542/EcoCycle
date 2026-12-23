@@ -1,0 +1,7 @@
+# Large or generated: datasets, environments, training runs. Models are exported to ml/models.
+.venv/
+data/
+runs/
+__pycache__/
+*.pt
+!models/*.onnx

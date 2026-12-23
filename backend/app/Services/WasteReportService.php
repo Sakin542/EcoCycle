@@ -86,7 +86,7 @@ class WasteReportService
             'statusHistory.changedBy',
         ];
         if ($staff) {
-            $relations = array_merge($relations, ['user', 'assignee', 'priorityHistory.changedBy']);
+            $relations = array_merge($relations, ['user', 'assignee', 'priorityHistory.changedBy', 'images.analysis']);
         }
 
         return $report->load($relations);
