@@ -140,7 +140,7 @@ function Task({ id, onChanged }) {
           </div>
         </div>
         <Steps job={job} />
-        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-xs text-ink/55">Scheduled</dt>
             <dd className="font-medium">{job.scheduled_at ? formatDate(job.scheduled_at, true) : 'Not scheduled'}</dd>
@@ -217,7 +217,7 @@ function Task({ id, onChanged }) {
       <section className={`${panel} space-y-4 p-5`} aria-label="Before and after photos">
         <h3 className="font-serif text-xl text-forest">Photo evidence</h3>
         {open && (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
               <p className="mb-2 text-sm font-semibold text-[#8A4B0F]">Before you start</p>
               <EvidenceUploader type="before" onUpload={upload('before')} disabled={!job.can.upload_before} />
@@ -321,7 +321,7 @@ export default function CollectorCleanupAssignments() {
       ) : !tasks ? (
         <div className={`${panel} h-[420px] animate-pulse`} aria-busy="true" />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
           <aside className="space-y-3">
             <label className="flex items-center gap-2 text-xs font-semibold text-ink/70">
               <input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} className="accent-[#1F4A2E]" />

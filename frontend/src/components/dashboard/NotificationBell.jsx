@@ -81,7 +81,7 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div role="dialog" aria-label="Notifications" className="dash-pop absolute right-0 mt-2 w-[min(92vw,380px)] overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-ink/10">
+        <div role="dialog" aria-label="Notifications" className="dash-pop fixed inset-x-3 top-[76px] z-40 overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-ink/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[380px]">
           <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3">
             <div>
               <p className="text-sm font-semibold text-ink">Notifications</p>
@@ -96,7 +96,7 @@ export default function NotificationBell() {
               </button>
             )}
           </div>
-          <div className="max-h-[60vh] divide-y divide-ink/[0.06] overflow-y-auto">
+          <div className="max-h-[min(60vh,calc(100dvh-180px))] divide-y divide-ink/[0.06] overflow-y-auto">
             {items.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-ink/55">You have no notifications yet.</p>
             ) : (

@@ -38,6 +38,15 @@ import { ToastProvider } from './components/ui/Toast'
 import { AuthProvider, RequireAuth } from './auth'
 import { NotificationsProvider } from './notifications'
 import Notifications from './pages/Notifications'
+import RecyclingMapPage from './pages/RecyclingMapPage'
+import Rewards from './pages/Rewards'
+import MyWaste from './pages/MyWaste'
+import History from './pages/History'
+import Impact from './pages/Impact'
+import AdminVehicles from './pages/AdminVehicles'
+import AdminVehicleDetail from './pages/AdminVehicleDetail'
+import AdminVehicleCostReport from './pages/AdminVehicleCostReport'
+import CollectorVehicle from './pages/CollectorVehicle'
 
 // The dashboard and admin pages have their own sidebar shell, so the public navbar and footer are left out there.
 function Shell() {
@@ -154,6 +163,16 @@ function Shell() {
           ['/collector/collections', CollectorCollections],
           // Real-time notifications
           ['/dashboard/notifications', Notifications],
+          ['/dashboard/recycling-map', RecyclingMapPage],
+          ['/dashboard/rewards', Rewards],
+          ['/dashboard/my-waste', MyWaste],
+          ['/dashboard/history', History],
+          ['/dashboard/impact', Impact],
+          // STEP 12: vehicle management
+          ['/admin/vehicles', AdminVehicles],
+          ['/admin/vehicles/cost-report', AdminVehicleCostReport],
+          ['/admin/vehicles/:id', AdminVehicleDetail],
+          ['/collector/vehicle', CollectorVehicle],
           // STEP 11: collector management
           ['/collector/pickups', CollectorCollections],
           ['/admin/collectors', AdminCollectors],

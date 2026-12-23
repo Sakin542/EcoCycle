@@ -129,6 +129,56 @@ services:
         condition: service_started
     networks: [ecocycle]
 
+  # STEP 12: the default queue (emails, including vehicle document reminders). The
+  # "queue" service above only handles photo analysis ("vision").
+  # Before the first start, look at what is waiting: `php artisan queue:clear --queue=default`
+  # drops old test emails, otherwise they are all sent.
+  queue-default:
+    build:
+      context: ./docker/backend
+    container_name: ecocycle-queue-default
+    restart: unless-stopped
+    working_dir: /var/www/html
+    entrypoint: ["php", "artisan", "queue:work", "--queue=default", "--tries=3", "--backoff=30", "--timeout=90", "--sleep=3"]
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      APP_URL: http://127.0.0.1:8080
+      REVERB_HOST: reverb
+      REVERB_PORT: 8080
+      REVERB_SCHEME: http
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [ecocycle]
+
+  # STEP 12: runs routes/console.php every minute (recurring pickups 00:15, pickup reminders
+  # 18:00, vehicle document reminders 09:00 Asia/Dhaka, token pruning).
+  scheduler:
+    build:
+      context: ./docker/backend
+    container_name: ecocycle-scheduler
+    restart: unless-stopped
+    working_dir: /var/www/html
+    entrypoint: ["php", "artisan", "schedule:work"]
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      APP_URL: http://127.0.0.1:8080
+      REVERB_HOST: reverb
+      REVERB_PORT: 8080
+      REVERB_SCHEME: http
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [ecocycle]
+
   # WebSocket server (Laravel Reverb) for real-time notifications. Browsers connect to
   # ws://127.0.0.1:8085; the backend and queue publish to it as reverb:8080.
   # App id, key and secret come from REVERB_APP_* in backend/.env.

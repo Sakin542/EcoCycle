@@ -34,6 +34,7 @@ class CleanupAssignmentService
     public function __construct(
         private readonly WasteReportService $reports,
         private readonly WorkflowNotifier $notifier,
+        private readonly VehicleAvailabilityService $availability,
     ) {}
 
     // ---------------------------------------------------------------- queries
@@ -105,13 +106,20 @@ class CleanupAssignmentService
             ->get();
     }
 
-    /** Vehicles that can be sent out now (not in maintenance or retired). */
-    public function availableVehicles(): Collection
+    /**
+     * Every vehicle that is not retired or archived, with whether it can go out at `$at`
+     * (or today) and why not (STEP 12: VehicleAvailabilityService).
+     *
+     * @return Collection<int, array{vehicle: Vehicle, available: bool, reason: ?string, warnings: list<string>}>
+     */
+    public function availableVehicles(?Carbon $at = null): Collection
     {
-        return Vehicle::query()
-            ->whereIn('current_status', [VehicleStatus::Available->value, VehicleStatus::InService->value])
-            ->orderBy('vehicle_code')
-            ->get();
+        return Vehicle::query()->where('current_status', '!=', VehicleStatus::Retired->value)->orderBy('vehicle_code')->get()
+            ->map(function (Vehicle $v) use ($at) {
+                $check = $at ? $this->availability->check($v, null, null, ['at' => $at]) : $this->availability->check($v, now(config('ecocycle.collection.timezone')));
+
+                return ['vehicle' => $v, 'available' => $check['available'], 'reason' => $check['reasons'][0] ?? null, 'warnings' => $check['warnings']];
+            });
     }
 
     /** Approved reports with no active cleanup job yet, highest priority first. */
@@ -144,8 +152,8 @@ class CleanupAssignmentService
     public function create(WasteReport $report, User $actor, array $data): CleanupAssignment
     {
         $collector = isset($data['collector_id']) ? $this->collector((int) $data['collector_id']) : null;
-        $vehicle = isset($data['vehicle_id']) ? $this->vehicle((int) $data['vehicle_id']) : null;
-        $scheduledAt = isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null;
+        $scheduledAt = isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at'])->setTimezone(config('app.timezone')) : null;
+        $vehicle = isset($data['vehicle_id']) ? $this->vehicle((int) $data['vehicle_id'], $scheduledAt, null, $collector) : null;
         if ($scheduledAt && ! $collector) {
             throw ValidationException::withMessages(['scheduled_at' => 'Choose a collector before scheduling the cleanup.']);
         }
@@ -194,8 +202,10 @@ class CleanupAssignmentService
     public function assign(CleanupAssignment $assignment, User $actor, array $data): CleanupAssignment
     {
         $collector = $this->collector((int) $data['collector_id']);
-        $vehicle = isset($data['vehicle_id']) ? $this->vehicle((int) $data['vehicle_id']) : null;
-        $scheduledAt = isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null;
+        $scheduledAt = isset($data['scheduled_at']) ? Carbon::parse($data['scheduled_at'])->setTimezone(config('app.timezone')) : null;
+        $vehicle = isset($data['vehicle_id']) && (int) $data['vehicle_id'] !== $assignment->vehicle_id
+            ? $this->vehicle((int) $data['vehicle_id'], $scheduledAt ?? $assignment->scheduled_at, $assignment->id, $collector)
+            : null;
         $previous = null;
 
         $result = DB::transaction(function () use ($assignment, $actor, $data, $collector, $vehicle, $scheduledAt, &$previous) {
@@ -285,7 +295,7 @@ class CleanupAssignmentService
                     if (empty($data['scheduled_at'])) {
                         throw ValidationException::withMessages(['scheduled_at' => 'Choose the date and time of the cleanup.']);
                     }
-                    $at = Carbon::parse($data['scheduled_at']);
+                    $at = Carbon::parse($data['scheduled_at'])->setTimezone(config('app.timezone'));
                     if ($assignment->scheduled_at?->equalTo($at)) {
                         throw ValidationException::withMessages(['scheduled_at' => 'The cleanup is already scheduled for that time.']);
                     }
@@ -447,11 +457,18 @@ class CleanupAssignmentService
         return $user;
     }
 
-    private function vehicle(int $id): Vehicle
+    /** STEP 12: the same availability check as pickups (status, maintenance, documents, other work at that time). */
+    private function vehicle(int $id, ?Carbon $at = null, ?int $ignoreCleanupId = null, ?User $collector = null): Vehicle
     {
-        $vehicle = Vehicle::query()->find($id);
-        if (! $vehicle || in_array($vehicle->current_status, [VehicleStatus::Maintenance, VehicleStatus::Retired], true)) {
-            throw ValidationException::withMessages(['vehicle_id' => 'Choose a vehicle that is not in maintenance or retired.']);
+        $vehicle = Vehicle::withTrashed()->find($id);
+        if (! $vehicle) {
+            throw ValidationException::withMessages(['vehicle_id' => 'This vehicle does not exist.']);
+        }
+        $reason = $at
+            ? $this->availability->reason($vehicle, null, null, ['at' => $at, 'ignore_cleanup_id' => $ignoreCleanupId, 'collector_user_id' => $collector?->id])
+            : $this->availability->reason($vehicle);
+        if ($reason) {
+            throw ValidationException::withMessages(['vehicle_id' => $reason]);
         }
 
         return $vehicle;

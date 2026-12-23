@@ -41,7 +41,7 @@ export default function Hero() {
   return (
     <section id="home" className="relative overflow-hidden">
       <FloatingLeaves />
-      <div className="container-x relative grid items-center gap-10 pb-10 pt-10 sm:pt-14 lg:grid-cols-[1fr_1.15fr] lg:gap-6 lg:pb-6">
+      <div className="container-x relative grid grid-cols-1 items-center gap-10 pb-10 pt-10 sm:pt-14 lg:grid-cols-[1fr_1.15fr] lg:gap-6 lg:pb-6">
         <div className="relative z-10">
           <p className="rise eyebrow flex items-center gap-3" style={delay(0.2)}>
             Cleaner Today

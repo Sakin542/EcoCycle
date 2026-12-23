@@ -1,24 +1,58 @@
-import { useMemo, useState } from 'react'
-import { categories, fmtDay, wasteSeries } from '../../data/dashboard'
+import { useEffect, useMemo, useState } from 'react'
+import { isDemoMode, myWaste } from '../../api'
+import { categoryColor } from './wasteColors'
 import DIcon from './DashIcons'
 
-const MAX = 20 // kg, y-axis ceiling
-const TICKS = [20, 15, 10, 5, 0]
 const PLOT_H = 180 // px
 
-const total = (d) => categories.reduce((s, c) => s + d[c.key], 0)
+const fmtDay = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
-export default function WasteChart() {
-  const [days, setDays] = useState(7)
+/** Round the y-axis ceiling up to a tidy number (5, 10, 20, 25, 50, ...). */
+function niceMax(v) {
+  if (v <= 5) return 5
+  const p = 10 ** Math.floor(Math.log10(v))
+  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= v)
+}
+
+/**
+ * The user's own waste per day, stacked by category (GET /my-waste).
+ * `data` can be passed in (the My waste page already has it); otherwise the chart loads it.
+ */
+export default function WasteChart({ title = 'Waste Collection Overview', ranges = [7, 14], data: given = null, days: givenDays, onDays }) {
+  const [ownDays, setOwnDays] = useState(ranges[0])
+  const days = givenDays ?? ownDays
+  const setDays = onDays ?? setOwnDays
+  const [loaded, setLoaded] = useState(null)
   const [asTable, setAsTable] = useState(false)
-  const data = useMemo(() => wasteSeries(days), [days])
+
+  useEffect(() => {
+    if (given || isDemoMode) return
+    let live = true
+    myWaste({ days, per_page: 1 }).then(({ data }) => live && setLoaded(data.daily)).catch(() => live && setLoaded([]))
+    return () => {
+      live = false
+    }
+  }, [days, given])
+
+  const daily = given ?? loaded
+  const { data, categories, MAX, TICKS } = useMemo(() => {
+    const rows = daily ?? []
+    const keys = [...new Set(rows.flatMap((r) => Object.keys(r.by_category || {})))]
+    const categories = keys.map((key) => ({ key, label: key.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase()), color: categoryColor(key) }))
+    const data = rows.map((r) => ({ date: new Date(`${r.date}T00:00:00`), ...Object.fromEntries(keys.map((k) => [k, Number(r.by_category?.[k] ?? 0)])) }))
+    const top = Math.max(0, ...data.map((d) => keys.reduce((s, k) => s + d[k], 0)))
+    const MAX = niceMax(top)
+    return { data, categories, MAX, TICKS: [1, 0.75, 0.5, 0.25, 0].map((f) => +(MAX * f).toFixed(1)) }
+  }, [daily])
+  const total = (d) => categories.reduce((s, c) => s + d[c.key], 0)
+  const empty = daily && data.every((d) => total(d) === 0)
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-3 font-serif text-[20px] text-forest 2xl:text-[22px]">
           <DIcon name="leaf" className="h-6 w-6 text-[#4E9A5B]" />
-          Waste Collection Overview
+          {title}
         </h2>
         <div className="flex items-center gap-1">
           <button
@@ -37,15 +71,24 @@ export default function WasteChart() {
               onChange={(e) => setDays(+e.target.value)}
               className="cursor-pointer appearance-none rounded-lg bg-transparent py-1 pl-2 pr-6 text-xs font-medium text-forest hover:bg-sage-100 focus:outline-none focus:ring-2 focus:ring-leaf/30"
             >
-              <option value={7}>Last 7 Days</option>
-              <option value={14}>Last 14 Days</option>
+              {ranges.map((r) => (
+                <option key={r} value={r}>
+                  Last {r} Days
+                </option>
+              ))}
             </select>
             <DIcon name="chevron" className="pointer-events-none absolute right-1 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-forest" />
           </label>
         </div>
       </div>
 
-      {asTable ? (
+      {daily === null ? (
+        <div className="mt-5 animate-pulse rounded-lg bg-ink/[0.04]" style={{ height: PLOT_H + 24 }} />
+      ) : empty ? (
+        <p className="mt-5 grid place-items-center rounded-lg bg-sage-50 p-6 text-center text-sm text-ink/60" style={{ minHeight: PLOT_H }}>
+          No waste collected in the last {days} days. Schedule a pickup to see it here.
+        </p>
+      ) : asTable ? (
         <div className="mt-4 max-h-[260px] overflow-auto rounded-lg ring-1 ring-ink/10">
           <table className="w-full text-left text-xs">
             <thead className="sticky top-0 bg-sage-100 text-ink/70">
@@ -65,7 +108,7 @@ export default function WasteChart() {
                   <td className="px-2 py-1.5">{fmtDay(d.date)}</td>
                   {categories.map((c) => (
                     <td key={c.key} className="px-2 py-1.5 text-right">
-                      {d[c.key]}
+                      {d[c.key] ? d[c.key] : '–'}
                     </td>
                   ))}
                   <td className="px-2 py-1.5 text-right font-semibold">{total(d).toFixed(1)}</td>
@@ -114,8 +157,8 @@ export default function WasteChart() {
                       ))}
                     </div>
 
-                    {/* tooltip */}
-                    <div className="pointer-events-none absolute bottom-full z-10 mb-2 w-40 scale-95 rounded-lg bg-white p-2.5 text-xs opacity-0 shadow-xl ring-1 ring-ink/10 transition group-hover:scale-100 group-hover:opacity-100 group-focus:scale-100 group-focus:opacity-100">
+                    {/* tooltip: centred, but kept inside the chart at both ends */}
+                    <div className={`pointer-events-none absolute bottom-full z-10 mb-2 w-40 scale-95 ${i < 2 ? 'left-0' : i >= data.length - 2 ? 'right-0' : ''} rounded-lg bg-white p-2.5 text-xs opacity-0 shadow-xl ring-1 ring-ink/10 transition group-hover:scale-100 group-hover:opacity-100 group-focus:scale-100 group-focus:opacity-100`}>
                       <p className="mb-1.5 font-semibold text-ink">{fmtDay(d.date)}</p>
                       {[...categories].reverse().map((c) => (
                         <p key={c.key} className="flex items-center justify-between gap-2 text-ink/70">
@@ -139,7 +182,7 @@ export default function WasteChart() {
             <div className="mt-2 flex justify-around gap-1 text-[11px] text-ink/60">
               {data.map((d, i) => (
                 <span key={+d.date} className="flex-1 text-center">
-                  {days > 7 && i % 2 ? '' : fmtDay(d.date)}
+                  {(days > 7 && i % Math.ceil(days / 7)) || (days > 14 && i % 4) ? '' : fmtDay(d.date)}
                 </span>
               ))}
             </div>
@@ -148,6 +191,7 @@ export default function WasteChart() {
       )}
 
       {/* legend */}
+      {categories.length > 0 && !empty && (
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink/75">
         {categories.map((c) => (
           <li key={c.key} className="flex items-center gap-1.5">
@@ -156,6 +200,7 @@ export default function WasteChart() {
           </li>
         ))}
       </ul>
+      )}
     </div>
   )
 }

@@ -109,7 +109,7 @@ export default function RequestCollection() {
           </Link>
         </section>
       ) : (
-        <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]" noValidate>
+        <form onSubmit={submit} className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]" noValidate>
           <div className="space-y-5">
             <section className={`${panel} space-y-4 p-5 sm:p-6`} aria-labelledby="what-title">
               <h2 id="what-title" className="font-serif text-2xl text-forest">
@@ -136,7 +136,7 @@ export default function RequestCollection() {
                   </select>
                 </Field>
               )}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Waste category" id="r-cat" error={errors.waste_category_id}>
                   <select id="r-cat" value={form.waste_category_id} onChange={set('waste_category_id')} className={inputClass(errors.waste_category_id)} required>
                     <option value="">Choose…</option>

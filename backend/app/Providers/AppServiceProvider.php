@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\ImageSimilarity;
 use App\Services\ImageSimilarity\NullImageSimilarity;
+use App\Services\VehicleBroadcaster;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -16,6 +17,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // One per request/job: collects vehicle changes and pushes them after commit (STEP 12).
+        $this->app->scoped(VehicleBroadcaster::class);
         // Duplicate detection's photo comparison (STEP 09). Swap for a pHash / embedding implementation later.
         $this->app->bind(ImageSimilarity::class, NullImageSimilarity::class);
     }
@@ -67,6 +70,15 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('cr-min|'.($request->user()?->id ?: $request->ip())),
             Limit::perHour(60)->by('cr-hour|'.($request->user()?->id ?: $request->ip())),
         ]);
+
+        // Vehicle photos, documents, receipts and fuel logs (STEP 12), per user.
+        RateLimiter::for('vehicle-uploads', fn (Request $request) => [
+            Limit::perMinute(20)->by('vu-min|'.($request->user()?->id ?: $request->ip())),
+            Limit::perHour(200)->by('vu-hour|'.($request->user()?->id ?: $request->ip())),
+        ]);
+
+        // CSV exports and document download links (STEP 12), per user.
+        RateLimiter::for('vehicle-exports', fn (Request $request) => Limit::perMinute(10)->by('ve|'.($request->user()?->id ?: $request->ip())));
 
         // Forgot/reset password, per email+IP. The password broker also allows
         // only one reset email per address every 60 seconds (config/auth.php).

@@ -49,13 +49,17 @@ class CollectionAssignmentController extends Controller
                 'slot_load' => $row['slot_load'],
                 'available' => $row['available'],
             ])->values(),
-            'vehicles' => $this->assignments->vehicleOptions()->map(fn ($v) => [
-                'id' => $v->id,
-                'vehicle_code' => $v->vehicle_code,
-                'registration_number' => $v->registration_number,
-                'vehicle_type' => $v->vehicle_type?->value,
-                'capacity' => (float) $v->capacity,
-                'status' => $v->current_status?->value,
+            // STEP 12: every usable-looking vehicle, with availability for this date and slot.
+            'vehicles' => $this->assignments->vehicleOptions($date, $v['pickup_time_slot_id'] ?? null)->map(fn ($row) => [
+                'id' => $row['vehicle']->id,
+                'vehicle_code' => $row['vehicle']->vehicle_code,
+                'registration_number' => $row['vehicle']->registration_number,
+                'vehicle_type' => $row['vehicle']->vehicle_type?->value,
+                'capacity' => (float) $row['vehicle']->capacity,
+                'status' => $row['vehicle']->current_status?->value,
+                'available' => $row['available'],
+                'unavailable_reason' => $row['reason'],
+                'warnings' => $row['warnings'],
             ])->values(),
             'slots' => PickupTimeSlot::query()->orderBy('sort_order')->get()->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'window' => $s->window(), 'is_active' => $s->is_active])->values(),
             'limits' => [

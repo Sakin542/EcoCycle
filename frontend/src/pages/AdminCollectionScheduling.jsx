@@ -98,9 +98,9 @@ function RequestsTab({ preset, onOpen, refresh }) {
         ))}
         <input value={filters.area} onChange={set('area')} placeholder="Area / district" aria-label="Area" className={`${inputClass()} lg:w-40`} />
         <div className="flex items-center gap-2 text-xs text-ink/60">
-          <input type="date" value={filters.from} onChange={set('from')} aria-label="From date" className={`${inputClass()} sm:w-auto`} />
+          <input type="date" value={filters.from} onChange={set('from')} aria-label="From date" className={`${inputClass()} min-w-0 flex-1 sm:w-auto sm:flex-none`} />
           <span>to</span>
-          <input type="date" value={filters.to} min={filters.from || undefined} onChange={set('to')} aria-label="To date" className={`${inputClass()} sm:w-auto`} />
+          <input type="date" value={filters.to} min={filters.from || undefined} onChange={set('to')} aria-label="To date" className={`${inputClass()} min-w-0 flex-1 sm:w-auto sm:flex-none`} />
         </div>
       </div>
       {error ? (
@@ -270,12 +270,12 @@ function CalendarTab({ onOpen, refresh }) {
           {options.slots.map((s) => {
             const list = (byDay[ymd(anchor)] ?? []).filter((e) => e.slot?.id === s.id)
             return (
-              <div key={s.id} className="grid gap-3 p-4 sm:grid-cols-[160px_1fr]">
+              <div key={s.id} className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-[160px_1fr]">
                 <p className="text-sm font-semibold text-forest">
                   {s.name}
                   <span className="block text-xs font-normal text-ink/55">{s.window}</span>
                 </p>
-                <div className="grid gap-2 sm:grid-cols-3">{list.length ? list.map((e) => <EventChip key={e.id} e={e} />) : <span className="text-xs text-ink/45">No pickups</span>}</div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{list.length ? list.map((e) => <EventChip key={e.id} e={e} />) : <span className="text-xs text-ink/45">No pickups</span>}</div>
               </div>
             )
           })}
@@ -457,7 +457,7 @@ function SlotsTab() {
   const toggleDay = (d) => setForm((f) => ({ ...f, operating_days: f.operating_days.includes(d) ? f.operating_days.filter((x) => x !== d) : [...f.operating_days, d] }))
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className={`${panel} overflow-x-auto`}>
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="border-b border-ink/10 text-xs text-ink/55">

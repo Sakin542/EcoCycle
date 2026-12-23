@@ -16,6 +16,18 @@ function AssignForm({ report, options, onCancel, onCreated }) {
   const toast = useToast()
   const [form, setForm] = useState({ collector_id: '', vehicle_id: '', scheduled_at: '', priority: report.priority, instructions: '' })
   const [error, setError] = useState('')
+  // STEP 12: vehicles answer for the chosen time (busy, in maintenance, expired papers...).
+  const [vehicles, setVehicles] = useState(options.vehicles)
+  useEffect(() => {
+    const at = fromLocalInput(form.scheduled_at)
+    let live = true
+    adminCleanupOptions(at ? { scheduled_at: at } : {})
+      .then((o) => live && setVehicles(o.vehicles))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [form.scheduled_at])
   const [busy, setBusy] = useState(false)
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
@@ -46,7 +58,7 @@ function AssignForm({ report, options, onCancel, onCreated }) {
       <p className="text-sm font-semibold text-forest">
         Assign {report.reference_number} · {report.title}
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-xs font-semibold text-ink/70">
           Collector
           <select value={form.collector_id} onChange={set('collector_id')} className={inputClass()}>
@@ -62,9 +74,9 @@ function AssignForm({ report, options, onCancel, onCreated }) {
           Vehicle <span className="font-normal">(if needed)</span>
           <select value={form.vehicle_id} onChange={set('vehicle_id')} className={inputClass()}>
             <option value="">No vehicle</option>
-            {options.vehicles.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.vehicle_code} · {v.vehicle_type} · {Number(v.capacity)} kg
+            {vehicles.map((v) => (
+              <option key={v.id} value={v.id} disabled={v.available === false && String(v.id) !== form.vehicle_id}>
+                {v.vehicle_code} · {v.vehicle_type} · {Number(v.capacity)} kg{v.available === false ? ` — ${v.unavailable_reason}` : v.warnings?.length ? ` (! ${v.warnings[0]})` : ''}
               </option>
             ))}
           </select>
@@ -200,7 +212,7 @@ export default function AdminCleanupAssignments() {
       {isDemoMode ? (
         <p className={`${panel} p-6 text-sm text-ink/75`}>Cleanup assignment needs the EcoCycle API.</p>
       ) : (
-        <div className="grid gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[400px_minmax(0,1fr)]">
           <section className={`${panel} space-y-3 p-5`} aria-labelledby="waiting-title">
             <div className="flex items-center justify-between">
               <h2 id="waiting-title" className="font-serif text-xl text-forest">
@@ -254,7 +266,7 @@ export default function AdminCleanupAssignments() {
             )}
             {options && (
               <p className="text-xs text-ink/55">
-                {options.collectors.length} active collector{options.collectors.length === 1 ? '' : 's'} · {options.vehicles.length} usable vehicle{options.vehicles.length === 1 ? '' : 's'}
+                {options.collectors.length} active collector{options.collectors.length === 1 ? '' : 's'} · {options.vehicles.filter((v) => v.available !== false).length} usable vehicle{options.vehicles.filter((v) => v.available !== false).length === 1 ? '' : 's'}
               </p>
             )}
           </section>

@@ -49,7 +49,7 @@ function ItemForm({ category, item, onCancel, onSaved }) {
     <form onSubmit={submit} noValidate className="space-y-4 rounded-2xl bg-white/70 p-4 ring-1 ring-forest/20">
       <h3 className="font-semibold text-forest">{item ? `Edit ${item.name}` : 'Add an item'}</h3>
       <FormError message={formError} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Name" id="item-name" error={errors.name}>
           <input id="item-name" value={form.name} onChange={set('name')} maxLength={120} className={inputClass(errors.name)} />
         </Field>

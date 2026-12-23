@@ -28,6 +28,9 @@ enum PermissionSlug: string
     case RecyclingCentersManage = 'recycling-centers.manage';
     case ReportsView = 'reports.view';
     case DashboardViewSystem = 'dashboard.view-system';
+    case VehiclesView = 'vehicles.view';
+    case VehiclesManage = 'vehicles.manage';
+    case VehiclesReports = 'vehicles.reports';
 
     // Every signed-in role
     case ProfileManage = 'profile.manage';
@@ -47,6 +50,7 @@ enum PermissionSlug: string
     case EvidenceUpload = 'evidence.upload';
     case RoutesViewAssigned = 'routes.view-assigned';
     case WasteReportsHandle = 'waste-reports.handle';
+    case VehiclesLogUsage = 'vehicles.log-usage';
 
     // Recycling Center Manager
     case RecyclingCenterManageOwn = 'recycling-center.manage-own';
@@ -72,6 +76,9 @@ enum PermissionSlug: string
             self::RecyclingCentersManage => 'Manage recycling centers',
             self::ReportsView => 'View administrative reports',
             self::DashboardViewSystem => 'View system-wide dashboard statistics',
+            self::VehiclesView => 'View vehicles, documents, maintenance and logs',
+            self::VehiclesManage => 'Register, assign and maintain vehicles',
+            self::VehiclesReports => 'View vehicle cost reports',
             self::ProfileManage => 'Manage own profile',
             self::PickupsCreate => 'Create pickup requests',
             self::CollectionsViewOwn => 'Track own collections',
@@ -85,6 +92,7 @@ enum PermissionSlug: string
             self::EvidenceUpload => 'Upload collection evidence',
             self::RoutesViewAssigned => 'View assigned routes',
             self::WasteReportsHandle => 'Be assigned waste reports to inspect or clear',
+            self::VehiclesLogUsage => 'Log fuel and trips for own assigned vehicle',
             self::RecyclingCenterManageOwn => 'Manage own recycling center information',
             self::IncomingWasteView => 'View incoming waste',
             self::RecyclingRecord => 'Record recycling activities',

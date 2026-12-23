@@ -48,7 +48,7 @@ export default function Features() {
           </p>
         </div>
 
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {features.map(({ tag, title, body }, i) => (
             <div key={title} id={`feature-${tag.toLowerCase()}`} className="reveal flex" style={{ transitionDelay: `${(i % 3) * 80}ms` }}>
               <article className="group w-full rounded-xl bg-cream p-6 shadow-card ring-1 ring-ink/5 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lg">

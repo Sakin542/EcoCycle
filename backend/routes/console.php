@@ -21,3 +21,9 @@ Schedule::command('ecocycle:send-pickup-reminders')
     ->dailyAt('18:00')
     ->timezone(config('ecocycle.collection.timezone'))
     ->withoutOverlapping();
+
+// STEP 12: vehicle document expiry reminders (30, 14, 7, 1 days before, on the day, then weekly).
+Schedule::command('ecocycle:send-vehicle-document-reminders')
+    ->dailyAt('09:00')
+    ->timezone(config('ecocycle.collection.timezone'))
+    ->withoutOverlapping();

@@ -10,11 +10,12 @@ use App\Http\Resources\CleanupAssignmentResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\CleanupAssignment;
 use App\Models\User;
-use App\Models\Vehicle;
 use App\Models\WasteReport;
 use App\Services\CleanupAssignmentService;
 use App\Services\WasteReportImageService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /** /admin/cleanup-assignments (STEP 09); routes require cleanups.manage. */
 class CleanupAssignmentController extends Controller
@@ -30,8 +31,11 @@ class CleanupAssignmentController extends Controller
     }
 
     /** What the assignment form needs: approved reports awaiting cleanup, collectors and vehicles. */
-    public function options(WasteReportImageService $images): JsonResponse
+    public function options(Request $request, WasteReportImageService $images): JsonResponse
     {
+        $at = $request->validate(['scheduled_at' => ['nullable', 'date']])['scheduled_at'] ?? null;
+        $at = $at ? Carbon::parse($at) : null;
+
         return ApiResponse::success([
             'reports' => $this->cleanups->reportsAwaitingCleanup()->map(fn (WasteReport $r) => [
                 'id' => $r->id,
@@ -51,13 +55,17 @@ class CleanupAssignmentController extends Controller
                 'name' => $u->name,
                 'open_cleanups' => (int) $u->open_cleanups_count,
             ])->values(),
-            'vehicles' => $this->cleanups->availableVehicles()->map(fn (Vehicle $v) => [
-                'id' => $v->id,
-                'vehicle_code' => $v->vehicle_code,
-                'registration_number' => $v->registration_number,
-                'vehicle_type' => $v->vehicle_type?->value,
-                'capacity' => $v->capacity,
-                'status' => $v->current_status?->value,
+            // STEP 12: with availability (now, or at ?scheduled_at) and the reason when not.
+            'vehicles' => $this->cleanups->availableVehicles($at)->map(fn (array $row) => [
+                'id' => $row['vehicle']->id,
+                'vehicle_code' => $row['vehicle']->vehicle_code,
+                'registration_number' => $row['vehicle']->registration_number,
+                'vehicle_type' => $row['vehicle']->vehicle_type?->value,
+                'capacity' => $row['vehicle']->capacity,
+                'status' => $row['vehicle']->current_status?->value,
+                'available' => $row['available'],
+                'unavailable_reason' => $row['reason'],
+                'warnings' => $row['warnings'],
             ])->values(),
         ], 'Cleanup assignment options retrieved successfully');
     }

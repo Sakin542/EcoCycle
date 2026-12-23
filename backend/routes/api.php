@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\API\ActivityController;
 use App\Http\Controllers\API\AddressController;
 use App\Http\Controllers\API\Admin\CleanupAssignmentController as AdminCleanupAssignmentController;
 use App\Http\Controllers\API\Admin\CleanupCompletionController;
@@ -8,6 +9,9 @@ use App\Http\Controllers\API\Admin\CollectionSchedulingController;
 use App\Http\Controllers\API\Admin\CollectorController;
 use App\Http\Controllers\API\Admin\MissedPickupManagementController;
 use App\Http\Controllers\API\Admin\PickupTimeSlotController as AdminPickupTimeSlotController;
+use App\Http\Controllers\API\Admin\VehicleController;
+use App\Http\Controllers\API\Admin\VehicleCostReportController;
+use App\Http\Controllers\API\Admin\VehicleRecordsController;
 use App\Http\Controllers\API\Admin\WasteCategoryManagementController;
 use App\Http\Controllers\API\Admin\WasteItemManagementController;
 use App\Http\Controllers\API\Admin\WasteReportDuplicateController;
@@ -20,12 +24,15 @@ use App\Http\Controllers\API\CollectionHistoryController;
 use App\Http\Controllers\API\CollectionRequestController;
 use App\Http\Controllers\API\CollectorCollectionController;
 use App\Http\Controllers\API\CollectorProfileController;
+use App\Http\Controllers\API\CollectorVehicleController;
 use App\Http\Controllers\API\DashboardController;
 use App\Http\Controllers\API\EmailVerificationController;
 use App\Http\Controllers\API\FeedbackController;
 use App\Http\Controllers\API\HealthController;
+use App\Http\Controllers\API\ImpactController;
 use App\Http\Controllers\API\LocationController;
 use App\Http\Controllers\API\MissedPickupController;
+use App\Http\Controllers\API\MyWasteController;
 use App\Http\Controllers\API\NotificationController;
 use App\Http\Controllers\API\PasswordController;
 use App\Http\Controllers\API\PickupRequestController;
@@ -33,6 +40,7 @@ use App\Http\Controllers\API\PickupTimeSlotController;
 use App\Http\Controllers\API\ProfileController;
 use App\Http\Controllers\API\RecurringPickupController;
 use App\Http\Controllers\API\RecyclingCenterController;
+use App\Http\Controllers\API\RecyclingMapController;
 use App\Http\Controllers\API\RecyclingRecordController;
 use App\Http\Controllers\API\RewardController;
 use App\Http\Controllers\API\RoleController;
@@ -112,6 +120,8 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:auth')->name('profile.password');
 
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        // Live recycling map: centres and smart bins, nearest first when lat/lng are given.
+        Route::get('/map/points', [RecyclingMapController::class, 'index'])->name('map.points');
         // In-app notifications (STEP 08).
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
@@ -120,6 +130,14 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
 
     // --- Signed in, active and email verified -------------------------------
     Route::middleware(['auth:sanctum', 'active', 'verified'])->group(function () {
+
+        // Own points, waste and activity (dashboard pages). Read-only, own data only.
+        Route::get('/rewards', [RewardController::class, 'index'])
+            ->middleware('permission:rewards.view-own|reports.view')->name('rewards.index');
+        Route::get('/my-waste', [MyWasteController::class, 'index'])->name('my-waste.index');
+        Route::get('/activity', [ActivityController::class, 'index'])->name('activity.index');
+        Route::get('/impact', [ImpactController::class, 'index'])
+            ->middleware('permission:impact.view-own|reports.view')->name('impact.index');
 
         // Own addresses (STEP 06); AddressPolicy enforces ownership.
         Route::apiResource('addresses', AddressController::class);
@@ -315,6 +333,67 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::patch('/missed-pickups/{missed_pickup}/resolve', [MissedPickupManagementController::class, 'resolve'])->whereNumber('missed_pickup')->name('missed-pickups.resolve');
         });
 
+        // --- Vehicles (STEP 12) -------------------------------------------------
+        // Fixed paths (summary, cost-report, collector-options) come before /{vehicle}.
+        Route::prefix('admin/vehicles')->name('admin.vehicles.')->group(function () {
+            Route::middleware('permission:vehicles.reports')->group(function () {
+                Route::get('/cost-report', [VehicleCostReportController::class, 'show'])->name('cost-report');
+                Route::get('/cost-report/csv', [VehicleCostReportController::class, 'csv'])->middleware('throttle:vehicle-exports')->name('cost-report.csv');
+            });
+
+            Route::middleware('permission:vehicles.view|vehicles.manage')->group(function () {
+                Route::get('/', [VehicleController::class, 'index'])->name('index');
+                Route::get('/summary', [VehicleController::class, 'summary'])->name('summary');
+                Route::get('/collector-options', [VehicleController::class, 'collectorOptions'])->name('collector-options');
+                Route::get('/{vehicle}', [VehicleController::class, 'show'])->whereNumber('vehicle')->withTrashed()->name('show');
+                Route::get('/{vehicle}/availability', [VehicleController::class, 'availability'])->whereNumber('vehicle')->name('availability');
+                Route::get('/{vehicle}/assignments', [VehicleController::class, 'assignments'])->whereNumber('vehicle')->withTrashed()->name('assignments');
+                Route::get('/{vehicle}/documents', [VehicleRecordsController::class, 'documents'])->whereNumber('vehicle')->withTrashed()->name('documents');
+                Route::get('/{vehicle}/documents/{document}/download', [VehicleRecordsController::class, 'downloadDocument'])
+                    ->whereNumber(['vehicle', 'document'])->withTrashed()->middleware('throttle:vehicle-exports')->name('documents.download');
+                Route::get('/{vehicle}/maintenance', [VehicleRecordsController::class, 'maintenance'])->whereNumber('vehicle')->withTrashed()->name('maintenance');
+                Route::get('/{vehicle}/fuel-logs', [VehicleRecordsController::class, 'fuelLogs'])->whereNumber('vehicle')->withTrashed()->name('fuel-logs');
+                Route::get('/{vehicle}/usage-logs', [VehicleRecordsController::class, 'usageLogs'])->whereNumber('vehicle')->withTrashed()->name('usage-logs');
+            });
+
+            Route::middleware('permission:vehicles.manage')->group(function () {
+                Route::post('/', [VehicleController::class, 'store'])->middleware('throttle:vehicle-uploads')->name('store');
+                Route::put('/{vehicle}', [VehicleController::class, 'update'])->whereNumber('vehicle')->middleware('throttle:vehicle-uploads')->name('update');
+                Route::patch('/{vehicle}/status', [VehicleController::class, 'status'])->whereNumber('vehicle')->name('status');
+                Route::patch('/{vehicle}/archive', [VehicleController::class, 'archive'])->whereNumber('vehicle')->name('archive');
+                Route::patch('/{vehicle}/restore', [VehicleController::class, 'restore'])->whereNumber('vehicle')->withTrashed()->name('restore');
+                Route::patch('/{vehicle}/retire', [VehicleController::class, 'retire'])->whereNumber('vehicle')->name('retire');
+                Route::post('/{vehicle}/assign', [VehicleController::class, 'assign'])->whereNumber('vehicle')->name('assign');
+                Route::patch('/{vehicle}/release', [VehicleController::class, 'release'])->whereNumber('vehicle')->name('release');
+
+                Route::post('/{vehicle}/documents', [VehicleRecordsController::class, 'storeDocument'])->whereNumber('vehicle')->middleware('throttle:vehicle-uploads')->name('documents.store');
+                Route::post('/{vehicle}/documents/{document}/renew', [VehicleRecordsController::class, 'renewDocument'])->whereNumber(['vehicle', 'document'])->middleware('throttle:vehicle-uploads')->name('documents.renew');
+                Route::patch('/{vehicle}/documents/{document}/archive', [VehicleRecordsController::class, 'archiveDocument'])->whereNumber(['vehicle', 'document'])->name('documents.archive');
+
+                Route::post('/{vehicle}/maintenance', [VehicleRecordsController::class, 'storeMaintenance'])->whereNumber('vehicle')->name('maintenance.store');
+                Route::patch('/{vehicle}/maintenance/{record}/start', [VehicleRecordsController::class, 'startMaintenance'])->whereNumber(['vehicle', 'record'])->name('maintenance.start');
+                Route::patch('/{vehicle}/maintenance/{record}/complete', [VehicleRecordsController::class, 'completeMaintenance'])->whereNumber(['vehicle', 'record'])->name('maintenance.complete');
+                Route::patch('/{vehicle}/maintenance/{record}/cancel', [VehicleRecordsController::class, 'cancelMaintenance'])->whereNumber(['vehicle', 'record'])->name('maintenance.cancel');
+
+                Route::post('/{vehicle}/fuel-logs', [VehicleRecordsController::class, 'storeFuel'])->whereNumber('vehicle')->middleware('throttle:vehicle-uploads')->name('fuel-logs.store');
+                Route::patch('/{vehicle}/fuel-logs/{log}/void', [VehicleRecordsController::class, 'voidFuel'])->whereNumber(['vehicle', 'log'])->name('fuel-logs.void');
+                Route::post('/{vehicle}/usage-logs', [VehicleRecordsController::class, 'storeUsage'])->whereNumber('vehicle')->name('usage-logs.store');
+                Route::patch('/{vehicle}/usage-logs/{log}/end', [VehicleRecordsController::class, 'endUsage'])->whereNumber(['vehicle', 'log'])->name('usage-logs.end');
+                Route::patch('/{vehicle}/usage-logs/{log}/void', [VehicleRecordsController::class, 'voidUsage'])->whereNumber(['vehicle', 'log'])->name('usage-logs.void');
+            });
+        });
+
+        // The collector's own current vehicle (STEP 12).
+        Route::prefix('collector/vehicle')->name('collector.vehicle.')->middleware('permission:vehicles.log-usage')->group(function () {
+            Route::get('/', [CollectorVehicleController::class, 'show'])->name('show');
+            Route::get('/logs', [CollectorVehicleController::class, 'logs'])->name('logs');
+            Route::post('/fuel-logs', [CollectorVehicleController::class, 'storeFuel'])->middleware('throttle:vehicle-uploads')->name('fuel-logs.store');
+            Route::patch('/fuel-logs/{log}', [CollectorVehicleController::class, 'correctFuel'])->whereNumber('log')->name('fuel-logs.correct');
+            Route::post('/trips', [CollectorVehicleController::class, 'startTrip'])->name('trips.start');
+            Route::patch('/trips/{log}/end', [CollectorVehicleController::class, 'endTrip'])->whereNumber('log')->name('trips.end');
+            Route::patch('/trips/{log}', [CollectorVehicleController::class, 'correctTrip'])->whereNumber('log')->name('trips.correct');
+        });
+
         // Planned modules: gated by role permissions now, answer 501 until built.
         // Residents create pickups, agents see assigned ones, admins manage all.
         Route::get('/pickup-requests', [PickupRequestController::class, 'index'])
@@ -323,8 +402,6 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             ->middleware('permission:recycling-centers.manage|recycling-center.manage-own')->name('recycling-centers.index');
         Route::get('/recycling-records', [RecyclingRecordController::class, 'index'])
             ->middleware('permission:recycling-records.view|reports.view')->name('recycling-records.index');
-        Route::get('/rewards', [RewardController::class, 'index'])
-            ->middleware('permission:rewards.view-own|reports.view')->name('rewards.index');
         Route::get('/feedback', [FeedbackController::class, 'index'])
             ->middleware('permission:feedback.create|reports.view')->name('feedback.index');
     });

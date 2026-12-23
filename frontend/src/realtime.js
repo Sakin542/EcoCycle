@@ -29,14 +29,49 @@ export function connectRealtime(token) {
     // Sign private-channel joins with the API token (no cookies are used).
     authorizer: (channel) => ({
       authorize: (socketId, callback) => {
-        fetch(`${API_URL}/broadcasting/auth`, {
-          method: 'POST',
-          headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ socket_id: socketId, channel_name: channel.name }),
-        })
+        const send = () =>
+          fetch(`${API_URL}/broadcasting/auth`, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ socket_id: socketId, channel_name: channel.name }),
+          })
+        // Signing a channel join has no side effects, so a dropped connection is retried once.
+        send()
+          .catch(() => new Promise((r) => setTimeout(r, 1500)).then(send))
           .then(async (res) => (res.ok ? callback(null, await res.json()) : callback(new Error(`Channel sign-in failed (${res.status})`), null)))
           .catch((err) => callback(err, null))
       },
     }),
   })
+}
+
+// One shared connection per sign-in. Components acquire it and release it when they
+// unmount; it is closed only when nobody has used it for a moment. That avoids
+// "WebSocket is closed before the connection is established" when React mounts a
+// component twice in development, and when moving between pages.
+let shared = null // { token, echo, users, closeTimer }
+
+export function acquireRealtime(token) {
+  if (shared && shared.token !== token) {
+    clearTimeout(shared.closeTimer)
+    shared.echo.disconnect()
+    shared = null
+  }
+  if (!shared) shared = { token, echo: connectRealtime(token), users: 0, closeTimer: null }
+  clearTimeout(shared.closeTimer)
+  shared.users += 1
+  return shared.echo
+}
+
+export function releaseRealtime(echo) {
+  if (!shared || shared.echo !== echo) return
+  shared.users = Math.max(0, shared.users - 1)
+  if (shared.users > 0) return
+  const current = shared
+  current.closeTimer = setTimeout(() => {
+    if (shared === current && current.users === 0) {
+      current.echo.disconnect()
+      shared = null
+    }
+  }, 1500)
 }

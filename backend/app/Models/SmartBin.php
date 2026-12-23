@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SmartBinStatus;
+use App\Events\SmartBinUpdated;
 use Database\Factories\SmartBinFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 /** An IoT bin. Holds the latest sensor values; history is in smart_bin_readings. */
 class SmartBin extends Model
@@ -78,6 +80,9 @@ class SmartBin extends Model
             'last_sensor_update' => $at,
             'status' => $fillPercentage >= 100 ? SmartBinStatus::Full : ($this->status === SmartBinStatus::Full ? SmartBinStatus::Active : $this->status),
         ])->save();
+
+        // Move the bin on every open recycling map (never fails the reading).
+        DB::afterCommit(fn () => rescue(fn () => broadcast(new SmartBinUpdated($this))));
 
         return $reading;
     }

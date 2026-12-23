@@ -91,7 +91,7 @@ export default function CollectionDetail() {
       ) : !c ? (
         <div className={`${panel} h-[420px] animate-pulse`} aria-busy="true" />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-5">
             <header className={`${panel} space-y-4 p-5 sm:p-6`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -103,7 +103,7 @@ export default function CollectionDetail() {
                 <Badge status={c.status} label={c.status_label} />
               </div>
               <CollectionProgress request={c} />
-              <dl className="grid gap-4 border-t border-ink/10 pt-4 text-sm sm:grid-cols-3">
+              <dl className="grid grid-cols-1 gap-4 border-t border-ink/10 pt-4 text-sm sm:grid-cols-3">
                 {[
                   ['Category', [c.category?.name, c.item?.name].filter(Boolean).join(' · ') || '—'],
                   ['Pickup', `${formatDate(c.requested_date)}${c.time_slot ? ` · ${c.time_slot.name} ${c.time_slot.window}` : ''}`],
@@ -162,7 +162,7 @@ export default function CollectionDetail() {
                         </p>
                         <Badge status={run.status} label={run.status_label} />
                       </div>
-                      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+                      <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                         <div>
                           <dt className="text-xs text-ink/55">Collector</dt>
                           <dd className="font-medium">{run.collector?.name ?? '—'}</dd>

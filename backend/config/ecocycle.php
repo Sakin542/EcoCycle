@@ -27,7 +27,7 @@ return [
     ],
 
     'rate_limits' => [
-        'api' => (int) env('API_RATE_LIMIT', 60),
+        'api' => (int) env('API_RATE_LIMIT', 240),
         'auth' => (int) env('AUTH_RATE_LIMIT', 5),
         'verification' => (int) env('VERIFICATION_RATE_LIMIT', 6),
         'password_reset' => (int) env('PASSWORD_RESET_RATE_LIMIT', 5),
@@ -109,6 +109,54 @@ return [
         'name' => env('SUPER_ADMIN_NAME', 'EcoCycle Super Admin'),
         'email' => env('SUPER_ADMIN_EMAIL'),
         'password' => env('SUPER_ADMIN_PASSWORD'),
+    ],
+
+    /*
+    | Rewards and impact (dashboard, /rewards, /my-waste).
+    | levels: points needed for each level, lowest first.
+    | co2_kg_per_kg_recycled: a rough average used to estimate CO2 saved by recycling
+    | (mixed household recyclables). Replace it with your own figure if you have one.
+    */
+    'rewards' => [
+        'levels' => [
+            ['name' => 'Seedling', 'points' => 0],
+            ['name' => 'Sprout', 'points' => 100],
+            ['name' => 'Sapling', 'points' => 250],
+            ['name' => 'Tree', 'points' => 500],
+            ['name' => 'Forest', 'points' => 1000],
+            ['name' => 'Earth Guardian', 'points' => 2500],
+        ],
+    ],
+
+    'impact' => [
+        'co2_kg_per_kg_recycled' => (float) env('CO2_KG_PER_KG_RECYCLED', 1.5),
+        // Rough everyday equivalents shown on the Impact page (estimates, not measurements):
+        // CO2 one young tree absorbs in a year, and CO2 per km of an average petrol car.
+        'tree_co2_kg_per_year' => (float) env('TREE_CO2_KG_PER_YEAR', 21),
+        'car_co2_kg_per_km' => (float) env('CAR_CO2_KG_PER_KM', 0.12),
+    ],
+
+    /*
+    | Vehicle management (STEP 12).
+    | block_expired_documents: an expired registration or insurance blocks NEW assignments
+    |   (pickups, cleanups, collector handover). Existing assignments stay, with a warning.
+    | required_documents: a missing one is a warning only.
+    | reminder_days_before / overdue_repeat_days: when expiry reminders go out; email from
+    |   email_from_days before expiry, the assigned collector is told from collector_from_days.
+    | cleanup_block_hours: how long a cleanup job keeps its vehicle busy from its start time.
+    */
+    'vehicles' => [
+        'block_expired_documents' => (bool) env('VEHICLE_BLOCK_EXPIRED_DOCUMENTS', true),
+        'required_documents' => ['registration', 'insurance'],
+        'expiring_soon_days' => (int) env('VEHICLE_EXPIRING_SOON_DAYS', 30),
+        'reminder_days_before' => [30, 14, 7, 1],
+        'overdue_repeat_days' => 7,
+        'email_from_days' => 7,
+        'collector_from_days' => 7,
+        'cleanup_block_hours' => 3,
+        'log_correction_hours' => 24,
+        'max_upload_kb' => 5120,
+        'file_link_minutes' => 10,
     ],
 
 ];

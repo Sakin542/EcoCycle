@@ -18,11 +18,12 @@ class RoleAccessTest extends TestCase
         $expected = [
             'super_admin' => array_map(fn ($p) => $p->value, PermissionSlug::cases()),
             'admin' => ['users.view', 'users.manage', 'roles.assign', 'waste-categories.manage', 'waste-reports.manage', 'waste-reports.verify', 'cleanups.manage', 'pickups.manage',
-                'recycling-centers.manage', 'reports.view', 'dashboard.view-system', 'profile.manage'],
+                'recycling-centers.manage', 'reports.view', 'dashboard.view-system', 'profile.manage',
+                'vehicles.view', 'vehicles.manage', 'vehicles.reports'],
             'recycling_center_manager' => ['profile.manage', 'recycling-center.manage-own', 'incoming-waste.view',
                 'recycling.record', 'processing.update-status', 'recycling-records.view'],
             'collection_agent' => ['profile.manage', 'pickups.view-assigned', 'collections.update-status',
-                'measurements.record', 'evidence.upload', 'routes.view-assigned', 'waste-reports.handle'],
+                'measurements.record', 'evidence.upload', 'routes.view-assigned', 'waste-reports.handle', 'vehicles.log-usage'],
             'resident' => ['profile.manage', 'pickups.create', 'collections.view-own', 'rewards.view-own',
                 'impact.view-own', 'feedback.create', 'waste-reports.create'],
         ];
@@ -50,14 +51,15 @@ class RoleAccessTest extends TestCase
      */
     public function test_planned_modules_are_gated_by_role(): void
     {
+        // rewards answers 200 since it shows the user's own points; the permission gate is unchanged.
         $matrix = [
-            'resident' => ['pickup-requests' => 501, 'rewards' => 501, 'feedback' => 501,
+            'resident' => ['pickup-requests' => 501, 'rewards' => 200, 'feedback' => 501,
                 'recycling-centers' => 403, 'recycling-records' => 403],
             'collection_agent' => ['pickup-requests' => 501, 'rewards' => 403, 'feedback' => 403,
                 'recycling-centers' => 403, 'recycling-records' => 403],
             'recycling_center_manager' => ['pickup-requests' => 403, 'rewards' => 403, 'feedback' => 403,
                 'recycling-centers' => 501, 'recycling-records' => 501],
-            'admin' => ['pickup-requests' => 501, 'rewards' => 501, 'feedback' => 501,
+            'admin' => ['pickup-requests' => 501, 'rewards' => 200, 'feedback' => 501,
                 'recycling-centers' => 501, 'recycling-records' => 501],
         ];
 

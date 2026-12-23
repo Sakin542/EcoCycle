@@ -209,7 +209,7 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           <FormError message={formError || (treeError && `Couldn't load the location lists. ${treeError}`)} />
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Label" id="address_type" error={errors.address_type}>
               <select id="address_type" value={form.address_type} onChange={onInput('address_type')} className={select(errors.address_type)}>
                 {ADDRESS_TYPES.map((t) => (
@@ -226,7 +226,7 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
 
           <fieldset className="space-y-4">
             <legend className="sr-only">Area</legend>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field label="Division" id="division" error={errors.division}>
                 <select
                   id="division"
@@ -276,7 +276,7 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
             </div>
             <p className="-mt-2 text-xs text-ink/55">In a city, leave the upazila empty and write your neighbourhood (e.g. Dhanmondi) under Area.</p>
 
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_140px]">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_140px]">
               <Field label="Area (optional)" id="area" error={errors.area}>
                 <input
                   id="area"

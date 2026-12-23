@@ -12,7 +12,7 @@ const problems = [
 export default function About() {
   return (
     <section id="about" className="container-x py-16 sm:py-20">
-      <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
         <div className="reveal">
           <p className="eyebrow">About EcoCycle</p>
           <h2 className="mt-3 font-serif text-4xl leading-tight text-forest sm:text-[44px]">

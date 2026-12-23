@@ -140,7 +140,7 @@ export default function WasteCategoryDetail() {
           <div className={`${panel} h-[300px] animate-pulse`} />
         </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-5">
             <header className={`${panel} p-5 sm:p-6`}>
               <div className="flex flex-col gap-5 sm:flex-row sm:items-start">

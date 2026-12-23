@@ -157,20 +157,20 @@ export default function Footer() {
         )}
       </div>
 
-      <div className="container-x relative grid gap-10 pb-14 pt-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.3fr_1fr_1fr_1fr_1fr_1.4fr]">
-        <div className="f-item" style={stagger(0)}>
+      <div className="container-x relative grid grid-cols-2 gap-x-6 gap-y-7 pb-8 pt-8 sm:gap-10 sm:pb-14 sm:pt-12 lg:grid-cols-3 xl:grid-cols-[1.3fr_1fr_1fr_1fr_1fr_1.4fr]">
+        <div className="f-item col-span-2 sm:col-span-1" style={stagger(0)}>
           <Link to="/" className="logo-link inline-flex" aria-label="EcoCycle home">
-            <Logo light size="text-2xl" />
+            <Logo light size="text-xl sm:text-2xl" />
           </Link>
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
+          <p className="mt-2 max-w-xs text-xs leading-relaxed text-white/60 sm:mt-4 sm:text-sm">
             Smart AI-powered waste management and recycling. Report waste, optimize collection, recover resources.
           </p>
         </div>
 
         {columns.map(({ title, items }, c) => (
           <div key={title} className="f-item" style={stagger(c + 1)}>
-            <h3 className="f-heading text-sm font-semibold uppercase tracking-wider text-white">{title}</h3>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <h3 className="f-heading text-xs font-semibold uppercase tracking-wider text-white sm:text-sm">{title}</h3>
+            <ul className="mt-2.5 space-y-1.5 text-[13px] sm:mt-4 sm:space-y-2.5 sm:text-sm">
               {items.map(([label, to]) => (
                 <li key={label}>
                   <Link to={to} className="f-link">
@@ -183,8 +183,8 @@ export default function Footer() {
         ))}
 
         <div className="f-item" style={stagger(4)}>
-          <h3 className="f-heading text-sm font-semibold uppercase tracking-wider text-white">Account</h3>
-          <ul className="mt-4 space-y-2.5 text-sm">
+          <h3 className="f-heading text-xs font-semibold uppercase tracking-wider text-white sm:text-sm">Account</h3>
+          <ul className="mt-2.5 space-y-1.5 text-[13px] sm:mt-4 sm:space-y-2.5 sm:text-sm">
             {accountLinks.map(([label, to]) => (
               <li key={label}>
                 <Link to={to} className="f-link">
@@ -203,17 +203,17 @@ export default function Footer() {
         </div>
 
         {/* the navbar's "Contact" link lands here */}
-        <div id="contact" className="f-item" style={stagger(5)}>
-          <h3 className="f-heading text-sm font-semibold uppercase tracking-wider text-white">Stay in the loop</h3>
-          <p className="mt-4 text-sm text-white/60">Eco tips and pickup updates, straight to your inbox.</p>
+        <div id="contact" className="f-item col-span-2 sm:col-span-1" style={stagger(5)}>
+          <h3 className="f-heading text-xs font-semibold uppercase tracking-wider text-white sm:text-sm">Stay in the loop</h3>
+          <p className="mt-2 text-xs text-white/60 sm:mt-4 sm:text-sm">Eco tips and pickup updates, straight to your inbox.</p>
           {subscribed ? (
-            <p className="subscribed mt-4 flex items-center gap-3 rounded-full bg-leaf/15 px-4 py-3 text-sm font-medium text-white ring-1 ring-leaf/40" role="status">
+            <p className="subscribed mt-3 flex items-center gap-3 rounded-full bg-leaf/15 px-4 py-2.5 text-sm sm:mt-4 sm:py-3 font-medium text-white ring-1 ring-leaf/40" role="status">
               <span className="grid h-6 w-6 place-items-center rounded-full bg-leaf text-xs">✓</span>
               You're subscribed. Welcome aboard!
             </p>
           ) : (
             <form
-              className="group mt-4 flex overflow-hidden rounded-full bg-white/10 ring-1 ring-white/15 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(34,160,69,0.25)] focus-within:ring-sage-400"
+              className="group mt-3 flex max-w-md overflow-hidden rounded-full sm:mt-4 bg-white/10 ring-1 ring-white/15 transition-shadow focus-within:shadow-[0_0_0_4px_rgba(34,160,69,0.25)] focus-within:ring-sage-400"
               onSubmit={onSubscribe}
               noValidate
             >
@@ -232,10 +232,10 @@ export default function Footer() {
                 aria-invalid={!!emailError}
                 aria-describedby={emailError ? 'newsletter-error' : undefined}
                 placeholder="you@example.com"
-                className="min-w-0 flex-1 bg-transparent px-4 py-3 text-sm text-white placeholder:text-white/40 focus:outline-none"
+                className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-sm sm:py-3 text-white placeholder:text-white/40 focus:outline-none"
               />
               <button
-                className="m-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-leaf text-white transition duration-300 hover:rotate-[-45deg] hover:scale-110 hover:bg-sage-600"
+                className="m-1 grid h-9 w-9 shrink-0 sm:h-10 sm:w-10 place-items-center rounded-full bg-leaf text-white transition duration-300 hover:rotate-[-45deg] hover:scale-110 hover:bg-sage-600"
                 aria-label="Subscribe"
               >
                 <ArrowRight />
@@ -251,18 +251,19 @@ export default function Footer() {
       </div>
 
       <div className="relative border-t border-white/10">
-        <div className="container-x flex flex-col items-center justify-between gap-3 py-5 text-xs text-white/50 sm:flex-row">
+        <div className="container-x flex items-center justify-between gap-3 py-3 text-[11px] text-white/50 sm:py-5 sm:text-xs">
           <p className="flex items-center gap-2">
             <svg viewBox="0 0 24 24" className="h-4 w-4 animate-spin-slow" aria-hidden="true">
               <RecyclePaths color="#8FB07A" />
             </svg>
-            © {new Date().getFullYear()} EcoCycle · One Platform · One Waste Lifecycle · One Circular Future
+            © {new Date().getFullYear()} EcoCycle<span className="hidden md:inline"> · One Platform · One Waste Lifecycle · One Circular Future</span>
           </p>
           <button
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="back-top group flex items-center gap-2 rounded-full px-3 py-1.5 text-white/70 ring-1 ring-white/15 transition hover:bg-white/10 hover:text-white"
+            className="back-top group flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-white/70 sm:gap-2 sm:px-3 sm:py-1.5 ring-1 ring-white/15 transition hover:bg-white/10 hover:text-white"
           >
-            Back to top
+            <span className="hidden sm:inline">Back to top</span>
+            <span className="sm:hidden">Top</span>
             <ArrowRight className="h-3.5 w-3.5 -rotate-90 transition-transform group-hover:-translate-y-0.5" />
           </button>
         </div>

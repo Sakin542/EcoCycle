@@ -139,7 +139,7 @@ export default function Community() {
           ))}
         </div>
 
-        <div className="grid gap-5 p-5 sm:grid-cols-3 sm:p-6">
+        <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-3 sm:p-6">
           {points.map(({ title, body }, i) => (
             <div key={title} className="flex gap-4">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-leaf/15 font-serif text-lg text-forest">{i + 1}</span>

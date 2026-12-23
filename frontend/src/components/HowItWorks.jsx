@@ -16,7 +16,7 @@ export default function HowItWorks() {
       </h2>
       <p className="eyebrow mt-1">It's simple. Just 3 steps.</p>
 
-      <ol className="mt-8 grid gap-10 sm:grid-cols-3 sm:gap-4">
+      <ol className="mt-8 grid grid-cols-1 gap-10 sm:grid-cols-3 sm:gap-4">
         {steps.map(({ icon: Icon, title, body }, i) => (
           <li key={title} className="hiw-step group relative flex flex-col items-center text-center" style={{ '--i': i }}>
             <span className="hiw-num absolute left-0 top-0 grid h-8 w-8 place-items-center rounded-full bg-forest text-sm font-bold text-white sm:-left-1">

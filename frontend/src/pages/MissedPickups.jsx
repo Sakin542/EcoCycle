@@ -59,7 +59,7 @@ export default function MissedPickups() {
       {isDemoMode ? (
         <p className={`${panel} p-6 text-sm text-ink/75`}>Missed pickup reports need the EcoCycle API.</p>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[420px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[420px_minmax(0,1fr)]">
           <form onSubmit={submit} className={`${panel} space-y-4 p-5`} aria-label="Report a missed pickup">
             <h2 className="font-serif text-2xl text-forest">Report a missed pickup</h2>
             {eligible && eligible.length === 0 ? (

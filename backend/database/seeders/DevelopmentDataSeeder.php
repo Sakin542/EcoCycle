@@ -9,6 +9,8 @@ use App\Enums\CollectionStatus;
 use App\Enums\CollectorAvailability;
 use App\Enums\ComplaintPriority;
 use App\Enums\ComplaintStatus;
+use App\Enums\MaintenanceStatus;
+use App\Enums\MaintenanceType;
 use App\Enums\NotificationType;
 use App\Enums\OrganizationMemberRole;
 use App\Enums\OrganizationType;
@@ -19,6 +21,9 @@ use App\Enums\RewardType;
 use App\Enums\SmartBinStatus;
 use App\Enums\TimeSlot;
 use App\Enums\TrackingStatus;
+use App\Enums\UsagePurpose;
+use App\Enums\VehicleDocumentType;
+use App\Enums\VehicleEnergyType;
 use App\Enums\VehicleStatus;
 use App\Enums\VehicleType;
 use App\Enums\VerificationStatus;
@@ -40,12 +45,17 @@ use App\Models\Reward;
 use App\Models\SmartBin;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleDocument;
+use App\Models\VehicleFuelLog;
+use App\Models\VehicleMaintenanceRecord;
+use App\Models\VehicleUsageLog;
 use App\Models\WasteBankTransaction;
 use App\Models\WasteCategory;
 use App\Models\WasteReport;
 use App\Models\WasteTransaction;
 use App\Services\CollectionAgentService;
 use App\Services\RewardService;
+use App\Services\VehicleLogService;
 use App\Services\WasteBankService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
@@ -87,6 +97,7 @@ class DevelopmentDataSeeder extends Seeder
         Model::unguarded(fn () => DB::transaction(function () use ($users, $categories) {
             $addresses = $this->addresses($users);
             $collectors = $this->collectorsAndVehicles($users);
+            $this->vehicleRecords($users['admin@ecocycle.test']);
             $centers = $this->recyclingCenters($users['manager@ecocycle.test']);
             $this->smartBins($categories);
             $this->collections($users, $addresses, $collectors, $centers, $categories);
@@ -124,15 +135,24 @@ class DevelopmentDataSeeder extends Seeder
     {
         $vehicles = [];
         foreach ([
-            ['VEH-0001', 'DHAKA METRO-TA 11-0001', VehicleType::Truck, 5000],
-            ['VEH-0002', 'DHAKA METRO-NA 12-0002', VehicleType::Van, 1500],
-            ['VEH-0003', 'DHAKA METRO-MA 13-0003', VehicleType::RickshawVan, 300],
-            ['VEH-0004', 'CHATTA METRO-TA 14-0004', VehicleType::Pickup, 1500],
-        ] as [$code, $plate, $type, $capacity]) {
-            $vehicles[] = Vehicle::updateOrCreate(['vehicle_code' => $code], [
+            ['VEH-0001', 'DHAKA METRO-TA 11-0001', VehicleType::Truck, 5000, ['brand' => 'Tata', 'model' => 'LPT 1109', 'manufacture_year' => 2019, 'colour' => 'Green', 'energy_type' => VehicleEnergyType::Diesel, 'volume_capacity_m3' => 12]],
+            ['VEH-0002', 'DHAKA METRO-NA 12-0002', VehicleType::Van, 1500, ['brand' => 'Toyota', 'model' => 'HiAce', 'manufacture_year' => 2017, 'colour' => 'White', 'energy_type' => VehicleEnergyType::Petrol, 'volume_capacity_m3' => 6]],
+            ['VEH-0003', 'DHAKA METRO-MA 13-0003', VehicleType::RickshawVan, 300, ['brand' => 'Local', 'model' => 'Cargo rickshaw van', 'colour' => 'Blue', 'energy_type' => VehicleEnergyType::Manual]],
+            ['VEH-0004', 'CHATTA METRO-TA 14-0004', VehicleType::Pickup, 1500, ['brand' => 'Mahindra', 'model' => 'Bolero Pik-Up', 'manufacture_year' => 2020, 'colour' => 'Silver', 'energy_type' => VehicleEnergyType::Diesel, 'volume_capacity_m3' => 4]],
+        ] as [$code, $plate, $type, $capacity, $details]) {
+            // firstOrCreate (STEP 12): a restart must not reset the status or details staff changed.
+            $vehicle = Vehicle::withTrashed()->firstOrCreate(['vehicle_code' => $code], [
                 'registration_number' => $plate, 'vehicle_type' => $type, 'capacity' => $capacity,
                 'current_status' => VehicleStatus::Available,
-            ]);
+            ] + $details);
+            // Older databases: fill only the STEP 12 details that are still empty.
+            foreach ($details as $key => $value) {
+                if ($vehicle->{$key} === null) {
+                    $vehicle->{$key} = $value;
+                }
+            }
+            $vehicle->save();
+            $vehicles[] = $vehicle;
         }
 
         $collectors = [];
@@ -155,6 +175,92 @@ class DevelopmentDataSeeder extends Seeder
         }
 
         return $collectors;
+    }
+
+    /**
+     * STEP 12 sample records: documents (VEH-0002's insurance expires soon, VEH-0004's has
+     * expired; no sample collector drives VEH-0004), maintenance, fuel and trips with odometer
+     * readings that give a real cost per km. firstOrCreate, so restarts add nothing twice.
+     */
+    private function vehicleRecords(User $admin): void
+    {
+        $tz = config('ecocycle.collection.timezone');
+        $today = now($tz)->startOfDay();
+        $v = Vehicle::withTrashed()->whereIn('vehicle_code', ['VEH-0001', 'VEH-0002', 'VEH-0003', 'VEH-0004'])->get()->keyBy('vehicle_code');
+        if ($v->count() < 4) {
+            return;
+        }
+        $day = fn (int $offset, int $hour = 9) => $today->copy()->addDays($offset)->setTime($hour, 0)->utc(); // stored in UTC
+
+        // Documents: [vehicle, type, number, starts (days), expires (days or null), cost]
+        foreach ([
+            ['VEH-0001', VehicleDocumentType::Registration, 'REG-11-0001', -400, 330, 9500],
+            ['VEH-0001', VehicleDocumentType::Insurance, 'INS-TA-55120', -120, 245, 18000],
+            ['VEH-0001', VehicleDocumentType::Fitness, 'FIT-11-0001', -200, 165, 3500],
+            ['VEH-0002', VehicleDocumentType::Registration, 'REG-12-0002', -300, 430, 7500],
+            ['VEH-0002', VehicleDocumentType::Insurance, 'INS-NA-30418', -345, 20, 12000],
+            ['VEH-0003', VehicleDocumentType::Registration, 'CC-RV-0003', -500, null, 1200],
+            ['VEH-0004', VehicleDocumentType::Registration, 'REG-14-0004', -200, 530, 8000],
+            ['VEH-0004', VehicleDocumentType::Insurance, 'INS-CTG-7781', -375, -10, 14000],
+        ] as [$code, $type, $number, $starts, $expires, $cost]) {
+            VehicleDocument::firstOrCreate(['vehicle_id' => $v[$code]->id, 'type' => $type, 'document_number' => $number], [
+                'issuer' => $type === VehicleDocumentType::Insurance ? 'Green Delta Insurance' : 'BRTA',
+                'starts_on' => $today->copy()->addDays($starts)->toDateString(),
+                'expires_on' => $expires === null ? null : $today->copy()->addDays($expires)->toDateString(),
+                'cost' => $cost, 'created_by' => $admin->id,
+            ]);
+        }
+
+        // Maintenance
+        foreach ([
+            ['VEH-0001', MaintenanceType::Service, 'Engine oil and filter service', MaintenanceStatus::Completed, -20, 4500, 70, 51000, 45400],
+            ['VEH-0002', MaintenanceType::Tyre, 'Two new rear tyres', MaintenanceStatus::Completed, -10, 6000, null, null, 88500],
+            ['VEH-0004', MaintenanceType::Inspection, 'Brake inspection', MaintenanceStatus::Scheduled, 5, null, null, null, null],
+        ] as [$code, $type, $title, $status, $offset, $cost, $nextDays, $nextKm, $odometer]) {
+            $done = $status === MaintenanceStatus::Completed;
+            VehicleMaintenanceRecord::firstOrCreate(['vehicle_id' => $v[$code]->id, 'title' => $title], [
+                'type' => $type, 'status' => $status, 'workshop' => 'Tejgaon Auto Works',
+                'scheduled_for' => $day($offset)->toDateString(),
+                'started_at' => $done ? $day($offset, 9) : null, 'completed_at' => $done ? $day($offset, 16) : null,
+                'cost' => $cost, 'odometer_km' => $odometer,
+                'next_due_on' => $nextDays ? $today->copy()->addDays($nextDays)->toDateString() : null, 'next_due_km' => $nextKm,
+                'created_by' => $admin->id,
+            ]);
+        }
+
+        // Fuel: [vehicle, days ago, litres, price, odometer, full tank]
+        foreach ([
+            ['VEH-0001', -25, 60, 114, 45200, true], ['VEH-0001', -15, 55, 114, 45620, true], ['VEH-0001', -5, 58, 114, 46050, true],
+            ['VEH-0002', -22, 40, 125, 88100, true], ['VEH-0002', -12, 38, 125, 88420, true], ['VEH-0002', -3, 20, 125, 88700, false],
+            ['VEH-0004', -18, 45, 114, 30500, true], ['VEH-0004', -8, 42, 114, 30880, true],
+        ] as [$code, $offset, $qty, $price, $km, $full]) {
+            $vehicle = $v[$code];
+            VehicleFuelLog::firstOrCreate(['vehicle_id' => $vehicle->id, 'odometer_km' => $km], [
+                'collector_id' => $vehicle->currentAssignment()->value('collector_id'),
+                'filled_at' => $day($offset, 8), 'energy_type' => $vehicle->energy_type, 'unit' => $vehicle->energy_type?->unit(),
+                'quantity' => $qty, 'unit_price' => $price, 'total_cost' => round($qty * $price, 2), 'is_full_tank' => $full,
+                'station' => 'Meghna Filling Station', 'created_by' => $admin->id,
+            ]);
+        }
+
+        // Trips: [vehicle, days ago, start km, end km] (VEH-0003 is manual: no odometer)
+        foreach ([
+            ['VEH-0001', -14, 45625, 45710], ['VEH-0001', -6, 45980, 46040],
+            ['VEH-0002', -11, 88425, 88480], ['VEH-0004', -7, 30885, 30950], ['VEH-0003', -2, null, null],
+        ] as [$code, $offset, $start, $end]) {
+            $vehicle = $v[$code];
+            VehicleUsageLog::firstOrCreate(['vehicle_id' => $vehicle->id, 'started_at' => $day($offset, 10)], [
+                'collector_id' => $vehicle->currentAssignment()->value('collector_id'),
+                'ended_at' => $day($offset, 15), 'start_odometer_km' => $start, 'end_odometer_km' => $end,
+                'purpose' => UsagePurpose::Collection, 'notes' => 'Morning collection round', 'created_by' => $admin->id,
+            ]);
+        }
+
+        // vehicles.odometer_km = highest valid reading.
+        $logs = app(VehicleLogService::class);
+        foreach ($v as $vehicle) {
+            $logs->refreshOdometer($vehicle);
+        }
     }
 
     /** @return array<int, RecyclingCenter> */
