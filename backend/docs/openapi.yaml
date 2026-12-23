@@ -5,7 +5,7 @@ info:
   description: |
     Starter OpenAPI spec for the EcoCycle REST API. It covers health and the
     authentication endpoints (sign-in, email verification, password reset);
-    see docs/API.md (repository root) for the full reference. Extend this file module by module
+    see API.md (repository root) for the full reference. Extend this file module by module
     (or generate it, e.g. with dedoc/scramble) and serve it with Swagger UI.
 servers:
   - url: http://127.0.0.1:8080/api/v1

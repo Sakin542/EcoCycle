@@ -106,18 +106,18 @@ Generated from the live schema; after a migration, run `python docs/tools/gen_sc
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `name` | varchar(255) | no |  |  |
-| `email` | varchar(255) | no |  |  |
-| `phone` | varchar(30) | yes |  |  |
-| `email_verified_at` | timestamp | yes |  |  |
-| `password` | varchar(255) | no |  |  |
-| `status` | varchar(20) | no | `active` |  |
-| `last_login_at` | timestamp | yes |  |  |
-| `remember_token` | varchar(100) | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `name` | varchar(255) | no | | |
+| `email` | varchar(255) | no | | |
+| `phone` | varchar(30) | yes | | |
+| `email_verified_at` | timestamp | yes | | |
+| `password` | varchar(255) | no | | |
+| `status` | varchar(20) | no | `active` | |
+| `last_login_at` | timestamp | yes | | |
+| `remember_token` | varchar(100) | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (status), unique (email), unique (phone)
 
@@ -125,13 +125,13 @@ Indexes: (status), unique (email), unique (phone)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `name` | varchar(100) | no |  |  |
-| `slug` | varchar(100) | no |  |  |
-| `description` | varchar(255) | yes |  |  |
-| `level` | smallint unsigned | no | `0` |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `name` | varchar(100) | no | | |
+| `slug` | varchar(100) | no | | |
+| `description` | varchar(255) | yes | | |
+| `level` | smallint unsigned | no | `0` | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (level), unique (slug)
 
@@ -139,12 +139,12 @@ Indexes: (level), unique (slug)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `name` | varchar(150) | no |  |  |
-| `slug` | varchar(150) | no |  |  |
-| `group` | varchar(50) | no |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `name` | varchar(150) | no | | |
+| `slug` | varchar(150) | no | | |
+| `group` | varchar(50) | no | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (group), unique (slug)
 
@@ -152,9 +152,9 @@ Indexes: (group), unique (slug)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `role_id` | bigint unsigned | no |  | PK; FK → `roles` (on delete cascade) |
-| `user_id` | bigint unsigned | no |  | PK; FK → `users` (on delete cascade) |
-| `assigned_at` | timestamp | no | `CURRENT_TIMESTAMP` |  |
+| `role_id` | bigint unsigned | no | | PK; FK → `roles` (on delete cascade) |
+| `user_id` | bigint unsigned | no | | PK; FK → `users` (on delete cascade) |
+| `assigned_at` | timestamp | no | `CURRENT_TIMESTAMP` | |
 
 Indexes: (user_id)
 
@@ -162,8 +162,8 @@ Indexes: (user_id)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `permission_id` | bigint unsigned | no |  | PK; FK → `permissions` (on delete cascade) |
-| `role_id` | bigint unsigned | no |  | PK; FK → `roles` (on delete cascade) |
+| `permission_id` | bigint unsigned | no | | PK; FK → `permissions` (on delete cascade) |
+| `role_id` | bigint unsigned | no | | PK; FK → `roles` (on delete cascade) |
 
 Indexes: (role_id)
 
@@ -171,16 +171,16 @@ Indexes: (role_id)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `tokenable_type` | varchar(255) | no |  |  |
-| `tokenable_id` | bigint unsigned | no |  |  |
-| `name` | text | no |  |  |
-| `token` | varchar(64) | no |  |  |
-| `abilities` | text | yes |  |  |
-| `last_used_at` | timestamp | yes |  |  |
-| `expires_at` | timestamp | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `tokenable_type` | varchar(255) | no | | |
+| `tokenable_id` | bigint unsigned | no | | |
+| `name` | text | no | | |
+| `token` | varchar(64) | no | | |
+| `abilities` | text | yes | | |
+| `last_used_at` | timestamp | yes | | |
+| `expires_at` | timestamp | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (expires_at), (tokenable_type,tokenable_id), unique (token)
 
@@ -190,21 +190,21 @@ Indexes: (expires_at), (tokenable_type,tokenable_id), unique (token)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
-| `address_type` | varchar(20) | no | `home` |  |
-| `division` | varchar(50) | no |  |  |
-| `district` | varchar(60) | no |  |  |
-| `upazila` | varchar(60) | yes |  |  |
-| `area` | varchar(100) | yes |  |  |
-| `street_address` | varchar(255) | no |  |  |
-| `postal_code` | varchar(20) | yes |  |  |
-| `latitude` | decimal(10,7) | yes |  |  |
-| `longitude` | decimal(10,7) | yes |  |  |
-| `is_default` | tinyint(1) | no | `0` |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete cascade) |
+| `address_type` | varchar(20) | no | `home` | |
+| `division` | varchar(50) | no | | |
+| `district` | varchar(60) | no | | |
+| `upazila` | varchar(60) | yes | | |
+| `area` | varchar(100) | yes | | |
+| `street_address` | varchar(255) | no | | |
+| `postal_code` | varchar(20) | yes | | |
+| `latitude` | decimal(10,7) | yes | | |
+| `longitude` | decimal(10,7) | yes | | |
+| `is_default` | tinyint(1) | no | `0` | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (division,district), (latitude,longitude), (user_id,is_default)
 
@@ -212,20 +212,20 @@ Indexes: (division,district), (latitude,longitude), (user_id,is_default)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `name` | varchar(100) | no |  |  |
-| `slug` | varchar(120) | no |  |  |
-| `description` | text | yes |  |  |
-| `icon` | varchar(50) | yes |  |  |
-| `unit` | varchar(10) | no | `kg` |  |
-| `is_recyclable` | tinyint(1) | no | `1` |  |
-| `is_biodegradable` | tinyint(1) | no | `0` |  |
-| `points_per_unit` | decimal(8,2) | no | `0.00` |  |
-| `is_active` | tinyint(1) | no | `1` |  |
-| `sort_order` | smallint unsigned | no | `0` |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `name` | varchar(100) | no | | |
+| `slug` | varchar(120) | no | | |
+| `description` | text | yes | | |
+| `icon` | varchar(50) | yes | | |
+| `unit` | varchar(10) | no | `kg` | |
+| `is_recyclable` | tinyint(1) | no | `1` | |
+| `is_biodegradable` | tinyint(1) | no | `0` | |
+| `points_per_unit` | decimal(8,2) | no | `0.00` | |
+| `is_active` | tinyint(1) | no | `1` | |
+| `sort_order` | smallint unsigned | no | `0` | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (is_active), (is_biodegradable), (is_recyclable), unique (name), unique (slug)
 
@@ -233,17 +233,17 @@ Indexes: (is_active), (is_biodegradable), (is_recyclable), unique (name), unique
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `waste_category_id` | bigint unsigned | no |  | FK → `waste_categories` (on delete restrict) |
-| `name` | varchar(120) | no |  |  |
-| `description` | text | yes |  |  |
-| `unit` | varchar(10) | no | `kg` |  |
+| `id` | bigint unsigned | no | | PK |
+| `waste_category_id` | bigint unsigned | no | | FK → `waste_categories` (on delete restrict) |
+| `name` | varchar(120) | no | | |
+| `description` | text | yes | | |
+| `unit` | varchar(10) | no | `kg` | |
 | `estimated_price` | decimal(10,2) | no | `0.00` | BDT per unit |
-| `is_recyclable` | tinyint(1) | no | `1` |  |
-| `is_active` | tinyint(1) | no | `1` |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `is_recyclable` | tinyint(1) | no | `1` | |
+| `is_active` | tinyint(1) | no | `1` | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (is_active,waste_category_id), unique (waste_category_id,name)
 
@@ -251,20 +251,20 @@ Indexes: (is_active,waste_category_id), unique (waste_category_id,name)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
-| `address_id` | bigint unsigned | yes |  | FK → `addresses` (on delete set null) |
-| `waste_category_id` | bigint unsigned | yes |  | FK → `waste_categories` (on delete restrict) |
-| `title` | varchar(150) | no |  |  |
-| `description` | text | yes |  |  |
-| `image_path` | varchar(255) | yes |  |  |
-| `latitude` | decimal(10,7) | yes |  |  |
-| `longitude` | decimal(10,7) | yes |  |  |
-| `status` | varchar(20) | no | `pending` |  |
-| `reported_at` | datetime | no |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete restrict) |
+| `address_id` | bigint unsigned | yes | | FK → `addresses` (on delete set null) |
+| `waste_category_id` | bigint unsigned | yes | | FK → `waste_categories` (on delete restrict) |
+| `title` | varchar(150) | no | | |
+| `description` | text | yes | | |
+| `image_path` | varchar(255) | yes | | |
+| `latitude` | decimal(10,7) | yes | | |
+| `longitude` | decimal(10,7) | yes | | |
+| `status` | varchar(20) | no | `pending` | |
+| `reported_at` | datetime | no | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (latitude,longitude), (status,reported_at), (user_id,reported_at)
 
@@ -274,17 +274,17 @@ Indexes: (latitude,longitude), (status,reported_at), (user_id,reported_at)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `request_code` | varchar(30) | no |  |  |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
-| `address_id` | bigint unsigned | no |  | FK → `addresses` (on delete restrict) |
-| `requested_date` | date | no |  |  |
-| `preferred_time` | varchar(20) | yes |  |  |
-| `status` | varchar(20) | no | `pending` |  |
-| `notes` | text | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `request_code` | varchar(30) | no | | |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete restrict) |
+| `address_id` | bigint unsigned | no | | FK → `addresses` (on delete restrict) |
+| `requested_date` | date | no | | |
+| `preferred_time` | varchar(20) | yes | | |
+| `status` | varchar(20) | no | `pending` | |
+| `notes` | text | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (status,requested_date), (user_id,status), unique (request_code)
 
@@ -292,15 +292,15 @@ Indexes: (status,requested_date), (user_id,status), unique (request_code)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
-| `employee_code` | varchar(30) | no |  |  |
-| `availability_status` | varchar(20) | no | `off_duty` |  |
-| `verification_status` | varchar(20) | no | `pending` |  |
-| `joining_date` | date | no |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete restrict) |
+| `employee_code` | varchar(30) | no | | |
+| `availability_status` | varchar(20) | no | `off_duty` | |
+| `verification_status` | varchar(20) | no | `pending` | |
+| `joining_date` | date | no | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (availability_status), (verification_status), unique (employee_code), unique (user_id)
 
@@ -308,17 +308,17 @@ Indexes: (availability_status), (verification_status), unique (employee_code), u
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `vehicle_code` | varchar(30) | no |  |  |
-| `registration_number` | varchar(40) | no |  |  |
-| `vehicle_type` | varchar(20) | no |  |  |
-| `capacity` | decimal(10,2) | no |  | kg |
-| `current_status` | varchar(20) | no | `available` |  |
-| `current_latitude` | decimal(10,7) | yes |  |  |
-| `current_longitude` | decimal(10,7) | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `vehicle_code` | varchar(30) | no | | |
+| `registration_number` | varchar(40) | no | | |
+| `vehicle_type` | varchar(20) | no | | |
+| `capacity` | decimal(10,2) | no | | kg |
+| `current_status` | varchar(20) | no | `available` | |
+| `current_latitude` | decimal(10,7) | yes | | |
+| `current_longitude` | decimal(10,7) | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (current_status), (vehicle_type), unique (registration_number), unique (vehicle_code)
 
@@ -326,14 +326,14 @@ Indexes: (current_status), (vehicle_type), unique (registration_number), unique 
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `collector_id` | bigint unsigned | no |  | FK → `collectors` (on delete restrict) |
-| `vehicle_id` | bigint unsigned | no |  | FK → `vehicles` (on delete restrict) |
-| `assigned_at` | datetime | no |  |  |
-| `released_at` | datetime | yes |  |  |
-| `notes` | varchar(255) | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `collector_id` | bigint unsigned | no | | FK → `collectors` (on delete restrict) |
+| `vehicle_id` | bigint unsigned | no | | FK → `vehicles` (on delete restrict) |
+| `assigned_at` | datetime | no | | |
+| `released_at` | datetime | yes | | |
+| `notes` | varchar(255) | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (collector_id,released_at), (vehicle_id,released_at)
 
@@ -341,17 +341,17 @@ Indexes: (collector_id,released_at), (vehicle_id,released_at)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `collection_request_id` | bigint unsigned | no |  | FK → `collection_requests` (on delete restrict) |
-| `collector_id` | bigint unsigned | no |  | FK → `collectors` (on delete restrict) |
-| `vehicle_id` | bigint unsigned | yes |  | FK → `vehicles` (on delete restrict) |
-| `actual_collection_date` | datetime | yes |  |  |
-| `actual_weight` | decimal(10,2) | yes |  | kg |
-| `collection_status` | varchar(20) | no | `scheduled` |  |
-| `notes` | text | yes |  |  |
-| `proof_image_path` | varchar(255) | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `collection_request_id` | bigint unsigned | no | | FK → `collection_requests` (on delete restrict) |
+| `collector_id` | bigint unsigned | no | | FK → `collectors` (on delete restrict) |
+| `vehicle_id` | bigint unsigned | yes | | FK → `vehicles` (on delete restrict) |
+| `actual_collection_date` | datetime | yes | | |
+| `actual_weight` | decimal(10,2) | yes | | kg |
+| `collection_status` | varchar(20) | no | `scheduled` | |
+| `notes` | text | yes | | |
+| `proof_image_path` | varchar(255) | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (collection_status,actual_collection_date), (collector_id,collection_status)
 
@@ -359,15 +359,15 @@ Indexes: (collection_status,actual_collection_date), (collector_id,collection_st
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `collection_id` | bigint unsigned | no |  | FK → `collections` (on delete cascade) |
-| `status` | varchar(20) | no |  |  |
-| `latitude` | decimal(10,7) | yes |  |  |
-| `longitude` | decimal(10,7) | yes |  |  |
-| `location_description` | varchar(255) | yes |  |  |
-| `recorded_at` | datetime | no |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `collection_id` | bigint unsigned | no | | FK → `collections` (on delete cascade) |
+| `status` | varchar(20) | no | | |
+| `latitude` | decimal(10,7) | yes | | |
+| `longitude` | decimal(10,7) | yes | | |
+| `location_description` | varchar(255) | yes | | |
+| `recorded_at` | datetime | no | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (collection_id,recorded_at)
 
@@ -375,19 +375,19 @@ Indexes: (collection_id,recorded_at)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `bin_code` | varchar(30) | no |  |  |
-| `waste_category_id` | bigint unsigned | yes |  | FK → `waste_categories` (on delete restrict) |
-| `address_id` | bigint unsigned | yes |  | FK → `addresses` (on delete set null) |
-| `latitude` | decimal(10,7) | no |  |  |
-| `longitude` | decimal(10,7) | no |  |  |
-| `capacity` | decimal(8,2) | no |  | litres |
-| `current_fill_percentage` | tinyint unsigned | no | `0` |  |
-| `status` | varchar(20) | no | `active` |  |
-| `last_sensor_update` | datetime | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `bin_code` | varchar(30) | no | | |
+| `waste_category_id` | bigint unsigned | yes | | FK → `waste_categories` (on delete restrict) |
+| `address_id` | bigint unsigned | yes | | FK → `addresses` (on delete set null) |
+| `latitude` | decimal(10,7) | no | | |
+| `longitude` | decimal(10,7) | no | | |
+| `capacity` | decimal(8,2) | no | | litres |
+| `current_fill_percentage` | tinyint unsigned | no | `0` | |
+| `status` | varchar(20) | no | `active` | |
+| `last_sensor_update` | datetime | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (latitude,longitude), (status), (status,current_fill_percentage), unique (bin_code)
 
@@ -395,13 +395,13 @@ Indexes: (latitude,longitude), (status), (status,current_fill_percentage), uniqu
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
-| `fill_percentage` | tinyint unsigned | no |  |  |
-| `battery_level` | tinyint unsigned | yes |  |  |
-| `temperature` | decimal(5,2) | yes |  | degrees C |
-| `recorded_at` | datetime | no |  |  |
-| `created_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `smart_bin_id` | bigint unsigned | no | | FK → `smart_bins` (on delete cascade) |
+| `fill_percentage` | tinyint unsigned | no | | |
+| `battery_level` | tinyint unsigned | yes | | |
+| `temperature` | decimal(5,2) | yes | | degrees C |
+| `recorded_at` | datetime | no | | |
+| `created_at` | timestamp | yes | | |
 
 Indexes: (smart_bin_id,recorded_at)
 
@@ -411,21 +411,21 @@ Indexes: (smart_bin_id,recorded_at)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `name` | varchar(150) | no |  |  |
-| `registration_number` | varchar(60) | no |  |  |
-| `address_id` | bigint unsigned | yes |  | FK → `addresses` (on delete set null) |
-| `manager_id` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
-| `contact_person` | varchar(120) | no |  |  |
-| `phone` | varchar(30) | no |  |  |
-| `email` | varchar(255) | yes |  |  |
-| `latitude` | decimal(10,7) | yes |  |  |
-| `longitude` | decimal(10,7) | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `name` | varchar(150) | no | | |
+| `registration_number` | varchar(60) | no | | |
+| `address_id` | bigint unsigned | yes | | FK → `addresses` (on delete set null) |
+| `manager_id` | bigint unsigned | yes | | FK → `users` (on delete set null) |
+| `contact_person` | varchar(120) | no | | |
+| `phone` | varchar(30) | no | | |
+| `email` | varchar(255) | yes | | |
+| `latitude` | decimal(10,7) | yes | | |
+| `longitude` | decimal(10,7) | yes | | |
 | `processing_capacity` | decimal(12,2) | no | `0.00` | kg per day |
-| `status` | varchar(20) | no | `active` |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `status` | varchar(20) | no | `active` | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (latitude,longitude), (status), unique (registration_number)
 
@@ -433,17 +433,17 @@ Indexes: (latitude,longitude), (status), unique (registration_number)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `recycling_center_id` | bigint unsigned | no |  | FK → `recycling_centers` (on delete restrict) |
-| `collection_id` | bigint unsigned | yes |  | FK → `collections` (on delete restrict) |
-| `waste_category_id` | bigint unsigned | no |  | FK → `waste_categories` (on delete restrict) |
-| `received_weight` | decimal(10,2) | no |  | kg |
+| `id` | bigint unsigned | no | | PK |
+| `recycling_center_id` | bigint unsigned | no | | FK → `recycling_centers` (on delete restrict) |
+| `collection_id` | bigint unsigned | yes | | FK → `collections` (on delete restrict) |
+| `waste_category_id` | bigint unsigned | no | | FK → `waste_categories` (on delete restrict) |
+| `received_weight` | decimal(10,2) | no | | kg |
 | `recycled_weight` | decimal(10,2) | no | `0.00` | kg |
 | `rejected_weight` | decimal(10,2) | no | `0.00` | kg |
-| `processing_status` | varchar(20) | no | `received` |  |
-| `transaction_date` | datetime | no |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `processing_status` | varchar(20) | no | `received` | |
+| `transaction_date` | datetime | no | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (processing_status,transaction_date), (recycling_center_id,transaction_date)
 
@@ -451,14 +451,14 @@ Indexes: (processing_status,transaction_date), (recycling_center_id,transaction_
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete restrict) |
 | `current_balance` | decimal(12,2) | no | `0.00` | BDT |
-| `total_deposited` | decimal(12,2) | no | `0.00` |  |
-| `total_redeemed` | decimal(12,2) | no | `0.00` |  |
-| `status` | varchar(20) | no | `active` |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `total_deposited` | decimal(12,2) | no | `0.00` | |
+| `total_redeemed` | decimal(12,2) | no | `0.00` | |
+| `status` | varchar(20) | no | `active` | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (status), unique (user_id)
 
@@ -466,16 +466,16 @@ Indexes: (status), unique (user_id)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `waste_bank_id` | bigint unsigned | no |  | FK → `waste_banks` (on delete restrict) |
-| `transaction_type` | varchar(20) | no |  |  |
-| `direction` | varchar(10) | no |  | credit | debit |
-| `amount` | decimal(12,2) | no |  |  |
-| `balance_after` | decimal(12,2) | no |  |  |
-| `collection_id` | bigint unsigned | yes |  | FK → `collections` (on delete restrict) |
-| `description` | varchar(255) | yes |  |  |
-| `transacted_at` | datetime | no |  |  |
-| `created_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `waste_bank_id` | bigint unsigned | no | | FK → `waste_banks` (on delete restrict) |
+| `transaction_type` | varchar(20) | no | | |
+| `direction` | varchar(10) | no | | credit \| debit |
+| `amount` | decimal(12,2) | no | | |
+| `balance_after` | decimal(12,2) | no | | |
+| `collection_id` | bigint unsigned | yes | | FK → `collections` (on delete restrict) |
+| `description` | varchar(255) | yes | | |
+| `transacted_at` | datetime | no | | |
+| `created_at` | timestamp | yes | | |
 
 Indexes: (waste_bank_id,transacted_at)
 
@@ -483,17 +483,17 @@ Indexes: (waste_bank_id,transacted_at)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
-| `collection_id` | bigint unsigned | yes |  | FK → `collections` (on delete set null) |
-| `reward_type` | varchar(20) | no |  |  |
-| `points` | int unsigned | no |  |  |
-| `description` | varchar(255) | yes |  |  |
-| `transaction_type` | varchar(10) | no |  | credit | debit |
-| `status` | varchar(20) | no | `approved` |  |
-| `awarded_at` | datetime | no |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete restrict) |
+| `collection_id` | bigint unsigned | yes | | FK → `collections` (on delete set null) |
+| `reward_type` | varchar(20) | no | | |
+| `points` | int unsigned | no | | |
+| `description` | varchar(255) | yes | | |
+| `transaction_type` | varchar(10) | no | | credit \| debit |
+| `status` | varchar(20) | no | `approved` | |
+| `awarded_at` | datetime | no | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (user_id,awarded_at), (user_id,status,transaction_type)
 
@@ -501,16 +501,16 @@ Indexes: (user_id,awarded_at), (user_id,status,transaction_type)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
-| `reward_id` | bigint unsigned | yes |  | FK → `rewards` (on delete restrict) |
-| `points` | int unsigned | no |  |  |
-| `redeemed_for` | varchar(150) | no |  |  |
-| `status` | varchar(20) | no | `pending` |  |
-| `requested_at` | datetime | no |  |  |
-| `fulfilled_at` | datetime | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete restrict) |
+| `reward_id` | bigint unsigned | yes | | FK → `rewards` (on delete restrict) |
+| `points` | int unsigned | no | | |
+| `redeemed_for` | varchar(150) | no | | |
+| `status` | varchar(20) | no | `pending` | |
+| `requested_at` | datetime | no | | |
+| `fulfilled_at` | datetime | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (user_id,status), unique (reward_id)
 
@@ -518,18 +518,18 @@ Indexes: (user_id,status), unique (reward_id)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
-| `waste_category_id` | bigint unsigned | no |  | FK → `waste_categories` (on delete restrict) |
-| `waste_item_id` | bigint unsigned | yes |  | FK → `waste_items` (on delete set null) |
-| `collection_id` | bigint unsigned | yes |  | FK → `collections` (on delete restrict) |
-| `quantity` | decimal(10,2) | no |  |  |
-| `unit` | varchar(10) | no | `kg` |  |
-| `transaction_type` | varchar(20) | no |  |  |
-| `transaction_date` | datetime | no |  |  |
-| `notes` | text | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete restrict) |
+| `waste_category_id` | bigint unsigned | no | | FK → `waste_categories` (on delete restrict) |
+| `waste_item_id` | bigint unsigned | yes | | FK → `waste_items` (on delete set null) |
+| `collection_id` | bigint unsigned | yes | | FK → `collections` (on delete restrict) |
+| `quantity` | decimal(10,2) | no | | |
+| `unit` | varchar(10) | no | `kg` | |
+| `transaction_type` | varchar(20) | no | | |
+| `transaction_date` | datetime | no | | |
+| `notes` | text | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (user_id,transaction_date), (waste_category_id,transaction_date)
 
@@ -539,15 +539,15 @@ Indexes: (user_id,transaction_date), (waste_category_id,transaction_date)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
-| `title` | varchar(150) | no |  |  |
-| `message` | text | no |  |  |
-| `type` | varchar(20) | no | `info` |  |
-| `data` | json | yes |  |  |
-| `read_at` | datetime | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete cascade) |
+| `title` | varchar(150) | no | | |
+| `message` | text | no | | |
+| `type` | varchar(20) | no | `info` | |
+| `data` | json | yes | | |
+| `read_at` | datetime | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (user_id,created_at), (user_id,read_at)
 
@@ -555,19 +555,19 @@ Indexes: (user_id,created_at), (user_id,read_at)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete restrict) |
-| `collection_request_id` | bigint unsigned | yes |  | FK → `collection_requests` (on delete set null) |
-| `subject` | varchar(150) | no |  |  |
-| `description` | text | no |  |  |
-| `image_path` | varchar(255) | yes |  |  |
-| `priority` | varchar(10) | no | `medium` |  |
-| `status` | varchar(20) | no | `open` |  |
-| `resolution_notes` | text | yes |  |  |
-| `resolved_at` | datetime | yes |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete restrict) |
+| `collection_request_id` | bigint unsigned | yes | | FK → `collection_requests` (on delete set null) |
+| `subject` | varchar(150) | no | | |
+| `description` | text | no | | |
+| `image_path` | varchar(255) | yes | | |
+| `priority` | varchar(10) | no | `medium` | |
+| `status` | varchar(20) | no | `open` | |
+| `resolution_notes` | text | yes | | |
+| `resolved_at` | datetime | yes | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (status,priority), (user_id,status)
 
@@ -575,19 +575,19 @@ Indexes: (status,priority), (user_id,status)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `name` | varchar(150) | no |  |  |
-| `organization_type` | varchar(20) | no |  |  |
-| `registration_number` | varchar(60) | yes |  |  |
-| `contact_person` | varchar(120) | yes |  |  |
-| `email` | varchar(255) | yes |  |  |
-| `phone` | varchar(30) | yes |  |  |
-| `address_id` | bigint unsigned | yes |  | FK → `addresses` (on delete set null) |
-| `description` | text | yes |  |  |
-| `status` | varchar(20) | no | `active` |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `name` | varchar(150) | no | | |
+| `organization_type` | varchar(20) | no | | |
+| `registration_number` | varchar(60) | yes | | |
+| `contact_person` | varchar(120) | yes | | |
+| `email` | varchar(255) | yes | | |
+| `phone` | varchar(30) | yes | | |
+| `address_id` | bigint unsigned | yes | | FK → `addresses` (on delete set null) |
+| `description` | text | yes | | |
+| `status` | varchar(20) | no | `active` | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (organization_type), (status), unique (email), unique (registration_number)
 
@@ -595,13 +595,13 @@ Indexes: (organization_type), (status), unique (email), unique (registration_num
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `organization_id` | bigint unsigned | no |  | FK → `organizations` (on delete cascade) |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
-| `role` | varchar(20) | no | `member` |  |
-| `joined_at` | datetime | no |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `organization_id` | bigint unsigned | no | | FK → `organizations` (on delete cascade) |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete cascade) |
+| `role` | varchar(20) | no | `member` | |
+| `joined_at` | datetime | no | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (user_id), unique (organization_id,user_id)
 
@@ -609,21 +609,21 @@ Indexes: (user_id), unique (organization_id,user_id)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `organization_id` | bigint unsigned | yes |  | FK → `organizations` (on delete set null) |
-| `title` | varchar(150) | no |  |  |
-| `description` | text | yes |  |  |
-| `location` | varchar(255) | no |  |  |
-| `latitude` | decimal(10,7) | yes |  |  |
-| `longitude` | decimal(10,7) | yes |  |  |
-| `event_date` | date | no |  |  |
-| `start_time` | time | no |  |  |
-| `end_time` | time | yes |  |  |
-| `participant_limit` | int unsigned | yes |  |  |
-| `status` | varchar(20) | no | `draft` |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
-| `deleted_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `organization_id` | bigint unsigned | yes | | FK → `organizations` (on delete set null) |
+| `title` | varchar(150) | no | | |
+| `description` | text | yes | | |
+| `location` | varchar(255) | no | | |
+| `latitude` | decimal(10,7) | yes | | |
+| `longitude` | decimal(10,7) | yes | | |
+| `event_date` | date | no | | |
+| `start_time` | time | no | | |
+| `end_time` | time | yes | | |
+| `participant_limit` | int unsigned | yes | | |
+| `status` | varchar(20) | no | `draft` | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
+| `deleted_at` | timestamp | yes | | |
 
 Indexes: (status,event_date)
 
@@ -631,13 +631,13 @@ Indexes: (status,event_date)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `cleanup_event_id` | bigint unsigned | no |  | FK → `cleanup_events` (on delete cascade) |
-| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
-| `status` | varchar(20) | no | `registered` |  |
-| `registered_at` | datetime | no |  |  |
-| `created_at` | timestamp | yes |  |  |
-| `updated_at` | timestamp | yes |  |  |
+| `id` | bigint unsigned | no | | PK |
+| `cleanup_event_id` | bigint unsigned | no | | FK → `cleanup_events` (on delete cascade) |
+| `user_id` | bigint unsigned | no | | FK → `users` (on delete cascade) |
+| `status` | varchar(20) | no | `registered` | |
+| `registered_at` | datetime | no | | |
+| `created_at` | timestamp | yes | | |
+| `updated_at` | timestamp | yes | | |
 
 Indexes: (user_id), unique (cleanup_event_id,user_id)
 
@@ -647,15 +647,15 @@ Indexes: (user_id), unique (cleanup_event_id,user_id)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no |  | PK |
-| `user_id` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
-| `action` | varchar(50) | no |  |  |
-| `entity_type` | varchar(100) | no |  |  |
-| `entity_id` | bigint unsigned | yes |  |  |
-| `old_values` | json | yes |  |  |
-| `new_values` | json | yes |  |  |
-| `ip_address` | varchar(45) | yes |  |  |
-| `user_agent` | varchar(500) | yes |  |  |
-| `created_at` | datetime | no | `CURRENT_TIMESTAMP` |  |
+| `id` | bigint unsigned | no | | PK |
+| `user_id` | bigint unsigned | yes | | FK → `users` (on delete set null) |
+| `action` | varchar(50) | no | | |
+| `entity_type` | varchar(100) | no | | |
+| `entity_id` | bigint unsigned | yes | | |
+| `old_values` | json | yes | | |
+| `new_values` | json | yes | | |
+| `ip_address` | varchar(45) | yes | | |
+| `user_agent` | varchar(500) | yes | | |
+| `created_at` | datetime | no | `CURRENT_TIMESTAMP` | |
 
 Indexes: (action,created_at), (entity_type,entity_id), (user_id,created_at)

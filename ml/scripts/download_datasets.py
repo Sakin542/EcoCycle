@@ -1,6 +1,6 @@
 """Downloads the public waste datasets used to train EcoCycle's models into ml/data/raw/.
 
-Every source is openly licensed (CC BY 4.0 or MIT); see ml/DATASETS.md for attribution.
+Every source is openly licensed (CC BY 4.0 or MIT); see DATASETS.md (repository root) for attribution.
 Safe to re-run: finished files are skipped, so an interrupted download just resumes.
 Only images and annotation files are fetched; nothing downloaded is ever executed.
 

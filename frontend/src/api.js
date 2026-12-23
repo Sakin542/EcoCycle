@@ -1,4 +1,4 @@
-// Client for the EcoCycle Laravel API (docs: docs/API.md).
+// Client for the EcoCycle Laravel API (docs: API.md at the repository root).
 //
 // Auth model: Sanctum Bearer tokens. The token lives in memory and in
 // sessionStorage (see auth.jsx), so it is gone when the tab closes and is

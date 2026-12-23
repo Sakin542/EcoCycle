@@ -881,17 +881,18 @@ ecocycle/
 │   ├── routes/api.php
 │   ├── config/    ├── storage/    └── tests/
 │
-├── ml/           (scripts/ · service/ · models/ · results/ · README.md · DATASETS.md)
+├── ml/           (scripts/ · service/ · models/ · results/)
 │
 ├── iot/          (devices/ · firmware/ · sensors/ · mqtt/ · documentation/)
-├── docs/         (module guides *.md · assets/)
+├── docs/         (assets/: README images and banners)
 ├── tests/
 ├── docker/
 ├── .github/workflows/
 ├── docker-compose.yml
 ├── .gitignore
 ├── LICENSE
-└── README.md
+├── README.md
+└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, profile-address-management)
 ```
 
 </details>
@@ -1076,7 +1077,7 @@ docker compose ps             # all four services should be up; mysql "healthy"
 
 The API is then at `http://127.0.0.1:8080/api/v1` (check `/api/v1/health`). To run Laravel on
 the host instead, start only the services (`docker compose up -d mysql phpmyadmin mailpit`)
-and run `php artisan serve --port=8080` in `backend/`. Full guide: [backend/README.md](backend/README.md).
+and run `php artisan serve --port=8080` in `backend/`. Full guide: [BACKEND.md](BACKEND.md).
 
 ### 4. Redis & Queue
 
@@ -1340,29 +1341,29 @@ flowchart TD
 
 ## Documentation
 
-All guides live in [`docs/`](docs/); the backend and ML folders keep their own READMEs.
+All guides are Markdown files at the repository root, next to this README.
 
 <div align="center">
 
 | Guide | Covers |
 | :-- | :-- |
-| [Backend README](backend/README.md) | Laravel setup, Docker, project layout, conventions |
-| [API reference](docs/API.md) | Every REST endpoint, response envelope, errors, rate limits ([OpenAPI spec](backend/docs/openapi.yaml)) |
-| [Database architecture](docs/database-architecture.md) | Tables, columns, indexes and design decisions |
-| [Database relationships](docs/database-relationships.md) | Model relationships and the ER diagram |
-| [Database setup](docs/database-setup.md) | Migrations, seeders and sample data |
-| [Profile & addresses](docs/profile-address-management.md) | Profiles, photos and Bangladesh address book with map pins |
-| [Waste categories & items](docs/waste-category-management.md) | The waste catalogue and its admin tools (STEP 07) |
-| [Waste reporting](docs/waste-reporting.md) | Residents' waste reports, photos and the review workflow (STEP 08) |
-| [AI photo analysis](docs/waste-vision.md) | Classifier and detector that suggest a category from report photos (STEP 08b) |
-| [Report verification & cleanup](docs/waste-report-verification.md) | Verification, duplicate detection, cleanup assignment, before/after photos (STEP 09) |
-| [Waste collection](docs/waste-collection-management.md) | Pickup booking, time slots, scheduling, recurring pickups, missed pickups, history (STEP 10) |
-| [ML models](ml/README.md) | Training and evaluating the waste vision models |
-| [Training datasets](ml/DATASETS.md) | Public datasets used and their licences |
+| [Backend README](BACKEND.md) | Laravel setup, Docker, project layout, conventions |
+| [API reference](API.md) | Every REST endpoint, response envelope, errors, rate limits ([OpenAPI spec](backend/docs/openapi.yaml)) |
+| [Database architecture](database-architecture.md) | Tables, columns, indexes and design decisions |
+| [Database relationships](database-relationships.md) | Model relationships and the ER diagram |
+| [Database setup](database-setup.md) | Migrations, seeders and sample data |
+| [Profile & addresses](profile-address-management.md) | Profiles, photos and Bangladesh address book with map pins |
+| [Waste categories & items](waste-category-management.md) | The waste catalogue and its admin tools (STEP 07) |
+| [Waste reporting](waste-reporting.md) | Residents' waste reports, photos and the review workflow (STEP 08) |
+| [AI photo analysis](waste-vision.md) | Classifier and detector that suggest a category from report photos (STEP 08b) |
+| [Report verification & cleanup](waste-report-verification.md) | Verification, duplicate detection, cleanup assignment, before/after photos (STEP 09) |
+| [Waste collection](waste-collection-management.md) | Pickup booking, time slots, scheduling, recurring pickups, missed pickups, history (STEP 10) |
+| [ML models](ML.md) | Training and evaluating the waste vision models |
+| [Training datasets](DATASETS.md) | Public datasets used and their licences |
 
 </div>
 
-`docs/assets/` holds the README images and banners.
+`docs/assets/` holds only the README images and banners.
 
 ---
 
@@ -1503,14 +1504,14 @@ See [LICENSE](LICENSE) for the terms.
 | Step | Module | State | Guide |
 | :-: | :-- | :-: | :-- |
 | 01–02 | React frontend: landing page, auth pages, dashboard, animated branding | ✅ Done | |
-| 03 | Laravel backend foundation: API envelope, health check, security headers | ✅ Done | [Backend README](backend/README.md) |
-| 04 | Authentication (Sanctum) and role-based access control | ✅ Done | [API reference](docs/API.md) |
-| 05 | Database models, migrations and seeders | ✅ Done | [Database architecture](docs/database-architecture.md) |
-| 06 | Profiles and Bangladesh address management | ✅ Done | [Profile & addresses](docs/profile-address-management.md) |
-| 07 | Waste categories and items | ✅ Done | [Waste categories](docs/waste-category-management.md) |
-| 08 | Waste reporting and AI photo analysis | ✅ Done | [Waste reporting](docs/waste-reporting.md) · [AI photo analysis](docs/waste-vision.md) |
-| 09 | Report verification and cleanup assignment | ✅ Done | [Verification & cleanup](docs/waste-report-verification.md) |
-| 10 | Waste collection management | ✅ Done | [Waste collection](docs/waste-collection-management.md) |
+| 03 | Laravel backend foundation: API envelope, health check, security headers | ✅ Done | [Backend README](BACKEND.md) |
+| 04 | Authentication (Sanctum) and role-based access control | ✅ Done | [API reference](API.md) |
+| 05 | Database models, migrations and seeders | ✅ Done | [Database architecture](database-architecture.md) |
+| 06 | Profiles and Bangladesh address management | ✅ Done | [Profile & addresses](profile-address-management.md) |
+| 07 | Waste categories and items | ✅ Done | [Waste categories](waste-category-management.md) |
+| 08 | Waste reporting and AI photo analysis | ✅ Done | [Waste reporting](waste-reporting.md) · [AI photo analysis](waste-vision.md) |
+| 09 | Report verification and cleanup assignment | ✅ Done | [Verification & cleanup](waste-report-verification.md) |
+| 10 | Waste collection management | ✅ Done | [Waste collection](waste-collection-management.md) |
 | 11 | Collector and vehicle management | ⏳ Next | |
 
 </div>

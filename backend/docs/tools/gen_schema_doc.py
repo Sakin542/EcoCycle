@@ -1,6 +1,7 @@
-"""Generates the per-table reference for docs/database-architecture.md
+"""Generates the per-table reference for database-architecture.md (repository root)
 from the live MySQL schema (information_schema), so the docs match reality.
 Usage: python gen_schema_doc.py <output.md>"""
+import re
 import subprocess
 import sys
 
@@ -66,7 +67,9 @@ for title, tables in GROUPS:
             if comment:
                 ref.append(comment)
             default = "" if default == "∅" else f"`{default}`"
-            lines.append(f"| `{c}` | {typ} | {'yes' if null == 'YES' else 'no'} | {default} | {'; '.join(ref)} |")
+            notes = '; '.join(ref).replace('|', '\\|')  # a bare | would start a new table column
+            row = f"| `{c}` | {typ} | {'yes' if null == 'YES' else 'no'} | {default} | {notes} |"
+            lines.append(re.sub(r'\|  (?=\|)', '| ', row))  # empty cells as "| |" (markdownlint MD060)
         ix = [f"{'unique ' if u else ''}({cols_})" for name, cols_, u in idx_map.get(t, []) if not name.endswith("_foreign")]
         if ix:
             lines += ["", "Indexes: " + ", ".join(sorted(set(ix)))]
