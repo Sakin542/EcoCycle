@@ -4,7 +4,7 @@
 
 <br><br>
 
-<img src="https://readme-typing-svg.demolab.com?font=DM+Serif+Display&size=30&duration=2800&pause=900&color=1F4A2E&center=true&vCenter=true&width=820&height=56&lines=Report+waste+in+seconds;Smarter+collection+with+AI+%2B+IoT+%2B+GIS;Every+material+tracked+to+its+next+life;From+waste+management+to+resource+management" alt="Animated tagline" />
+<img src="https://readme-typing-svg.demolab.com?font=DM+Serif+Display&size=30&duration=2800&pause=900&color=1F4A2E&center=true&vCenter=true&width=820&height=56&lines=Report+waste+in+seconds;Smarter+collection+with+AI+%2B+GIS;Every+material+tracked+to+its+next+life;From+waste+management+to+resource+management" alt="Animated tagline" />
 
 <br>
 
@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/badge/Python-AI%2FML-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
 <br>
 <img src="https://img.shields.io/badge/Redis-Cache%20%26%20Queue-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis" />
-<img src="https://img.shields.io/badge/IoT-Smart%20Bins-1F4A2E?style=for-the-badge" alt="IoT" />
+<img src="https://img.shields.io/badge/Smart%20Bins-Fill%20Levels-1F4A2E?style=for-the-badge" alt="Smart bins" />
 <img src="https://img.shields.io/badge/GIS-Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white" alt="GIS" />
 <img src="https://img.shields.io/badge/Docker-Deployment-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
 <br>
@@ -29,7 +29,7 @@
 
 <br>
 
-> **EcoCycle** is a unified environmental technology platform connecting **citizens, collectors, recyclers, organizations, businesses and municipalities** to manage the complete waste lifecycle using **AI/ML, IoT, GIS, real-time analytics and circular-economy technology**.
+> **EcoCycle** is a unified environmental technology platform connecting **citizens, collectors, recyclers, organizations, businesses and municipalities** to manage the complete waste lifecycle using **AI/ML, GIS, real-time analytics and circular-economy technology**.
 
 ---
 
@@ -78,7 +78,7 @@
 | [Why EcoCycle](#why-ecocycle) | [AI Waste Classification](#ai-waste-classification) | [Business & Organization](#business--organization-sustainability) | [System Architecture](#system-architecture) |
 | [The Problem](#the-problem) | [AI Waste Assistant](#ai-waste-assistant) | [Specialized Waste](#specialized-waste) | [Project Structure](#project-structure) |
 | [Our Solution](#our-solution) | [Smart Collection](#smart-collection) | [Analytics & Dashboards](#analytics--dashboards) | [Core Modules](#core-modules) |
-| [Platform at a Glance](#platform-at-a-glance) | [Smart Bins & IoT](#smart-bins--iot) | [Sustainability Intelligence](#sustainability-intelligence) | [Database Architecture](#database-architecture) |
+| [Platform at a Glance](#platform-at-a-glance) | [Smart Bins](#smart-bins) | [Sustainability Intelligence](#sustainability-intelligence) | [Database Architecture](#database-architecture) |
 | [Core Features](#core-features) | [Predictive Bin Management](#predictive-bin-management) | [Notification Engine](#notification-engine) | [API Architecture](#api-architecture) |
 | [Preview](#preview) | [GIS Intelligence](#gis-intelligence) | [User Roles](#user-roles) | [Installation](#installation) |
 | [Vision](#vision) | [Predictive Analytics](#predictive-analytics) | [Security](#security) | [Environment Configuration](#environment-configuration) |
@@ -194,8 +194,8 @@ flowchart TD
     C[Collection] --> GIS[GIS]
     RC[Recycling] --> MP[Marketplace]
     AI & GIS & MP --> DP[(Data Platform)]
-    DP --> IOT[IoT] & ML[ML] & AN[Analytics]
-    IOT & ML & AN --> CE[Circular Economy]
+    DP --> SB[Smart Bins] & ML[ML] & AN[Analytics]
+    SB & ML & AN --> CE[Circular Economy]
   end
   classDef brand fill:#1F4A2E,color:#fff,stroke:#1F4A2E
   class DP,CE brand
@@ -212,7 +212,7 @@ flowchart TD
 | **Waste Reporting** | Digital waste and incident reporting |
 | **AI** | Image classification and predictive intelligence |
 | **Collection** | Smart scheduling and route planning |
-| **IoT** | Smart-bin monitoring |
+| **Smart Bins** | Fill levels recorded by staff and collectors |
 | **GIS** | Waste maps and spatial intelligence |
 | **Recycling** | Recycling centers and transactions |
 | **Waste Bank** | Digital recyclable-material accounts |
@@ -383,25 +383,27 @@ flowchart TB
 
 ---
 
-## Smart Bins & IoT
+## Smart Bins
 
-EcoCycle can integrate compatible IoT-enabled waste bins.
+Bins are managed in software: no sensors or devices. Collectors and staff record each bin's fill
+level from their phones, and EcoCycle keeps the history, spots bins that are almost full or
+overflowing, and tracks maintenance and problem reports.
 
 <div align="center">
 
-| Possible sensors | | |
+| Recorded by people | | |
 | :-- | :-- | :-- |
-| Ultrasonic fill-level sensor | Weight sensor | Temperature sensor |
-| GPS | Battery / device health | Optional environmental sensors |
+| Fill level (0–100%) | Emptied | Problems (damaged, blocked, lid broken) |
+| Location on the map | Bin type and capacity | Maintenance jobs |
 
 </div>
 
-### IoT Architecture
+### How a reading flows
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#E8ECDD','primaryBorderColor':'#1F4A2E','primaryTextColor':'#1C2A20','lineColor':'#5C8A4E','fontSize':'14px'}}}%%
 flowchart LR
-  S[Smart bin sensors] --> M[ESP32 / MCU] --> P[MQTT / HTTP] --> API[Laravel API] --> Q[Redis / Queue] --> DB[(MySQL)] --> D([Dashboard])
+  S[Collector or staff phone] --> API[Laravel API] --> DB[(MySQL)] --> D([Dashboard and map])
   classDef brand fill:#1F4A2E,color:#fff,stroke:#1F4A2E
   class API,D brand
 ```
@@ -410,7 +412,7 @@ flowchart LR
 
 ## Predictive Bin Management
 
-Historical sensor data can be used to estimate **fill-rate trends, overflow risk, collection demand, collection frequency, high-demand periods** and **device-health patterns**.
+Fill-level history recorded by collectors and staff can be used to estimate **fill-rate trends, overflow risk, collection demand, collection frequency** and **high-demand periods**.
 
 ### Prediction Pipeline
 
@@ -419,7 +421,7 @@ Historical sensor data can be used to estimate **fill-rate trends, overflow risk
 flowchart TB
   subgraph R1[" "]
     direction LR
-    A[(Sensor history)] --> B[Data processing] --> C[Feature engineering] --> D[ML model]
+    A[(Fill-level history)] --> B[Data processing] --> C[Feature engineering] --> D[ML model]
   end
   subgraph R2[" "]
     direction LR
@@ -785,7 +787,7 @@ EcoCycle supports event-driven notifications.
 flowchart LR
   subgraph EV["Events"]
     direction TB
-    e1[New waste report] ~~~ e2[Collection assigned] ~~~ e3[Collection reminder] ~~~ e4[Missed collection] ~~~ e5[Smart bin overflow] ~~~ e6[Predicted overflow] ~~~ e7[Sensor offline]
+    e1[New waste report] ~~~ e2[Collection assigned] ~~~ e3[Collection reminder] ~~~ e4[Missed collection] ~~~ e5[Smart bin overflow] ~~~ e6[Predicted overflow] ~~~ e7[Bin problem reported]
     e8[Incident created] ~~~ e9[Incident resolved] ~~~ e10[Recycling transaction] ~~~ e11[Reward earned] ~~~ e12[Campaign invitation] ~~~ e13[New work order]
   end
   EV --> N{{Notification engine}}
@@ -828,7 +830,6 @@ flowchart LR
 | **Backend** | ![Laravel](https://img.shields.io/badge/-Laravel-FF2D20?logo=laravel&logoColor=white) ![PHP](https://img.shields.io/badge/-PHP-777BB4?logo=php&logoColor=white) Laravel Sanctum, REST API, Laravel Queue, Laravel Horizon, WebSockets |
 | **Database** | ![MySQL](https://img.shields.io/badge/-MySQL-4479A1?logo=mysql&logoColor=white) ![Redis](https://img.shields.io/badge/-Redis-DC382D?logo=redis&logoColor=white) |
 | **AI / ML** | ![Python](https://img.shields.io/badge/-Python-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/-FastAPI-009688?logo=fastapi&logoColor=white) Pandas, NumPy, Scikit-learn, XGBoost, Computer Vision |
-| **IoT** | ![ESP32](https://img.shields.io/badge/-ESP32-E7352C?logo=espressif&logoColor=white) ![MQTT](https://img.shields.io/badge/-MQTT-660066?logo=mqtt&logoColor=white) Ultrasonic, weight and temperature sensors, GPS, HTTP |
 | **GIS** | ![OpenStreetMap](https://img.shields.io/badge/-OpenStreetMap-7EBC6F?logo=openstreetmap&logoColor=white) ![Leaflet](https://img.shields.io/badge/-Leaflet-199900?logo=leaflet&logoColor=white) MapLibre, GeoJSON, Spatial queries |
 | **DevOps** | ![Git](https://img.shields.io/badge/-Git-F05032?logo=git&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white) ![Docker](https://img.shields.io/badge/-Docker-2496ED?logo=docker&logoColor=white) ![Nginx](https://img.shields.io/badge/-Nginx-009639?logo=nginx&logoColor=white) Docker Compose |
 
@@ -849,8 +850,8 @@ flowchart TD
   API --> DB[(MySQL)] & RD[(Redis)] & ML[Python ML service]
   RD --> Q[Queue / Jobs]
   ML --> PR[AI predictions]
-  Q --> IOT[IoT] & GIS[GIS] & AN[Analytics]
-  IOT & GIS & AN & PR --> LD([Live dashboard])
+  Q --> GIS[GIS] & AN[Analytics]
+  GIS & AN & PR --> LD([Live dashboard])
   classDef brand fill:#1F4A2E,color:#fff,stroke:#1F4A2E
   class FE,API,LD brand
 ```
@@ -883,7 +884,6 @@ ecocycle/
 │
 ├── ml/           (scripts/ · service/ · models/ · results/)
 │
-├── iot/          (devices/ · firmware/ · sensors/ · mqtt/ · documentation/)
 ├── docs/         (assets/: README images and banners)
 ├── tests/
 ├── docker/
@@ -911,7 +911,7 @@ ecocycle/
 | :-- | :-- |
 | **Identity** | Authentication, User Management, Role Management, Municipality, Organizations |
 | **Waste & Collection** | Waste Reporting, Waste Categories, Waste Items, Collection Requests, Collections, Collectors, Drivers, Vehicles, Collection Zones, Routes |
-| **IoT** | Smart Bins, IoT Devices, Sensor Data, Device Monitoring |
+| **Smart Bins** | Bins, Fill Levels, Overflow, Maintenance, Problem Reports |
 | **AI** | AI Classification, Prediction, Anomaly Detection, Waste Assistant |
 | **GIS** | GIS, Hotspots, Heatmaps, Routes, Spatial Analysis |
 | **Recycling** | Recycling Centers, Recycling Transactions, Material Recovery |
@@ -943,7 +943,7 @@ erDiagram
   collections ||--o{ collection_proofs : has
   collection_zones ||--o{ routes : contains
   routes ||--o{ route_stops : has
-  smart_bins ||--o{ iot_sensor_data : reports
+  smart_bins ||--o{ smart_bin_readings : "fill levels"
   recycling_centers ||--o{ recycling_transactions : processes
   users ||--o| waste_bank_accounts : owns
   waste_bank_accounts ||--o{ waste_bank_transactions : records
@@ -964,7 +964,7 @@ erDiagram
 | **Identity** | `users` `roles` `permissions` `addresses` `organizations` `municipalities` |
 | **Waste** | `waste_categories` `waste_reports` `waste_items` |
 | **Collection** | `collection_requests` `collections` `collection_proofs` `collection_zones` `collectors` `drivers` `vehicles` `routes` `route_stops` |
-| **IoT** | `smart_bins` `iot_devices` `iot_sensor_data` |
+| **Smart Bins** | `smart_bins` `smart_bin_readings` |
 | **Recycling** | `recycling_centers` `recycling_transactions` `material_recovery` |
 | **Waste Bank** | `waste_bank_accounts` `waste_bank_transactions` |
 | **Marketplace** | `marketplace_listings` `marketplace_offers` `marketplace_transactions` |
@@ -1019,7 +1019,7 @@ sequenceDiagram
 | | `POST` | `/api/v1/collections/{id}/complete` |
 | **Smart Bins** | `GET` `POST` | `/api/v1/smart-bins` |
 | | `GET` `PUT` | `/api/v1/smart-bins/{id}` |
-| | `GET` | `/api/v1/smart-bins/{id}/sensor-data` |
+| | `GET` | `/api/v1/smart-bins/{id}/readings` |
 | **Recycling** | `GET` | `/api/v1/recycling-centers` |
 | | `GET` `POST` | `/api/v1/recycling-transactions` |
 | **Waste Bank** | `GET` | `/api/v1/waste-bank/account` |
@@ -1167,7 +1167,7 @@ Inside the backend container, `docker-compose.yml` overrides the hosts to `mysql
 </details>
 
 > [!CAUTION]
-> Never commit API keys, passwords, tokens, database credentials, IoT credentials, production secrets or private certificates.
+> Never commit API keys, passwords, tokens, database credentials, production secrets or private certificates.
 
 ---
 
@@ -1202,7 +1202,7 @@ Inside the backend container, `docker-compose.yml` overrides the hosts to `mysql
 
 **Today:** 257 Laravel feature and unit tests pass (`cd backend && php artisan test`, MySQL test database `ecocycle_testing`). They cover authentication, RBAC, profiles and addresses, the waste catalogue, waste reporting, AI photo analysis, report verification, duplicate detection, cleanup assignment and waste collection. Each module's guide in [Documentation](#documentation) lists its tests.
 
-Planned coverage also includes **smart bins, IoT, predictions, GIS, recycling, waste bank, marketplace, rewards, analytics, integration** and **performance**.
+Planned coverage also includes **smart bins, predictions, GIS, recycling, waste bank, marketplace, rewards, analytics, integration** and **performance**.
 
 ---
 
@@ -1215,7 +1215,7 @@ Planned coverage also includes **smart bins, IoT, predictions, GIS, recycling, w
 | Laravel Sanctum | RBAC | Permission checks |
 | Password hashing | Input validation | Rate limiting |
 | Secure file uploads | API authorization | Audit logs |
-| HTTPS | Secret management | IoT authentication |
+| HTTPS | Secret management | Location privacy |
 | Database security | | |
 
 </div>
@@ -1229,7 +1229,7 @@ Planned coverage also includes **smart bins, IoT, predictions, GIS, recycling, w
 | | | |
 | :-- | :-- | :-- |
 | Redis caching | Database indexing | Pagination |
-| Queue processing | Batch IoT ingestion | Background AI processing |
+| Queue processing | Bulk imports | Background AI processing |
 | API optimization | GIS query optimization | Image compression |
 | Laravel Horizon | Database optimization | WebSocket scaling |
 | Lazy loading | API response optimization | |
@@ -1293,8 +1293,8 @@ docker compose down                           # stop (keeps data; never add -v i
 | | | | | |
 | :-- | :-- | :-- | :-- | :-- |
 | Application | API | Database | Redis | Queues |
-| Horizon | ML Service | IoT devices | Sensor health | Failed jobs |
-| Storage | Errors | Prediction latency | API latency | IoT ingestion |
+| Horizon | ML Service | Bin overflows | Scheduled jobs | Failed jobs |
+| Storage | Errors | Prediction latency | API latency | WebSockets |
 
 </div>
 
@@ -1314,7 +1314,7 @@ Track important actions such as **waste-report updates, collection assignments, 
 
 ## Backup & Recovery
 
-Back up the **MySQL database, uploaded files, reports, IoT data, ML metadata** and **application configuration**.
+Back up the **MySQL database, uploaded files, reports, bin history, ML metadata** and **application configuration**.
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#E8ECDD','primaryBorderColor':'#1F4A2E','primaryTextColor':'#1C2A20','lineColor':'#5C8A4E','fontSize':'14px'}}}%%
@@ -1332,7 +1332,7 @@ flowchart TD
   I([Internet]) --> N[Nginx]
   N --> FE[React frontend] & API[Laravel API]
   API --> DB[(MySQL)] & RD[(Redis)] & ML[ML service]
-  RD --> QH[Queue / Horizon] --> IOT[IoT]
+  RD --> QH[Queue / Horizon]
   ML --> AI[AI / ML]
   classDef brand fill:#1F4A2E,color:#fff,stroke:#1F4A2E
   class N brand
@@ -1379,10 +1379,10 @@ All guides are Markdown files at the repository root, next to this README.
 timeline
   title EcoCycle roadmap
   Phase 01 · Core Platform : Authentication : Waste reporting : Collection : Recycling : Dashboards
-  Phase 02 · Smart Operations : Smart bins : IoT : Route optimization : Fleet management : Municipal operations
+  Phase 02 · Smart Operations : Smart bins : Route optimization : Fleet management : Municipal operations
   Phase 03 · AI + GIS : AI classification : Waste forecasting : Overflow prediction : Hotspot intelligence : Predictive collection
   Phase 04 · Circular Economy : Waste bank : Material recovery : Marketplace : Recycler matching : Reuse / recycling
-  Phase 05 · Ecosystem : Mobile app : Advanced IoT : External integrations : Open environmental data : Smart-city ecosystem
+  Phase 05 · Ecosystem : Mobile app : External integrations : Open environmental data : Smart-city ecosystem
 ```
 
 ---
@@ -1429,7 +1429,7 @@ gitGraph
 <summary><b>Feature branches</b></summary>
 <br>
 
-`feature/authentication` · `feature/waste-reporting` · `feature/collection` · `feature/smart-bins` · `feature/iot` · `feature/recycling` · `feature/waste-bank` · `feature/marketplace` · `feature/gis` · `feature/route-optimization` · `feature/ai` · `feature/ml` · `feature/community` · `feature/rewards` · `feature/analytics` · `feature/municipal`
+`feature/authentication` · `feature/waste-reporting` · `feature/collection` · `feature/smart-bins` · `feature/recycling` · `feature/waste-bank` · `feature/marketplace` · `feature/gis` · `feature/route-optimization` · `feature/ai` · `feature/ml` · `feature/community` · `feature/rewards` · `feature/analytics` · `feature/municipal`
 
 </details>
 
@@ -1456,7 +1456,6 @@ gitGraph
 git commit -m "feat: add waste reporting module"
 git commit -m "feat: implement smart collection"
 git commit -m "feat: add smart bin monitoring"
-git commit -m "feat: integrate IoT sensor data"
 git commit -m "feat: add AI waste classification"
 git commit -m "feat: add GIS waste hotspots"
 git commit -m "feat: implement recycling marketplace"
@@ -1493,7 +1492,7 @@ See [LICENSE](LICENSE) for the terms.
 | AI / ML | Python + FastAPI |
 | GIS | Leaflet / MapLibre |
 | Maps | OpenStreetMap |
-| IoT | Smart Bin Sensors |
+| Smart Bins | Fill levels recorded by people |
 | API | REST |
 | Real-Time | WebSockets |
 | DevOps | Docker |
@@ -1551,7 +1550,7 @@ flowchart TD
 <table>
 <tr>
 <td align="center" width="20%"><b>AI / ML</b><br><sub>Waste intelligence</sub></td>
-<td align="center" width="20%"><b>IoT</b><br><sub>Smart bin monitoring</sub></td>
+<td align="center" width="20%"><b>Smart Bins</b><br><sub>Fill levels and overflow</sub></td>
 <td align="center" width="20%"><b>GIS</b><br><sub>Spatial intelligence</sub></td>
 <td align="center" width="20%"><b>Recycling</b><br><sub>Resource recovery</sub></td>
 <td align="center" width="20%"><b>Analytics</b><br><sub>Smart decisions</sub></td>

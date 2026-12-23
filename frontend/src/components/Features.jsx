@@ -7,9 +7,9 @@ const features = [
     body: 'Snap a photo and EcoCycle identifies the waste type, from plastic and paper to e-waste and organics, with a confidence score and disposal advice.',
   },
   {
-    tag: 'IoT',
+    tag: 'Bins',
     title: 'Smart Bins',
-    body: 'Fill-level, weight and temperature sensors report in real time and predict overflow before it happens, so trucks only go where they are needed.',
+    body: 'Collectors and staff record each bin\'s fill level from their phones. EcoCycle flags bins that are almost full or overflowing, so trucks only go where they are needed.',
   },
   {
     tag: 'GIS',
@@ -43,7 +43,7 @@ export default function Features() {
             <SplitWords text="Smart tools for a circular future" />
           </h2>
           <p className="para mt-4 leading-relaxed text-ink/75">
-            EcoCycle brings together <Highlight>artificial intelligence, connected sensors and spatial data</Highlight> so that every
+            EcoCycle brings together <Highlight>artificial intelligence, field updates and spatial data</Highlight> so that every
             person and organization in the waste lifecycle can make <Highlight delay={0.8}>better decisions, faster</Highlight>.
           </p>
         </div>

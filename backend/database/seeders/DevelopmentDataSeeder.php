@@ -313,7 +313,7 @@ class DevelopmentDataSeeder extends Seeder
                 // Six readings over the last day, filling up; bin 4 ends full.
                 $target = $n === 3 ? 100 : 20 + $n * 9;
                 foreach (range(5, 0) as $step) {
-                    $bin->recordReading((int) round($target * (6 - $step) / 6), 90 - $step, 28.5, now()->subHours($step * 4));
+                    $bin->recordReading((int) round($target * (6 - $step) / 6), now()->subHours($step * 4));
                 }
             }
         }

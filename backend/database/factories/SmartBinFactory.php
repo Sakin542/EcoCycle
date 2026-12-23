@@ -24,7 +24,7 @@ class SmartBinFactory extends Factory
             'capacity' => fake()->randomElement([120, 240, 660, 1100]),
             'current_fill_percentage' => fake()->numberBetween(0, 95),
             'status' => SmartBinStatus::Active,
-            'last_sensor_update' => fake()->dateTimeBetween('-2 hours'),
+            'last_reading_at' => fake()->dateTimeBetween('-2 hours'),
         ];
     }
 }

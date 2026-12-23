@@ -17,7 +17,7 @@ MySQL 8.0 (InnoDB, `utf8mb4_unicode_ci`), managed with Laravel 12 migrations.
 | Business times | `DATETIME` (`reported_at`, `transaction_date`, `recorded_at`, ...): no 2038 limit, no timezone conversion. Laravel's `created_at`/`updated_at` stay `TIMESTAMP`. All times are UTC. |
 | Flexible data | `JSON` only where the shape varies: `user_notifications.data`, `audit_logs.old_values/new_values`. |
 | Soft deletes | On records people may need to restore and that history points at: users, addresses, waste categories and items, waste reports, collection requests, collectors, vehicles, smart bins, recycling centres, complaints, organisations, cleanup events. |
-| No soft deletes | Ledgers and history (rewards, waste bank transactions, waste/recycling transactions, tracking, sensor readings, audit logs): they are never deleted, only corrected by new rows. |
+| No soft deletes | Ledgers and history (rewards, waste bank transactions, waste/recycling transactions, tracking, bin fill-level readings, audit logs): they are never deleted, only corrected by new rows. |
 | Identifiers | Unique: user email/phone, `request_code`, `employee_code`, `vehicle_code`, vehicle/centre/organisation `registration_number`, `bin_code`, category slug/name. |
 | Index names | Explicit where Laravel's generated name would exceed MySQL's 64-character limit (`recycling_tx_*`). |
 | Composite indexes | Equality column first, then the range/sort column, e.g. `(user_id, status)`, `(status, requested_date)`, `(smart_bin_id, recorded_at)`. |
@@ -28,7 +28,7 @@ Nothing financial, reward-related or audited is cascade-deleted.
 
 | Rule | Used for | Why |
 | --- | --- | --- |
-| `cascade` | addresses, notifications, organisation/event memberships → user; tracking → collection; sensor readings → bin | Pure child data with no meaning on its own. |
+| `cascade` | addresses, notifications, organisation/event memberships → user; tracking → collection; bin readings → bin | Pure child data with no meaning on its own. |
 | `restrict` | collection requests, collections, complaints, waste reports, rewards, waste bank + ledger, waste/recycling transactions, collectors | History. Deleting the parent fails instead of erasing records. Parents are soft-deleted instead. |
 | `set null` | `audit_logs.user_id`, optional links (address of a centre/organisation/bin/report, organiser of an event, reward → collection, waste item on a transaction) | The record stays; only the optional link is cleared. |
 
@@ -73,7 +73,7 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 | `collection_routes.status` | RouteStatus | draft, assigned, in_progress, completed, cancelled |
 | `collection_route_stops.status` / `stop_type` | RouteStopStatus / RouteStopType | pending, arrived, done, skipped / pickup (bin in STEP 16) |
 | `waste_tracking.status` | TrackingStatus | assigned, en_route, arrived, collected, in_transit, delivered, processed |
-| `smart_bins.status` | SmartBinStatus | active, full, maintenance, offline, inactive |
+| `smart_bins.status` | SmartBinStatus | active, full, maintenance, inactive |
 | `recycling_transactions.processing_status` | ProcessingStatus | received, sorting, processing, completed, rejected |
 | centres, organisations, waste banks `status` | RecordStatus | active, inactive, suspended |
 | `waste_bank_transactions.transaction_type` | BankTransactionType | deposit, withdrawal, adjustment, reversal |
@@ -101,7 +101,7 @@ The brief asked which supporting tables are needed. All seven are, for a correct
 | `collector_vehicle_assignments` | Who drove which vehicle, when. A single `vehicle_id` on collectors would lose history. |
 | `waste_bank_transactions` | The money ledger behind `waste_banks` balances. |
 | `reward_redemptions` | What points were spent on and its fulfilment state; linked 1:1 to its debit in `rewards`. |
-| `smart_bin_readings` | Sensor history for fill-level trends and predictions. |
+| `smart_bin_readings` | Fill-level history entered by people, for trends and predictions. |
 | `waste_tracking` | Collection journey checkpoints (also model 17 in the brief). |
 
 ## Table reference
@@ -603,7 +603,7 @@ Indexes: unique (collection_route_id), (recorded_at)
 | `capacity` | decimal(8,2) | no | | litres |
 | `current_fill_percentage` | tinyint unsigned | no | `0` | |
 | `status` | varchar(20) | no | `active` | |
-| `last_sensor_update` | datetime | yes | | |
+| `last_reading_at` | datetime | yes | | time of the latest reading |
 | `created_at` | timestamp | yes | | |
 | `updated_at` | timestamp | yes | | |
 | `deleted_at` | timestamp | yes | | |
@@ -617,8 +617,6 @@ Indexes: (latitude,longitude), (status), (status,current_fill_percentage), uniqu
 | `id` | bigint unsigned | no | | PK |
 | `smart_bin_id` | bigint unsigned | no | | FK → `smart_bins` (on delete cascade) |
 | `fill_percentage` | tinyint unsigned | no | | |
-| `battery_level` | tinyint unsigned | yes | | |
-| `temperature` | decimal(5,2) | yes | | degrees C |
 | `recorded_at` | datetime | no | | |
 | `created_at` | timestamp | yes | | |
 

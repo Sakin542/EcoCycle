@@ -54,7 +54,7 @@ class RecyclingMapController extends Controller
                 'category' => $b->category?->name,
                 'fill_percentage' => $b->current_fill_percentage,
                 'status' => $b->status?->value,
-                'updated_at' => $b->last_sensor_update?->toIso8601String(),
+                'updated_at' => $b->last_reading_at?->toIso8601String(),
                 'latitude' => (float) $b->latitude,
                 'longitude' => (float) $b->longitude,
             ]);
