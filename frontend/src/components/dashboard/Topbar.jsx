@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Logo } from '../icons'
 import DIcon from './DashIcons'
+import NotificationBell from './NotificationBell'
 
 const initials = (name) =>
   name
@@ -62,10 +63,7 @@ export default function Topbar({ user, onMenu, onSignOut }) {
       </label>
 
       <div className="ml-auto flex items-center gap-3 sm:gap-5">
-        <button className="relative rounded-full p-2 text-ink/80 transition hover:bg-sage-100 hover:text-forest" aria-label="Notifications, 3 unread">
-          <DIcon name="bell" className="dash-ring h-6 w-6" />
-          <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-[#E5484D] text-[10px] font-bold text-white ring-2 ring-cream">3</span>
-        </button>
+        <NotificationBell />
 
         <div className="relative" ref={menuRef}>
           <button

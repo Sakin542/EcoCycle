@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CollectionStatus;
+use App\Enums\VerificationStatus;
 use App\Models\Concerns\RecordsAudit;
 use Database\Factories\CollectionFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,13 +23,13 @@ class Collection extends Model
     /** @use HasFactory<CollectionFactory> */
     use HasFactory, RecordsAudit;
 
+    /** collection_status and the proof-verification fields change only through CollectionAssignmentService. */
     protected $fillable = [
         'collection_request_id',
         'collector_id',
         'vehicle_id',
         'actual_collection_date',
         'actual_weight',
-        'collection_status',
         'notes',
         'proof_image_path',
         'scheduled_date',
@@ -50,6 +51,13 @@ class Collection extends Model
             'arrived_at' => 'datetime',
             'collecting_at' => 'datetime',
             'completed_at' => 'datetime',
+            'delivered_at' => 'datetime',
+            'failed_at' => 'datetime',
+            'proof_latitude' => 'decimal:7',
+            'proof_longitude' => 'decimal:7',
+            'verification_status' => VerificationStatus::class,
+            'proof_checks' => 'array',
+            'verified_at' => 'datetime',
         ];
     }
 
@@ -76,6 +84,12 @@ class Collection extends Model
     public function assigner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_by')->withTrashed();
+    }
+
+    /** The staff member who checked the proof photo. */
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by')->withTrashed();
     }
 
     public function assignments(): HasMany

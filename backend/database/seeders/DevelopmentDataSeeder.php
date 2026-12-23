@@ -137,8 +137,11 @@ class DevelopmentDataSeeder extends Seeder
 
         $collectors = [];
         foreach (['agent@ecocycle.test' => 'EMP-0001', 'agent2@ecocycle.test' => 'EMP-0002'] as $i => $code) {
-            $collector = Collector::updateOrCreate(['user_id' => $users[$i]->id], [
+            // firstOrCreate (STEP 11): re-seeding on every container start must not reset a
+            // collector's availability or verification that staff changed since.
+            $collector = Collector::firstOrCreate(['user_id' => $users[$i]->id], [
                 'employee_code' => $code,
+                'service_area' => $i === 'agent@ecocycle.test' ? 'Dhanmondi' : 'Mirpur',
                 'availability_status' => CollectorAvailability::Available,
                 'verification_status' => VerificationStatus::Verified,
                 'joining_date' => '2025-03-01',
@@ -212,19 +215,23 @@ class DevelopmentDataSeeder extends Seeder
             ['CR-DEV-0003', 'resident2@ecocycle.test', CollectionRequestStatus::Completed, -2, 15.75, 'metal', 1],
             ['CR-DEV-0004', 'resident2@ecocycle.test', CollectionRequestStatus::Assigned, 1, null, 'glass', 1],
             ['CR-DEV-0005', 'resident3@ecocycle.test', CollectionRequestStatus::Pending, 3, null, 'plastic', null],
+            // STEP 11: pickups for today, so the collector screens have work to show.
+            ['CR-DEV-0006', 'resident@ecocycle.test', CollectionRequestStatus::Assigned, 0, null, 'paper', 0, 'Late afternoon'],
+            ['CR-DEV-0007', 'resident3@ecocycle.test', CollectionRequestStatus::Assigned, 0, null, 'metal', 1, 'Evening'],
         ];
 
-        $morning = PickupTimeSlot::where('name', 'Morning')->value('id');
-
-        foreach ($requests as [$code, $email, $status, $days, $weight, $slug, $collectorIndex]) {
+        foreach ($requests as $row) {
+            [$code, $email, $status, $days, $weight, $slug, $collectorIndex] = $row;
+            $slotId = PickupTimeSlot::where('name', $row[7] ?? 'Morning')->value('id');
             $user = $users[$email];
-            $date = today()->addDays($days);
+            $date = today(config('ecocycle.collection.timezone'))->addDays($days);
 
-            $request = CollectionRequest::withTrashed()->updateOrCreate(['request_code' => $code], [
+            // firstOrCreate (STEP 11): seeding again must not reset a pickup's progress.
+            $request = CollectionRequest::withTrashed()->firstOrCreate(['request_code' => $code], [
                 'user_id' => $user->id, 'address_id' => $addresses[$email]->id, 'requested_date' => $date,
                 'preferred_time' => TimeSlot::Morning, 'status' => $status, 'notes' => 'Sorted waste at the gate.',
                 // STEP 10 booking fields.
-                'request_type' => 'recyclable', 'waste_category_id' => $categories[$slug], 'pickup_time_slot_id' => $morning,
+                'request_type' => 'recyclable', 'waste_category_id' => $categories[$slug], 'pickup_time_slot_id' => $slotId,
                 'estimated_quantity' => $weight ?? 6, 'quantity_unit' => 'kg', 'waste_description' => 'Sorted '.$slug.' in bags.',
             ]);
 
@@ -234,11 +241,11 @@ class DevelopmentDataSeeder extends Seeder
 
             $collector = $collectors[$collectorIndex];
             $done = $status === CollectionRequestStatus::Completed;
-            $collection = Collection::updateOrCreate(['collection_request_id' => $request->id], [
+            $collection = Collection::firstOrCreate(['collection_request_id' => $request->id], [
                 'collector_id' => $collector->id,
                 'vehicle_id' => $collector->currentVehicle()?->id,
                 'collection_status' => $done ? CollectionStatus::Delivered : CollectionStatus::Assigned,
-                'scheduled_date' => $date, 'pickup_time_slot_id' => $morning,
+                'scheduled_date' => $date, 'pickup_time_slot_id' => $slotId,
                 'actual_collection_date' => $done ? $date->copy()->setTime(10, 15) : null,
                 'actual_weight' => $weight,
             ]);

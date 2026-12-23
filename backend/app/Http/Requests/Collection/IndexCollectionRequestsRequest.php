@@ -26,6 +26,7 @@ class IndexCollectionRequestsRequest extends FormRequest
             'collector_id' => ['nullable', 'integer', 'min:1'],
             'vehicle_id' => ['nullable', 'integer', 'min:1'],
             'area' => ['nullable', 'string', 'max:100'],
+            'proof' => ['nullable', Rule::in(['pending', 'verified', 'rejected'])],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'sort' => ['nullable', Rule::in(['requested_date', '-requested_date', 'created_at', '-created_at', 'updated_at', '-updated_at'])],

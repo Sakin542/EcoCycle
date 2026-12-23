@@ -4,11 +4,12 @@ namespace App\Notifications;
 
 use App\Notifications\Concerns\BuildsEcoCycleMail;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Template for the pickup module: tells a resident which agent is coming and when. */
-class PickupAssignedNotification extends Notification
+/** Tells a resident which agent is coming and when. Queued (STEP 11). */
+class PickupAssignedNotification extends Notification implements ShouldQueue
 {
     use BuildsEcoCycleMail, Queueable;
 

@@ -455,7 +455,7 @@ class WasteReportService
             'title' => "{$headline} {$report->reference_number}",
             'message' => ucfirst($intro).($reason ? " Note from the team: {$reason}" : ''),
             'type' => NotificationType::Report,
-            'data' => ['waste_report_id' => $report->id, 'reference_number' => $report->reference_number, 'status' => $report->status->value],
+            'data' => ['waste_report_id' => $report->id, 'reference_number' => $report->reference_number, 'status' => $report->status->value, 'path' => '/dashboard/waste-reports/'.$report->id],
         ]);
 
         $reporter->notify(WasteReportUpdatedNotification::for($report, $reason));

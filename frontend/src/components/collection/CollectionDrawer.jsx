@@ -8,6 +8,7 @@ import {
   adminScheduleCollection,
   adminSchedulingOptions,
   adminSetCollectionStatus,
+  adminVerifyProof,
 } from '../../api'
 import { FormError, inputClass } from '../AuthLayout'
 import { formatDate } from '../reports/reportKit'
@@ -60,7 +61,7 @@ function AssignForm({ request, onDone }) {
   const [notes, setNotes] = useState('')
 
   useEffect(() => {
-    adminSchedulingOptions({ date: request.requested_date, pickup_time_slot_id: request.time_slot?.id })
+    adminSchedulingOptions({ date: request.requested_date, pickup_time_slot_id: request.time_slot?.id, collection_request_id: request.id })
       .then((o) => {
         setOptions(o)
         setCollector(String(request.collection?.collector?.id ?? ''))
@@ -82,12 +83,13 @@ function AssignForm({ request, onDone }) {
       }}
     >
       <label className="block text-xs font-semibold text-ink/70">
-        Collector <span className="font-normal">(load that day · in this slot, limit {options.limits?.collector_max_per_slot} per slot)</span>
+        Collector <span className="font-normal">(verified and available only · load that day · in this slot, limit {options.limits?.collector_max_per_slot} per slot)</span>
         <select value={collector} onChange={(e) => setCollector(e.target.value)} className={`${inputClass()} mt-1`}>
           <option value="">Choose…</option>
           {options.collectors.map((c) => (
             <option key={c.id} value={c.id} disabled={!c.available && String(c.id) !== collector}>
-              {c.name} · {c.day_load} that day · {c.slot_load} in slot{c.available ? '' : ' (full)'}
+              {c.name}
+              {c.service_area ? ` (${c.service_area})` : ''} · {c.day_load} that day · {c.slot_load} in slot · {c.open_pickups ?? 0} open{c.available ? '' : ' (full)'}
             </option>
           ))}
         </select>
@@ -103,8 +105,90 @@ function AssignForm({ request, onDone }) {
           ))}
         </select>
       </label>
+      {options.collectors.length === 0 && <p className="text-xs text-[#8A4B0F]">No verified collector is free for this slot. Verify one under Collectors, or move the pickup.</p>}
+      <p className="text-xs text-ink/55">Leave the vehicle empty to use the collector's current vehicle.</p>
       <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="Note (optional)" aria-label="Assignment note" className={inputClass()} />
     </Action>
+  )
+}
+
+const CHECK_TONE = {
+  pass: 'bg-[#E3EED8] text-[#2F6B2A]',
+  warn: 'bg-[#FCEFD9] text-[#6E3B08]',
+  failed: 'bg-red-50 text-red-800',
+  skipped: 'bg-ink/[0.06] text-ink/60',
+}
+
+/** The automatic checks run when the photo was uploaded (STEP 11). */
+export function AutoChecks({ auto }) {
+  if (!auto?.items?.length) return null
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-ink/70">
+        Automatic check:{' '}
+        <span className={auto.result === 'passed' ? 'text-[#2F6B2A]' : 'text-[#8A4B0F]'}>{auto.result === 'passed' ? 'looks valid' : 'needs a closer look'}</span>
+      </p>
+      <ul className="space-y-1">
+        {auto.items.map((i) => (
+          <li key={i.key} className="flex items-start gap-2 text-xs">
+            <span className={`shrink-0 rounded-full px-2 py-0.5 font-semibold capitalize ${CHECK_TONE[i.result] ?? CHECK_TONE.skipped}`}>{i.key}</span>
+            <span className="text-ink/75">{i.message}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Staff check of the collector's proof: photo, weight, location, auto checks, verify or reject. */
+function ProofBlock({ request, run, onDone }) {
+  const [note, setNote] = useState('')
+  const check = run.proof_check
+  return (
+    <Block title="Proof of collection">
+      <div className="grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
+        {run.proof_image_url ? (
+          <a href={run.proof_image_url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl ring-1 ring-ink/10">
+            <img src={run.proof_image_url} alt="Proof photo sent by the collector" className="h-48 w-full object-cover" />
+          </a>
+        ) : (
+          <p className="rounded-xl bg-ink/[0.04] p-4 text-xs text-ink/60">No photo.</p>
+        )}
+        <div className="space-y-2 text-sm">
+          <p>
+            <span className="font-semibold">{run.actual_weight ?? '—'} kg</span>
+            {run.actual_quantity != null && ` · ${run.actual_quantity} ${request.quantity_unit}`}
+            {request.estimated_quantity != null && <span className="text-xs text-ink/55"> (estimated {request.estimated_quantity} {request.quantity_unit})</span>}
+          </p>
+          {run.proof_latitude != null && (
+            <a href={`https://www.openstreetmap.org/?mlat=${run.proof_latitude}&mlon=${run.proof_longitude}#map=18/${run.proof_latitude}/${run.proof_longitude}`} target="_blank" rel="noreferrer" className="text-xs text-forest underline">
+              Where the photo was taken
+            </a>
+          )}
+          {run.failure_reason && <p className="text-xs text-red-800">Left behind: {run.failure_reason}</p>}
+          {run.notes && <p className="text-xs text-ink/70">Collector's note: {run.notes}</p>}
+          <AutoChecks auto={check?.auto} />
+          {check && check.status !== 'pending' && (
+            <p className="text-xs text-ink/60">
+              {check.status === 'verified' ? 'Verified' : 'Rejected'}
+              {check.verified_by ? ` by ${check.verified_by}` : ''} {check.verified_at ? formatDate(check.verified_at, true) : ''}
+              {check.note ? `: ${check.note}` : ''}
+            </p>
+          )}
+        </div>
+      </div>
+      {check?.status === 'pending' && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Action label="Proof is valid" onSubmit={async () => onDone(await adminVerifyProof(request.id, 'verified', note), 'Proof verified')}>
+            <p className="text-xs text-ink/65">The weight and photo match the pickup.</p>
+          </Action>
+          <Action label="Reject proof" danger disabled={!note.trim()} onSubmit={async () => onDone(await adminVerifyProof(request.id, 'rejected', note), 'Proof rejected')}>
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="What is wrong (the collector sees this)" aria-label="Proof rejection note" className={inputClass()} />
+          </Action>
+        </div>
+      )}
+      {check?.status === 'rejected' && <p className="text-xs text-ink/60">Waiting for the collector to send a new photo.</p>}
+    </Block>
   )
 }
 
@@ -229,6 +313,8 @@ export default function CollectionDrawer({ requestId, onClose, onChanged }) {
                 <AssignForm request={r} onDone={(next) => done(next, null)} />
               </Block>
             )}
+
+            {r.collection?.proof_check && <ProofBlock request={r} run={r.collection} onDone={done} />}
 
             {r.staff_next_statuses?.length > 0 && (
               <Block title="Status">

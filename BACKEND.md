@@ -18,6 +18,7 @@ Laravel 12 · PHP 8.2+ · MySQL 8 · Laravel Sanctum · Docker · Mailpit.
 | API | `http://127.0.0.1:8080/api/v1` | health check: `/api/v1/health` |
 | phpMyAdmin | `http://127.0.0.1:8081` | log in with `root` / `root123` |
 | Mailpit | `http://127.0.0.1:8025` | catches email when `MAIL_HOST` points at Mailpit |
+| Reverb (WebSockets) | `ws://127.0.0.1:8085` | live notifications; see [realtime-notifications.md](realtime-notifications.md) |
 | MySQL | `127.0.0.1:3307` | container port 3306 is not published |
 | React app | `http://localhost:5173` | `frontend/`, `npm run dev` |
 
@@ -66,6 +67,7 @@ cd backend
 composer install
 php artisan migrate --seed
 php artisan serve --port=8080
+php artisan reverb:start --port=8085   # second terminal: live notifications
 ```
 
 `backend/.env` is written for this case (`DB_PORT=3307`, `MAIL_HOST=127.0.0.1`). Inside the

@@ -5,6 +5,7 @@ use App\Http\Controllers\API\Admin\CleanupAssignmentController as AdminCleanupAs
 use App\Http\Controllers\API\Admin\CleanupCompletionController;
 use App\Http\Controllers\API\Admin\CollectionAssignmentController;
 use App\Http\Controllers\API\Admin\CollectionSchedulingController;
+use App\Http\Controllers\API\Admin\CollectorController;
 use App\Http\Controllers\API\Admin\MissedPickupManagementController;
 use App\Http\Controllers\API\Admin\PickupTimeSlotController as AdminPickupTimeSlotController;
 use App\Http\Controllers\API\Admin\WasteCategoryManagementController;
@@ -15,10 +16,10 @@ use App\Http\Controllers\API\Admin\WasteReportVerificationController;
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\CleanupAssignmentController;
 use App\Http\Controllers\API\CleanupEvidenceController;
-use App\Http\Controllers\API\CollectionAgentController;
 use App\Http\Controllers\API\CollectionHistoryController;
 use App\Http\Controllers\API\CollectionRequestController;
 use App\Http\Controllers\API\CollectorCollectionController;
+use App\Http\Controllers\API\CollectorProfileController;
 use App\Http\Controllers\API\DashboardController;
 use App\Http\Controllers\API\EmailVerificationController;
 use App\Http\Controllers\API\FeedbackController;
@@ -270,6 +271,12 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::get('/collections', [CollectorCollectionController::class, 'index'])->name('collections.index');
             Route::get('/collections/{collection}', [CollectorCollectionController::class, 'show'])->whereNumber('collection')->name('collections.show');
             Route::patch('/collections/{collection}/status', [CollectorCollectionController::class, 'status'])->whereNumber('collection')->name('collections.status');
+            // STEP 11: collect with weight + proof photo (multipart), own profile and daily numbers.
+            Route::post('/collections/{collection}/complete', [CollectorCollectionController::class, 'complete'])
+                ->whereNumber('collection')->middleware('throttle:collection-requests')->name('collections.complete');
+            Route::get('/profile', [CollectorProfileController::class, 'show'])->name('profile.show');
+            Route::put('/profile', [CollectorProfileController::class, 'update'])->name('profile.update');
+            Route::get('/stats', [CollectorProfileController::class, 'stats'])->name('stats');
         });
 
         // Staff scheduling, assignment, time slots, missed pickups and history: Admin, Super Admin.
@@ -287,6 +294,17 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::patch('/collections/{collection_request}/reschedule', [CollectionSchedulingController::class, 'reschedule'])->whereNumber('collection_request')->name('collections.reschedule');
             Route::patch('/collections/{collection_request}/status', [CollectionSchedulingController::class, 'status'])->whereNumber('collection_request')->name('collections.status');
             Route::get('/collection-history', [CollectionHistoryController::class, 'adminIndex'])->name('collection-history.index');
+            // STEP 11: proof check of a collected pickup ({id} = the collection request).
+            Route::patch('/collections/{collection_request}/verify-proof', [CollectionAssignmentController::class, 'verifyProof'])->whereNumber('collection_request')->name('collections.verify-proof');
+
+            // STEP 11: collector registration, profiles, verification and daily statistics.
+            Route::get('/collectors', [CollectorController::class, 'index'])->name('collectors.index');
+            Route::get('/collectors/candidates', [CollectorController::class, 'candidates'])->name('collectors.candidates');
+            Route::get('/collectors/stats', [CollectorController::class, 'stats'])->name('collectors.stats');
+            Route::post('/collectors', [CollectorController::class, 'store'])->name('collectors.store');
+            Route::get('/collectors/{collector}', [CollectorController::class, 'show'])->whereNumber('collector')->name('collectors.show');
+            Route::put('/collectors/{collector}', [CollectorController::class, 'update'])->whereNumber('collector')->name('collectors.update');
+            Route::patch('/collectors/{collector}/verification', [CollectorController::class, 'verification'])->whereNumber('collector')->name('collectors.verification');
 
             Route::get('/pickup-time-slots', [AdminPickupTimeSlotController::class, 'index'])->name('pickup-time-slots.index');
             Route::post('/pickup-time-slots', [AdminPickupTimeSlotController::class, 'store'])->name('pickup-time-slots.store');
@@ -301,8 +319,6 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         // Residents create pickups, agents see assigned ones, admins manage all.
         Route::get('/pickup-requests', [PickupRequestController::class, 'index'])
             ->middleware('permission:pickups.create|pickups.view-assigned|pickups.manage')->name('pickup-requests.index');
-        Route::get('/collection-agents', [CollectionAgentController::class, 'index'])
-            ->middleware('permission:pickups.manage')->name('collection-agents.index');
         Route::get('/recycling-centers', [RecyclingCenterController::class, 'index'])
             ->middleware('permission:recycling-centers.manage|recycling-center.manage-own')->name('recycling-centers.index');
         Route::get('/recycling-records', [RecyclingRecordController::class, 'index'])

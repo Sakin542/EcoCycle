@@ -297,7 +297,8 @@ Create and photo uploads are `multipart/form-data` and rate limited. Other peopl
 `PATCH /admin/waste-reports/{id}/priority`, `POST /admin/waste-reports/{id}/assign`, `POST /admin/waste-reports/{id}/notes`.
 
 **Notifications** (Token): `GET /notifications` (own, `meta.unread_count`), `PATCH /notifications/{id}/read`,
-`PATCH /notifications/read-all`. No longer `501`.
+`PATCH /notifications/read-all`. No longer `501`. New notifications are also pushed live over
+WebSockets: see [Real-time notifications](#real-time-notifications-websockets).
 
 ---
 
@@ -334,12 +335,12 @@ Users with `dashboard.view-system` (Admin, Super Admin) also get `data.system`:
 ## Planned modules
 
 These routes exist and are permission-gated now, but answer `501 Not Implemented` until each
-module is built. All are **Verified** endpoints. (`/notifications` was built in STEP 08; see above.)
+module is built. All are **Verified** endpoints. (`/notifications` was built in STEP 08; see above.
+`/collection-agents` was replaced in STEP 11 by `/admin/collectors`; see below.)
 
 | Endpoint | Who gets through (others get 403) |
 | --- | --- |
 | `GET /pickup-requests` | `pickups.create` \| `pickups.view-assigned` \| `pickups.manage` (Resident, Agent, Admin) |
-| `GET /collection-agents` | `pickups.manage` (Admin) |
 | `GET /recycling-centers` | `recycling-centers.manage` \| `recycling-center.manage-own` (Admin, Manager) |
 | `GET /recycling-records` | `recycling-records.view` \| `reports.view` (Manager, Admin) |
 | `GET /rewards` | `rewards.view-own` \| `reports.view` (Resident, Admin) |
@@ -386,3 +387,52 @@ Full reference: [waste-collection-management.md](waste-collection-management.md)
 `PATCH /admin/collections/{id}/schedule|assign|reschedule|status`, `GET /admin/collection-scheduling/stats|calendar|options`,
 `GET /admin/collection-history`, `GET|POST /admin/pickup-time-slots`, `PUT /admin/pickup-time-slots/{id}`,
 `GET /admin/missed-pickups`, `PATCH /admin/missed-pickups/{id}/review|resolve`.
+
+## Collector management (STEP 11)
+
+Full reference: [collector-management.md](collector-management.md).
+
+**Staff** (`pickups.manage`): `GET|POST /admin/collectors`, `GET /admin/collectors/candidates`,
+`GET /admin/collectors/stats?date=`, `GET|PUT /admin/collectors/{id}`, `PATCH /admin/collectors/{id}/verification`
+(`decision` `verified|rejected`, `note` required to reject), and
+`PATCH /admin/collections/{collection_request}/verify-proof` (same body). `GET /admin/collection-requests` takes
+`proof=pending|verified|rejected`; `GET /admin/collection-scheduling/options` takes `collection_request_id`
+to leave out the resident who booked it.
+
+**Collector** (`pickups.view-assigned`): `GET|PUT /collector/profile` (availability and emergency contact only;
+`404` with "ask an administrator" when there is no profile), `GET /collector/stats?date=`,
+`GET /collector/collections?scope=today|upcoming|history`, and
+`POST /collector/collections/{id}/complete` (multipart: `actual_weight` required, `photo` required,
+optional `actual_quantity`, `partial`, `failure_reason` (required when `partial`), `notes`, `latitude`, `longitude`).
+Sending it again after staff rejected the proof resubmits it; the same photo is refused.
+
+Each upload is checked automatically and the result is in `collection.proof_check.auto`:
+
+```json
+{ "result": "needs_review", "checked_at": "2026-12-23T13:46:07+00:00",
+  "items": [
+    { "key": "image", "result": "pass", "message": "A real WEBP photo." },
+    { "key": "duplicate", "result": "pass", "message": "Not used as proof for any other pickup." },
+    { "key": "location", "result": "pass", "message": "Taken 15 m from the pickup address." },
+    { "key": "time", "result": "skipped", "message": "The photo has no capture time." },
+    { "key": "ai", "result": "warn", "message": "The AI could not clearly recognise waste in the photo (best guess Paper, 37%)." }
+  ] }
+```
+
+A photo already used as proof for another pickup is refused with `422` on `photo`.
+
+## Real-time notifications (WebSockets)
+
+Full guide: [realtime-notifications.md](realtime-notifications.md).
+
+The Laravel Reverb server listens on `ws://127.0.0.1:8085` (Pusher protocol). Each user joins
+the private channel `private-users.{id}`. To sign the join, the client calls
+`POST /broadcasting/auth` (Token) with `socket_id` and `channel_name`: the answer is `200 { "auth": "…" }`
+for your own channel, `403` for anyone else's, and `401` without a token.
+
+| Event | When | Payload |
+| --- | --- | --- |
+| `notification.created` | A new in-app notification was saved for you | `{ "notification": { same shape as GET /notifications }, "unread_count": 4 }` |
+| `notifications.read` | You read one (`ids: [12]`) or all (`ids: null`) in any tab or device | `{ "ids": [12], "unread_count": 3 }` |
+
+`notification.data.path` is the page to open in the React app, when there is one.

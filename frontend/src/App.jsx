@@ -32,8 +32,12 @@ import MissedPickups from './pages/MissedPickups'
 import AdminCollectionScheduling from './pages/AdminCollectionScheduling'
 import AdminCollectionHistory from './pages/AdminCollectionHistory'
 import CollectorCollections from './pages/CollectorCollections'
+import AdminCollectors from './pages/AdminCollectors'
+import AdminPickupAssignments from './pages/AdminPickupAssignments'
 import { ToastProvider } from './components/ui/Toast'
 import { AuthProvider, RequireAuth } from './auth'
+import { NotificationsProvider } from './notifications'
+import Notifications from './pages/Notifications'
 
 // The dashboard and admin pages have their own sidebar shell, so the public navbar and footer are left out there.
 function Shell() {
@@ -148,6 +152,12 @@ function Shell() {
           ['/admin/collection-scheduling', AdminCollectionScheduling],
           ['/admin/collection-history', AdminCollectionHistory],
           ['/collector/collections', CollectorCollections],
+          // Real-time notifications
+          ['/dashboard/notifications', Notifications],
+          // STEP 11: collector management
+          ['/collector/pickups', CollectorCollections],
+          ['/admin/collectors', AdminCollectors],
+          ['/admin/pickup-assignments', AdminPickupAssignments],
         ].map(([path, Page]) => (
           <Route
             key={path}
@@ -171,7 +181,9 @@ export default function App() {
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
         <ToastProvider>
-          <Shell />
+          <NotificationsProvider>
+            <Shell />
+          </NotificationsProvider>
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>

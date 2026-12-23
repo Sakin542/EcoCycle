@@ -5,6 +5,7 @@
 #   docker compose down           stop (data volumes are kept)
 #
 # Host URLs:  API http://127.0.0.1:8080/api/v1 · phpMyAdmin http://127.0.0.1:8081
+#             WebSockets (Reverb, real-time notifications) ws://127.0.0.1:8085
 #             Mailpit http://127.0.0.1:8025 · MySQL 127.0.0.1:3307
 # Internal only: vision service (AI photo analysis) at http://vision:8000.
 # VISION_TOKEN comes from ./.env (git-ignored).
@@ -80,6 +81,9 @@ services:
       APP_URL: http://127.0.0.1:8080
       VISION_URL: http://vision:8000
       VISION_TOKEN: ${VISION_TOKEN:-}
+      REVERB_HOST: reverb      # the backend publishes to the WebSocket server inside Docker
+      REVERB_PORT: 8080
+      REVERB_SCHEME: http
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
@@ -113,6 +117,9 @@ services:
       APP_URL: http://127.0.0.1:8080
       VISION_URL: http://vision:8000
       VISION_TOKEN: ${VISION_TOKEN:-}
+      REVERB_HOST: reverb
+      REVERB_PORT: 8080
+      REVERB_SCHEME: http
     volumes:
       - ./backend:/var/www/html
     depends_on:
@@ -120,6 +127,35 @@ services:
         condition: service_healthy   # migrations have run
       vision:
         condition: service_started
+    networks: [ecocycle]
+
+  # WebSocket server (Laravel Reverb) for real-time notifications. Browsers connect to
+  # ws://127.0.0.1:8085; the backend and queue publish to it as reverb:8080.
+  # App id, key and secret come from REVERB_APP_* in backend/.env.
+  reverb:
+    build:
+      context: ./docker/backend
+    container_name: ecocycle-reverb
+    restart: unless-stopped
+    working_dir: /var/www/html
+    entrypoint: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      backend:
+        condition: service_healthy   # vendor/ and .env are in place
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/up >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     networks: [ecocycle]
 
   # AI photo analysis: the ONNX models trained in ml/ (CPU inference). Not published to the host.

@@ -96,8 +96,10 @@ class CollectionRequestResource extends JsonResource
                 'requires_vehicle' => $this->request_type?->requiresVehicle(),
                 'allowed_vehicle_types' => array_map(fn ($t) => $t->value, $this->request_type?->allowedVehicleTypes() ?? []),
             ]),
+            // The phone only while the pickup is still open (STEP 11); the name always.
             $this->mergeWhen($this->view === 'collector', fn () => [
-                'resident' => $this->whenLoaded('user', fn () => $this->user ? ['name' => $this->user->name, 'phone' => $this->user->phone] : null),
+                'resident' => $this->whenLoaded('user', fn () => $this->user ? ['name' => $this->user->name]
+                    + (in_array($this->status?->value, ['scheduled', 'assigned', 'in_progress'], true) ? ['phone' => $this->user->phone] : []) : null),
             ]),
         ];
     }

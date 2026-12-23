@@ -20,6 +20,7 @@ class CollectorProgressRequest extends FormRequest
             'status' => ['required', Rule::in([
                 CollectionStatus::EnRoute->value, CollectionStatus::Arrived->value, CollectionStatus::Collecting->value,
                 CollectionStatus::Collected->value, CollectionStatus::PartiallyCollected->value, CollectionStatus::Missed->value,
+                CollectionStatus::Delivered->value,
             ])],
             'actual_weight' => ['nullable', 'numeric', 'gt:0', 'max:100000'],
             'actual_quantity' => ['nullable', 'numeric', 'gt:0', 'max:100000'],

@@ -44,12 +44,25 @@ class CollectionResource extends JsonResource
             'arrived_at' => $this->arrived_at?->toIso8601String(),
             'collecting_at' => $this->collecting_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
+            'delivered_at' => $this->delivered_at?->toIso8601String(),
+            'failed_at' => $this->failed_at?->toIso8601String(),
             'actual_collection_date' => $this->actual_collection_date?->toIso8601String(),
             'actual_weight' => $this->actual_weight === null ? null : (float) $this->actual_weight,
             'actual_quantity' => $this->actual_quantity === null ? null : (float) $this->actual_quantity,
             'notes' => $this->notes,
             'failure_reason' => $this->failure_reason,
             'proof_image_url' => app(CollectionAssignmentService::class)->proofUrl($this->resource),
+            'proof_latitude' => $this->proof_latitude === null ? null : (float) $this->proof_latitude,
+            'proof_longitude' => $this->proof_longitude === null ? null : (float) $this->proof_longitude,
+            // STEP 11: staff check of the proof photo.
+            'proof_check' => $this->verification_status ? [
+                'status' => $this->verification_status->value,
+                'note' => $this->verification_note,
+                'verified_at' => $this->verified_at?->toIso8601String(),
+                'verified_by' => $this->staff && $this->relationLoaded('verifier') ? $this->verifier?->name : null,
+                // Automatic checks run on upload: passed | needs_review, with each check's result.
+                'auto' => $this->proof_checks,
+            ] : null,
             'tracking' => $this->whenLoaded('trackingEvents', fn () => $this->trackingEvents->map(fn ($t) => [
                 'status' => $t->status?->value,
                 'recorded_at' => $t->recorded_at?->toIso8601String(),
@@ -69,6 +82,11 @@ class CollectionResource extends JsonResource
             ]),
             'can' => [
                 'next_statuses' => array_map(fn ($s) => ['value' => $s->value, 'label' => $s->label()], $this->collection_status?->collectorNextStatuses() ?? []),
+                // Collected needs weight + photo through POST .../complete; also used to resend a rejected proof.
+                'complete' => in_array($this->collection_status?->value, ['en_route', 'arrived', 'collecting'], true),
+                'resubmit_proof' => $this->verification_status?->value === 'rejected',
+                'start' => in_array($this->collection_status?->value, ['assigned', 'scheduled'], true)
+                    && (! $this->scheduled_date || $this->scheduled_date->toDateString() <= now(config('ecocycle.collection.timezone'))->toDateString()),
             ],
         ];
     }

@@ -1140,3 +1140,10 @@
 .leaflet-container .leaflet-control-attribution {
   display: none;
 }
+
+/* Leaflet panes use z-index 400+. Keep them inside the map so menus and the
+   notification dropdown always open above a map. */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+}

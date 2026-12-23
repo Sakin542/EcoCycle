@@ -71,6 +71,11 @@ trait CollectionFixtures
 
     protected function collectorProfile(array $attributes = []): Collector
     {
-        return Collector::factory()->create($attributes);
+        $collector = Collector::factory()->create($attributes);
+        // Collector is audited (STEP 11); writing the audit row resolves the current user,
+        // so clear it before the next request signs in as someone else.
+        $this->forgetAuthenticatedUser();
+
+        return $collector;
     }
 }
