@@ -103,6 +103,24 @@ class CenterMaterialService
     }
 
     /**
+     * STEP 18: the row that decides whether this center accepts one material: an item row first
+     * (accepted, or excluded = no), else the whole-category row. Null = not accepted.
+     */
+    public function ruleFor(RecyclingCenter $center, int $categoryId, ?int $itemId): ?RecyclingCenterMaterial
+    {
+        $rows = $center->relationLoaded('materials') ? $center->materials : $center->materials()->get();
+        if ($itemId) {
+            $item = $rows->first(fn ($m) => (int) $m->waste_category_id === $categoryId && (int) $m->item_key === $itemId);
+            if ($item) {
+                return $item->isAccepted() ? $item : null;
+            }
+        }
+        $whole = $rows->first(fn ($m) => (int) $m->waste_category_id === $categoryId && (int) $m->item_key === 0);
+
+        return $whole?->isAccepted() ? $whole : null;
+    }
+
+    /**
      * What residents see: accepted categories (with excluded items) and single items.
      *
      * @return list<array<string, mixed>>

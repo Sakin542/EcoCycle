@@ -70,6 +70,11 @@ const RecyclingCenters = lazy(() => import('./pages/RecyclingCenters'))
 const RecyclingCenterDetail = lazy(() => import('./pages/RecyclingCenterDetail'))
 const ManageRecyclingCenter = lazy(() => import('./pages/ManageRecyclingCenter'))
 const AdminRecyclingCenters = lazy(() => import('./pages/AdminRecyclingCenters'))
+const RecyclingSubmit = lazy(() => import('./pages/RecyclingSubmit'))
+const MyRecycling = lazy(() => import('./pages/MyRecycling'))
+const RecyclingSubmissionDetail = lazy(() => import('./pages/RecyclingSubmissionDetail'))
+const RecyclingCounter = lazy(() => import('./pages/RecyclingCounter'))
+const AdminRecycling = lazy(() => import('./pages/AdminRecycling'))
 
 /** Shown for the moment a page's code is loading. */
 function PageLoading() {
@@ -235,6 +240,12 @@ function Shell() {
           ['/recycling-centers/:id', RecyclingCenterDetail],
           ['/manage/recycling-center', ManageRecyclingCenter],
           ['/admin/recycling-centers', AdminRecyclingCenters],
+          // STEP 18: recycling submissions (fixed paths before /:id)
+          ['/dashboard/recycling', MyRecycling],
+          ['/dashboard/recycling/new', RecyclingSubmit],
+          ['/dashboard/recycling/:id', RecyclingSubmissionDetail],
+          ['/manage/recycling-counter', RecyclingCounter],
+          ['/admin/recycling', AdminRecycling],
         ].map(([path, Page]) => (
           <Route
             key={path}

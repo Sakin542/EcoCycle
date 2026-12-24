@@ -44,6 +44,10 @@ return [
         // Below this confidence the AI says "not sure" instead of naming a category.
         // 0.85 measured on 891 held-out photos: shown answers ~98% correct, ~74% of photos answered.
         'confident_threshold' => (float) env('VISION_CONFIDENT_THRESHOLD', 0.85),
+        // STEP 18: grade suggestions (A / B / C) from an optional trained grading model
+        // (ml/models/waste_grader.onnx). Off until a model is trained, installed and switched on.
+        'grading_enabled' => (bool) env('VISION_GRADING_ENABLED', false),
+        'grade_threshold' => (float) env('VISION_GRADE_THRESHOLD', 0.80),
     ],
 
 ];

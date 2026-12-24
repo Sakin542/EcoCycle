@@ -73,7 +73,7 @@ export default function Topbar({ user, onMenu, onSignOut }) {
             aria-haspopup="menu"
           >
             {user.profile_image_url ? (
-              <img src={user.profile_image_url} alt="" className="h-11 w-11 rounded-full object-cover ring-2 ring-white" />
+              <img src={user.profile_image_url} alt="" className="h-11 w-11 rounded-full object-cover object-[50%_20%] ring-2 ring-white" />
             ) : (
               <span className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-[#4E9A5B] to-forest font-semibold text-white ring-2 ring-white">
                 {initials(user.name || 'U')}

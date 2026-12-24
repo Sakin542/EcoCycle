@@ -22,7 +22,10 @@ export const navItems = [
   { label: 'My Bin Reports', icon: 'table', to: '/dashboard/bin-reports', permission: 'smart-bins.report' },
   { label: 'Recycling Map', icon: 'pin', to: '/dashboard/recycling-map' },
   { label: 'Recycling Centers', icon: 'recycle', to: '/recycling-centers' },
+  { label: 'Submit Recyclables', icon: 'bag', to: '/dashboard/recycling/new', permission: 'recycling.submit' },
+  { label: 'My Recycling', icon: 'table', to: '/dashboard/recycling', permission: 'recycling.submit' },
   { label: 'My Recycling Center', icon: 'recycle', to: '/manage/recycling-center', permission: 'recycling-center.manage-own' },
+  { label: 'Recycling Counter', icon: 'bag', to: '/manage/recycling-counter', permission: 'incoming-waste.view' },
   { label: 'Rewards', icon: 'trophy', to: '/dashboard/rewards' },
   { label: 'Impact', icon: 'leaf', to: '/dashboard/impact' },
   { label: 'History', icon: 'clock', to: '/dashboard/history' },
@@ -52,6 +55,7 @@ export const navItems = [
   { label: 'Vehicles', icon: 'truck', to: '/admin/vehicles', permission: 'vehicles.view' },
   { label: 'Vehicle Costs', icon: 'table', to: '/admin/vehicles/cost-report', permission: 'vehicles.reports' },
   { label: 'Recycling Centers Admin', icon: 'recycle', to: '/admin/recycling-centers', permission: 'recycling-centers.manage' },
+  { label: 'Recycling Admin', icon: 'table', to: '/admin/recycling', permission: 'recycling-centers.manage' },
 ]
 
 // The website's own logo, on a cream card so its dark leaf stays visible against the green sidebar.

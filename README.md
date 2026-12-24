@@ -923,7 +923,7 @@ ecocycle/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
-└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, vehicle-management, collection-route-management, smart-bin-management, bin-monitoring, smart-bin-alerts, recycling-center-management, profile-address-management)
+└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, vehicle-management, collection-route-management, smart-bin-management, bin-monitoring, smart-bin-alerts, recycling-center-management, recycling-management, profile-address-management)
 ```
 
 </details>
@@ -1397,9 +1397,11 @@ All guides are Markdown files at the repository root, next to this README.
 | [Bin monitoring](bin-monitoring.md) | Residents' "bin is full" reports, collector quick updates, fill estimates from past readings (formula and example), "no recent update", inspections, the monitoring dashboard (STEP 15) |
 | [Smart bin alerts](smart-bin-alerts.md) | Almost full, full, overflow, no recent update and damaged alerts: types, limits, who is told, reminders, daily summary, automatic collection tasks and bin stops on routes (STEP 16) |
 | [Recycling centers](recycling-center-management.md) | Registration and verification, own location, accepted materials, operating status, opening hours and open now, capacity, processing records and statistics, ratings and reviews (STEP 17) |
+| [Recycling management](recycling-management.md) | Submitting recyclables (drop-off or pickup), receiving and weighing, quality grades A/B/C, one record and ledger row per material, nearest-center suggestions, history and statistics, the AI photo check, and how to train and switch on AI grade suggestions (STEP 18) |
 | [Real-time notifications](realtime-notifications.md) | Live notifications over WebSockets with Laravel Reverb |
 | [ML models](ML.md) | Training and evaluating the waste vision models |
 | [Training datasets](DATASETS.md) | Public datasets used and their licences |
+| [Grading photo guide](grading-photo-guide.md) | How to take and grade A/B/C photos for a grading model (English and Bangla) |
 
 </div>
 
@@ -1558,6 +1560,7 @@ See [LICENSE](LICENSE) for the terms.
 | 15 | Bin monitoring (reports, estimates, inspections) | ✅ Done | [Bin monitoring](bin-monitoring.md) |
 | 16 | Smart bin alerts and collection tasks | ✅ Done | [Smart bin alerts](smart-bin-alerts.md) |
 | 17 | Recycling center management | ✅ Done | [Recycling centers](recycling-center-management.md) |
+| 18 | Recycling management and quality grading | ✅ Done (models retrained Dec 2026; AI grading still off, experimental grader not installed) | [Recycling management](recycling-management.md) · [ML models](ML.md) |
 
 </div>
 

@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import { changePassword, getProfile, isDemoMode, updateProfile } from '../api'
 import { useAuth } from '../auth'
 import { Field, FormError, PasswordInput, inputClass } from '../components/AuthLayout'
-import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
+import DashboardShell, { fillColumn, panel } from '../components/dashboard/DashboardShell'
 import DIcon from '../components/dashboard/DashIcons'
+import AvatarCropper from '../components/ui/AvatarCropper'
 import { useToast } from '../components/ui/Toast'
 
 const PHONE_RE = /^\+?[0-9]{7,15}$/ // same rule as the API
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024 // the server's limit for the framed photo
+const MAX_ORIGINAL_BYTES = 15 * 1024 * 1024 // what you may pick: it is framed and shrunk before upload
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 const initials = (name = '') =>
@@ -38,7 +40,7 @@ function Portrait({ profile, onPick, onRemove, busy }) {
     <section className={`${panel} p-6 text-center`} aria-label="Your account">
       <div className="relative mx-auto h-32 w-32">
         {profile.profile_image_url ? (
-          <img src={profile.profile_image_url} alt="Your profile photo" className="h-32 w-32 rounded-full object-cover ring-4 ring-white shadow-md" />
+          <img src={profile.profile_image_url} alt="Your profile photo" className="h-32 w-32 rounded-full object-cover object-[50%_20%] ring-4 ring-white shadow-md" />
         ) : (
           <span className="grid h-32 w-32 place-items-center rounded-full bg-gradient-to-br from-[#4E9A5B] to-forest font-serif text-4xl text-white ring-4 ring-white shadow-md">
             {initials(profile.name)}
@@ -47,7 +49,7 @@ function Portrait({ profile, onPick, onRemove, busy }) {
         {busy && <span className="absolute inset-0 grid place-items-center rounded-full bg-ink/40"><span className="h-8 w-8 animate-spin rounded-full border-4 border-white/40 border-t-white" /></span>}
       </div>
 
-      <input ref={input} type="file" accept={IMAGE_TYPES.join(',')} className="sr-only" id="profile-image" onChange={(e) => onPick(e.target.files?.[0])} />
+      <input ref={input} type="file" accept={IMAGE_TYPES.join(',')} className="sr-only" id="profile-image" onChange={(e) => (onPick(e.target.files?.[0]), (e.target.value = ''))} />
       <div className="mt-4 flex justify-center gap-2">
         <button type="button" onClick={() => input.current?.click()} disabled={busy} className="btn-outline px-4 py-2 text-xs">
           {profile.profile_image_url ? 'Change photo' : 'Add photo'}
@@ -58,7 +60,7 @@ function Portrait({ profile, onPick, onRemove, busy }) {
           </button>
         )}
       </div>
-      <p className="mt-2 text-xs text-ink/55">JPG, PNG or WebP, up to 2 MB.</p>
+      <p className="mt-2 text-xs text-ink/55">JPG, PNG or WebP. You can frame it before it is saved.</p>
 
       <h1 className="mt-5 break-words font-serif text-3xl capitalize text-forest">{profile.name}</h1>
       <p className="mt-1 break-all text-sm text-ink/70">{profile.email}</p>
@@ -218,6 +220,7 @@ export default function Profile() {
   const [profile, setProfile] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [imageBusy, setImageBusy] = useState(false)
+  const [cropFile, setCropFile] = useState(null)
 
   useEffect(() => {
     if (isDemoMode) return
@@ -233,9 +236,16 @@ export default function Profile() {
     if (message) toast(message)
   }
 
-  const pickImage = async (file) => {
+  // Choosing a photo opens "Adjust photo"; the framed square (600 px, small) is what gets uploaded.
+  const pickImage = (file) => {
     if (!file) return
     if (!IMAGE_TYPES.includes(file.type)) return toast('Choose a JPG, PNG or WebP image.', 'error')
+    if (file.size > MAX_ORIGINAL_BYTES) return toast('That image is larger than 15 MB. Choose a smaller one.', 'error')
+    setCropFile(file)
+  }
+
+  const uploadImage = async (file) => {
+    setCropFile(null)
     if (file.size > MAX_IMAGE_BYTES) return toast('That image is larger than 2 MB. Choose a smaller one.', 'error')
     setImageBusy(true)
     try {
@@ -280,9 +290,10 @@ export default function Profile() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
           <Portrait profile={profile} onPick={pickImage} onRemove={removeImage} busy={imageBusy} />
-          <div className="min-w-0 space-y-5">
+          {cropFile && <AvatarCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={uploadImage} />}
+          <div className={`min-w-0 space-y-5 ${fillColumn}`}>
             <DetailsForm key={profile.updated_at} profile={profile} onSaved={saved} />
             <PasswordForm />
             <Link to="/dashboard/addresses" className={`${panel} flex items-center gap-4 p-5 transition hover:ring-forest/30`}>

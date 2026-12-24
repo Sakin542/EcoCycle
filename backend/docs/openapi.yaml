@@ -23,6 +23,8 @@ tags:
     description: 'Smart bin alerts, notifications and bin collection tasks (STEP 16). Guide in smart-bin-alerts.md.'
   - name: Recycling centers
     description: 'Recycling centers (STEP 17): verification, own location, materials, hours and open now, capacity, processing records, reviews. Guide in recycling-center-management.md.'
+  - name: Recycling submissions
+    description: 'Recycling submissions (STEP 18): drop-off or pickup, receiving and grading, records, suggestions, AI photo check. AI grading needs a trained model. Guide in recycling-management.md.'
   - name: Routes
     description: Collection routes and live pickup tracking (STEP 13). Distances and times are estimates. Guide in collection-route-management.md.
 security:
@@ -1069,6 +1071,125 @@ paths:
       tags: [Recycling centers]
       summary: 'Correct a completed or rejected record, with a reason'
       responses: { '200': { description: Record }, '409': { description: Not final yet } }
+  /recycling/materials:
+    get:
+      tags: [Recycling submissions]
+      summary: 'Recyclable materials, materials not accepted here (with safety text), grading guides, limits (recycling.submit)'
+      responses: { '200': { description: Materials } }
+  /recycling/center-suggestions:
+    post:
+      tags: [Recycling submissions]
+      summary: 'Up to 5 centers that accept ALL materials and are open that day; straight-line distance; the phone position is not stored'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planned_date, items]
+              properties:
+                address_id: { type: integer }
+                latitude: { type: number }
+                longitude: { type: number }
+                area: { type: string }
+                planned_date: { type: string, format: date }
+                items: { type: array, items: { $ref: '#/components/schemas/SubmissionItemInput' } }
+      responses: { '200': { description: 'suggestions, by_material, can_split' } }
+  /recycling/submissions:
+    get:
+      tags: [Recycling submissions]
+      summary: 'My submissions (from, to, waste_category_id, recycling_center_id, status)'
+      responses: { '200': { description: Paginated submissions } }
+    post:
+      tags: [Recycling submissions]
+      summary: 'Create (draft, or submit = true); a pickup creates one normal collection request'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recycling_center_id, method, planned_date, items]
+              properties:
+                recycling_center_id: { type: integer }
+                method: { type: string, enum: [drop_off, pickup] }
+                planned_date: { type: string, format: date }
+                address_id: { type: integer }
+                pickup_time_slot_id: { type: integer }
+                notes: { type: string }
+                submit: { type: boolean }
+                items: { type: array, minItems: 1, maxItems: 10, items: { $ref: '#/components/schemas/SubmissionItemInput' } }
+      responses: { '201': { description: Submission }, '409': { description: 'Too many open submissions' }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /recycling/submissions/{submission}:
+    parameters: [{ name: submission, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Recycling submissions]
+      summary: 'My submission with timeline (no AI fields); others answer 404'
+      responses: { '200': { description: Submission }, '404': { description: Not mine } }
+    put:
+      tags: [Recycling submissions]
+      summary: 'Change until the center accepts it'
+      responses: { '200': { description: Submission }, '409': { description: Already accepted } }
+  /recycling/submissions/{submission}/submit:
+    parameters: [{ name: submission, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Recycling submissions]
+      summary: 'Send a draft to the center'
+      responses: { '200': { description: Submission } }
+  /recycling/submissions/{submission}/cancel:
+    parameters: [{ name: submission, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Recycling submissions]
+      summary: 'Cancel until received (a pickup is cancelled too)'
+      responses: { '200': { description: Submission }, '409': { description: Already received } }
+  /recycling/statistics:
+    get:
+      tags: [Recycling submissions]
+      summary: 'My kg by material, grades, recycled and in process'
+      responses: { '200': { description: Statistics } }
+  /recycling/export:
+    get:
+      tags: [Recycling submissions]
+      summary: 'My history as CSV (formula-safe)'
+      responses: { '200': { description: CSV } }
+  /recycling-center/submissions:
+    get:
+      tags: [Recycling submissions]
+      summary: 'Submissions to my centers (view = expected | open | all; meta.today)'
+      responses: { '200': { description: Paginated submissions } }
+  /recycling-center/submissions/find:
+    get:
+      tags: [Recycling submissions]
+      summary: 'Find by code (rate limited)'
+      parameters: [{ name: code, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: Submission }, '404': { description: Not for my center } }
+  /recycling-center/submissions/{submission}/receive:
+    parameters: [{ name: submission, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Recycling submissions]
+      summary: 'The waste is at the counter (a pickup must be collected first)'
+      responses: { '200': { description: Submission }, '409': { description: Not collected yet } }
+  /recycling-center/submissions/{submission}/complete:
+    parameters: [{ name: submission, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Recycling submissions]
+      summary: 'Weights, grades, one record and one ledger row per material, in one transaction; completing again changes nothing'
+      requestBody: { content: { application/json: { schema: { type: object, properties: { confirm: { type: boolean }, items: { type: array, items: { $ref: '#/components/schemas/CenterItemInput' } } } } } } }
+      responses: { '200': { description: Submission }, '409': { description: 'requires_confirmation (weight far from the estimate)' }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/recycling/submissions:
+    get:
+      tags: [Recycling submissions]
+      summary: 'Every submission (recycling-centers.manage)'
+      responses: { '200': { description: Paginated submissions } }
+  /admin/recycling/items/{item}/correct:
+    parameters: [{ name: item, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Recycling submissions]
+      summary: 'Correct a completed material with a reason (record and ledger follow; history keeps the old values)'
+      responses: { '200': { description: Submission }, '409': { description: Not completed } }
+  /admin/recycling/accuracy:
+    get:
+      tags: [Recycling submissions]
+      summary: 'AI grading accuracy, photos collected and still needed'
+      responses: { '200': { description: Report } }
   /geocode/search:
     get:
       tags: [Health]
@@ -1088,6 +1209,28 @@ components:
       description: Sanctum personal access token, e.g. `1|Xb3...`
 
   schemas:
+    SubmissionItemInput:
+      type: object
+      required: [waste_category_id]
+      properties:
+        waste_category_id: { type: integer }
+        waste_item_id: { type: integer }
+        estimated_quantity: { type: number }
+        estimated_unit: { type: string, enum: [kg, item, liter] }
+    CenterItemInput:
+      type: object
+      required: [waste_category_id]
+      properties:
+        id: { type: integer, description: 'none = a material added at the counter' }
+        waste_category_id: { type: integer }
+        received_weight_kg: { type: number }
+        accepted_weight_kg: { type: number }
+        rejected_weight_kg: { type: number }
+        grade: { type: string, enum: [A, B, C, rejected] }
+        grade_reason: { type: string, enum: [dirty, wet, mixed, damaged, wrong_material, other] }
+        grade_reason_text: { type: string }
+        suggestion_shown: { type: boolean }
+        suggestion_before_choice: { type: boolean }
     CenterInput:
       type: object
       required: [name, registration_number, phone, division, district, street_address, latitude, longitude]

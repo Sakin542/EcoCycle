@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getWasteCategory, isDemoMode, listCategoryItems } from '../api'
 import { FormError, inputClass } from '../components/AuthLayout'
-import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
+import DashboardShell, { fillColumn, panel } from '../components/dashboard/DashboardShell'
 import DIcon from '../components/dashboard/DashIcons'
 import CategoryIcon, { CategoryBadge } from '../components/waste/CategoryIcon'
 import { biodegradableChip, formatPrice, lines, recyclableChip } from '../components/waste/catalogue'
@@ -187,7 +187,7 @@ export default function WasteCategoryDetail() {
             <Items slug={category.slug} />
           </div>
 
-          <aside className="space-y-5 lg:sticky lg:top-[96px] lg:self-start">
+          <aside className={`space-y-5 ${fillColumn}`}>
             <section className={`${panel} p-5`}>
               <h2 className="font-serif text-xl text-forest">Report this waste</h2>
               <p className="mt-1 text-sm text-ink/70">Seen {category.name.toLowerCase()} waste dumped or overflowing? Let the collection team know.</p>

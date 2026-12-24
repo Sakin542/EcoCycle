@@ -29,6 +29,10 @@ MENDELEY_SETS = {
     "dhaka": ("d4vsy9c9wk", 2, {"Glass", "Leather", "Organic", "Paper", "Plastic"}),
     "bd_ewaste": ("77383kmdnw", 1, None),
     "bd_food": ("w68f9w6jmm", 1, None),
+    # Cox's Bazar sea-beach plastic: phone + DSLR photos, COCO boxes, own train/valid/test (CC BY 4.0).
+    "coxs_bazar": ("bdzg4tjy63", 3, None),
+    # E-Tadweer Image Dataset v2: 14,055 recycling photos, 23 classes (CC BY 4.0). 5.3 GB.
+    "etid": ("bndsgcspbx", 2, None),
 }
 
 
@@ -109,7 +113,26 @@ def taco() -> None:
             print(f"    {i}/{len(images)}")
 
 
-SOURCES = {"trashnet": trashnet, "taco": taco, **{n: (lambda n=n: mendeley(n)) for n in MENDELEY_SETS}}
+def realwaste() -> None:
+    """RealWaste (UCI 908, CC BY 4.0): 4,752 landfill photos in 9 material folders."""
+    dest = ROOT / "realwaste" / "realwaste.zip"
+    fetch("https://archive.ics.uci.edu/static/public/908/realwaste.zip", dest)
+    unzip(dest)
+    # The UCI zip wraps a second zip of the images.
+    for inner in (dest.with_suffix("")).rglob("*.zip"):
+        unzip(inner)
+
+
+def plitter() -> None:
+    """pLitterStreet (Zenodo 8288500, CC BY 4.0): 13,000+ street plastic litter photos, COCO boxes. 13.7 GB."""
+    base = ROOT / "plitter"
+    for name in ("annotations.zip", "images.zip"):
+        dest = base / name
+        fetch(f"https://zenodo.org/records/8288500/files/{name}?download=1", dest)
+        unzip(dest)
+
+
+SOURCES = {"trashnet": trashnet, "taco": taco, "realwaste": realwaste, "plitter": plitter, **{n: (lambda n=n: mendeley(n)) for n in MENDELEY_SETS}}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or SOURCES:

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MaterialGrade;
 use App\Enums\ProcessingStatus;
 use App\Enums\RecyclingSource;
 use App\Models\Concerns\RecordsAudit;
@@ -45,6 +46,7 @@ class RecyclingTransaction extends Model
             'transaction_date' => 'datetime',
             'source' => RecyclingSource::class,
             'completed_at' => 'datetime',
+            'grade' => MaterialGrade::class,
             'corrected_at' => 'datetime',
         ];
     }
@@ -62,6 +64,12 @@ class RecyclingTransaction extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(WasteCategory::class, 'waste_category_id')->withTrashed();
+    }
+
+    /** STEP 18: the submitted material this record belongs to (one record per item). */
+    public function submissionItem(): BelongsTo
+    {
+        return $this->belongsTo(RecyclingSubmissionItem::class, 'recycling_submission_item_id');
     }
 
     public function logs(): HasMany

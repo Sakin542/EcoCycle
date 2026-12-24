@@ -32,9 +32,7 @@ class UserImpactService
         $waste = WasteTransaction::query()->forUser($user)
             ->when($from, fn ($q) => $q->where('transaction_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('transaction_date', '<', $to));
-        $collectionIds = (clone $waste)->whereNotNull('collection_id')->pluck('collection_id');
-
-        $recycled = (float) RecyclingTransaction::query()->whereIn('collection_id', $collectionIds)->sum('recycled_weight');
+        $recycled = (float) $this->recyclingFor($waste)->sum('recycled_weight');
         $points = (int) Reward::query()->where('user_id', $user->id)
             ->where('status', RewardStatus::Approved->value)->where('transaction_type', LedgerDirection::Credit->value)
             ->when($from, fn ($q) => $q->where('awarded_at', '>=', $from))
@@ -178,8 +176,7 @@ class UserImpactService
         $totals = $this->totals($user);
         $start = $now->startOfMonth();
 
-        $collectionIds = WasteTransaction::query()->forUser($user)->whereNotNull('collection_id')->pluck('collection_id');
-        $recycling = RecyclingTransaction::query()->whereIn('collection_id', $collectionIds)->with('category:id,name,slug')->get();
+        $recycling = $this->recyclingFor(WasteTransaction::query()->forUser($user))->with('category:id,name,slug')->get();
 
         $monthly = collect(range(5, 0))->map(function ($ago) use ($user, $start) {
             $from = $start->subMonths($ago);
@@ -217,6 +214,19 @@ class UserImpactService
                 'car_co2_kg_per_km' => (float) config('ecocycle.impact.car_co2_kg_per_km'),
             ],
         ];
+    }
+
+    /**
+     * The processing records behind the user's ledger rows: through a pickup (collection_id,
+     * as before) or, since STEP 18, through a submitted material (recycling_submission_item_id).
+     * A pickup submission's records carry only the item key, so nothing is counted twice.
+     */
+    private function recyclingFor($waste)
+    {
+        $collectionIds = (clone $waste)->whereNotNull('collection_id')->pluck('collection_id');
+        $itemIds = (clone $waste)->whereNotNull('recycling_submission_item_id')->pluck('recycling_submission_item_id');
+
+        return RecyclingTransaction::query()->where(fn ($q) => $q->whereIn('collection_id', $collectionIds)->orWhereIn('recycling_submission_item_id', $itemIds));
     }
 
     /** Everyone's waste and recycling in a period (no personal data). @return array<string, float|int> */

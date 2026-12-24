@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth'
 import { ArrowRight, Sprig } from './icons'
 import BinShowcase from './BinShowcase'
 import { Highlight, Typewriter } from './AnimatedText'
@@ -38,6 +39,13 @@ function FloatingLeaves() {
 const delay = (s) => ({ animationDelay: `calc(var(--intro, 0s) + ${s}s)` })
 
 export default function Hero() {
+  const { user, signOut } = useAuth()
+  const navigate = useNavigate()
+  const onSignOut = async () => {
+    await signOut()
+    navigate('/')
+  }
+
   return (
     <section id="home" className="relative overflow-hidden">
       <FloatingLeaves />
@@ -71,13 +79,20 @@ export default function Hero() {
             recycling services, helps you reduce waste and builds a cleaner, greener community.
           </p>
           <div className="rise mt-8 flex flex-wrap gap-4" style={delay(0.8)}>
-            <Link to="/register" className="btn-primary group px-7 py-4 text-base">
+            {/* signed in: go to the dashboard and offer Log out instead of Log in */}
+            <Link to={user ? '/dashboard' : '/register'} className="btn-primary group px-7 py-4 text-base">
               Start Recycling
               <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
             </Link>
-            <Link to="/login" className="btn-outline px-7 py-4 text-sm">
-              Log in
-            </Link>
+            {user ? (
+              <button type="button" onClick={onSignOut} className="btn-outline px-7 py-4 text-sm">
+                Log out
+              </button>
+            ) : (
+              <Link to="/login" className="btn-outline px-7 py-4 text-sm">
+                Log in
+              </Link>
+            )}
           </div>
           <Sprig className="absolute -right-2 top-6 hidden h-20 w-16 rotate-12 animate-sway sm:block lg:right-4" />
         </div>

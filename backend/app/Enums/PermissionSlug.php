@@ -45,6 +45,7 @@ enum PermissionSlug: string
     case FeedbackCreate = 'feedback.create';
     case WasteReportsCreate = 'waste-reports.create';
     case SmartBinsReport = 'smart-bins.report';
+    case RecyclingSubmit = 'recycling.submit';
 
     // Collection Agent
     case PickupsViewAssigned = 'pickups.view-assigned';
@@ -93,6 +94,7 @@ enum PermissionSlug: string
             self::FeedbackCreate => 'Submit feedback',
             self::WasteReportsCreate => 'Submit and track own waste reports',
             self::SmartBinsReport => 'Find public bins and report full or damaged bins',
+            self::RecyclingSubmit => 'Submit recyclable waste to a recycling center',
             self::PickupsViewAssigned => 'View assigned pickups',
             self::CollectionsUpdateStatus => 'Update collection status',
             self::MeasurementsRecord => 'Record collected waste measurements',

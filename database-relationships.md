@@ -86,6 +86,16 @@ erDiagram
     users ||--o{ recycling_center_reviews : "writes"
     recycling_center_reviews ||--o{ recycling_center_review_reports : "reported in"
     recycling_transactions ||--o{ recycling_processing_logs : "history"
+    users ||--o{ recycling_submissions : "submits"
+    recycling_centers ||--o{ recycling_submissions : "receives"
+    collection_requests |o--o| recycling_submissions : "pickup for"
+    recycling_submissions ||--o{ recycling_submission_items : "materials"
+    recycling_submissions ||--o{ recycling_submission_histories : "history"
+    recycling_submission_items ||--o{ recycling_item_photos : "photos"
+    recycling_item_photos ||--o| recycling_item_photo_analyses : "AI check"
+    recycling_submission_items |o--o| recycling_transactions : "recorded as"
+    recycling_submission_items |o--o| waste_transactions : "credited as"
+    waste_categories ||--o{ material_grading_guides : "graded by"
     waste_categories ||--o{ recycling_center_materials : "accepted as"
     waste_banks ||--o{ waste_bank_transactions : "ledger"
     rewards |o--o| reward_redemptions : "pays for"
@@ -288,6 +298,9 @@ erDiagram
 | **RecyclingCenter** | `address()` (legacy link, never shown) · `manager()` (User) · `verifier()` · `recyclingTransactions()` · `materials()` · `hours()` · `specialHours()` · `reviews()` · `publishedReviews()` (STEP 17) |
 | **RecyclingTransaction** | `recyclingCenter()` · `collection()` · `category()` · `logs()` (RecyclingProcessingLog, append-only) · `receiver()` (User) |
 | **RecyclingCenterReview** | `center()` · `user()` · `replier()` · `reports()` (RecyclingCenterReviewReport) |
+| **RecyclingSubmission** | `user()` · `center()` · `collectionRequest()` · `address()` · `timeSlot()` · `items()` · `histories()` (append-only) · `receiver()` (STEP 18) |
+| **RecyclingSubmissionItem** | `submission()` · `category()` · `item()` · `originalCategory()` · `originalItem()` · `photos()` · `grader()` · `recyclingTransaction()` · `wasteTransaction()` |
+| **RecyclingItemPhoto** | `item()` · `analysis()` (RecyclingItemPhotoAnalysis) |
 | **RecyclingCenterMaterial** | `center()` · `category()` · `item()` (null = the whole category) |
 | **WasteBank** | `user()` · `transactions()` (newest first) |
 | **WasteBankTransaction** | `wasteBank()` · `collection()` |

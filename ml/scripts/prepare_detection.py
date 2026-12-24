@@ -10,6 +10,7 @@ doesn't swamp the other sources.
     python scripts/prepare_detection.py
 """
 
+import argparse
 import hashlib
 import json
 import random
@@ -37,6 +38,10 @@ def split_for(path: Path, hint: str | None) -> str:
 
 
 def main():
+    global OUT
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="det", help="folder under data/ (Step 18 follow-up candidates use det_v2; the old test set stays in data/det)")
+    OUT = OUT.parent / ap.parse_args().out
     if OUT.exists():
         shutil.rmtree(OUT)
     rng = random.Random(42)

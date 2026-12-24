@@ -37,4 +37,35 @@ class VisionClient
             ->throw()
             ->json();
     }
+
+    /**
+     * STEP 18: grade suggestion from the optional grading model. Without a model, or for a
+     * material it was not trained on, the service answers grade null with a reason (not an error).
+     *
+     * @return array<string, mixed>
+     *
+     * @throws RuntimeException|RequestException
+     */
+    public function grade(string $bytes, string $filename, string $material): array
+    {
+        if (! $this->enabled()) {
+            throw new RuntimeException('The vision service is not configured.');
+        }
+
+        return Http::baseUrl(rtrim(config('services.vision.url'), '/'))
+            ->withHeaders(['X-Vision-Token' => config('services.vision.token')])
+            ->timeout(config('services.vision.timeout', 30))
+            ->acceptJson()
+            ->attach('image', $bytes, $filename)
+            ->post('/grade', ['material' => $material])
+            ->throw()
+            ->json();
+    }
+
+    /** GET /health: which models are loaded (STEP 18 adds the grader). @return array<string, mixed> */
+    public function health(): array
+    {
+        return Http::baseUrl(rtrim(config('services.vision.url'), '/'))
+            ->timeout(5)->acceptJson()->get('/health')->throw()->json();
+    }
 }

@@ -53,6 +53,12 @@ class WasteTransaction extends Model
         return $this->belongsTo(WasteItem::class, 'waste_item_id')->withTrashed();
     }
 
+    /** STEP 18: the submitted material this ledger row belongs to. */
+    public function submissionItem(): BelongsTo
+    {
+        return $this->belongsTo(RecyclingSubmissionItem::class, 'recycling_submission_item_id');
+    }
+
     public function collection(): BelongsTo
     {
         return $this->belongsTo(Collection::class);

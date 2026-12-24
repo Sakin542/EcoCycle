@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from PIL import Image, ImageOps
 
 MODELS = Path(os.environ.get("MODELS_DIR", "/models"))
@@ -38,6 +38,12 @@ def load(name: str):
 
 classifier, cls_meta = load("waste_classifier")
 detector, det_meta = load("waste_detector")
+# Optional (STEP 18): a quality grader trained with scripts/train_grader.py. Missing = no grades,
+# and everything else works exactly as before.
+try:
+    grader, grd_meta = load("waste_grader")
+except Exception:  # a broken grader file must never stop the service
+    grader, grd_meta = None, None
 
 
 def check_token(token: str | None) -> None:
@@ -53,6 +59,9 @@ def health():
         "detector": bool(detector),
         "classifier_version": cls_meta and cls_meta.get("model"),
         "detector_items": det_meta and len(det_meta.get("items", [])),
+        "grader": bool(grader),
+        "grader_version": grd_meta and grd_meta.get("version"),
+        "grader_materials": (grd_meta or {}).get("materials", []),
     }
 
 
@@ -135,13 +144,7 @@ async def analyze(image: UploadFile = File(...), x_vision_token: str | None = He
     check_token(x_vision_token)
     if not classifier and not detector:
         raise HTTPException(status_code=503, detail="no models loaded")
-    data = await image.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise HTTPException(status_code=413, detail="image too large")
-    try:
-        img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
-    except Exception:
-        raise HTTPException(status_code=422, detail="not a readable image")
+    img = read_image(await image.read(MAX_BYTES + 1))
 
     result = {"width": img.width, "height": img.height}
     if classifier:
@@ -151,3 +154,48 @@ async def analyze(image: UploadFile = File(...), x_vision_token: str | None = He
         result["detections"] = detect(img)
         result["detector_model"] = "yolo"
     return result
+
+
+def read_image(data: bytes) -> Image.Image:
+    if len(data) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="image too large")
+    try:
+        return ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+    except Exception:
+        raise HTTPException(status_code=422, detail="not a readable image")
+
+
+@app.post("/grade")
+async def grade(image: UploadFile = File(...), material: str = Form(...), x_vision_token: str | None = Header(default=None)):
+    """Quality grade A/B/C for one photo of one material. Never "rejected": that is a person's call.
+    Without a grader, or for a material it was not trained on, grade is null with a reason."""
+    check_token(x_vision_token)
+    data = await image.read(MAX_BYTES + 1)
+    img = read_image(data)
+    if not grader:
+        return {"grade": None, "reason": "no grading model installed"}
+    m = grd_meta
+    if material not in m.get("materials", []):
+        return {"grade": None, "reason": f"the grading model was not trained for {material}", "model": m.get("version")}
+    size, resize = m["image_size"], m.get("resize", int(m["image_size"] * 1.14))
+    w, h = img.size
+    scale = resize / min(w, h)
+    im = img.resize((max(size, round(w * scale)), max(size, round(h * scale))), Image.BILINEAR)
+    left, top = (im.width - size) // 2, (im.height - size) // 2
+    im = im.crop((left, top, left + size, top + size))
+    x = (np.asarray(im, dtype=np.float32) / 255.0 - np.array(m["mean"], np.float32)) / np.array(m["std"], np.float32)
+    inputs = {grader.get_inputs()[0].name: x.transpose(2, 0, 1)[None]}
+    if len(grader.get_inputs()) > 1:  # optional material input (index into m["materials"])
+        inputs[grader.get_inputs()[1].name] = np.array([m["materials"].index(material)], dtype=np.int64)
+    logits = grader.run(None, inputs)[0][0]
+    probs = np.exp(logits - logits.max())
+    probs /= probs.sum()
+    classes = m["classes"]  # ["A", "B", "C"]
+    best = int(np.argmax(probs))
+    return {
+        "grade": classes[best],
+        "confidence": round(float(probs[best]), 4),
+        "probabilities": {c: round(float(p), 4) for c, p in zip(classes, probs)},
+        "model": m.get("version"),
+    }
+

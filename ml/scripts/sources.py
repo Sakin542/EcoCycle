@@ -51,7 +51,24 @@ def bdwaste():
             yield p, None, cat
 
 
-WHOLE_IMAGE_SOURCES = {"trashnet": trashnet, "bd_food": bd_food, "dhaka": dhaka, "bdwaste": bdwaste}
+def realwaste():
+    for p in _images(RAW / "realwaste"):
+        cat = T.REALWASTE.get(p.parent.name.lower())
+        if cat:
+            yield p, None, cat
+
+
+def etid():
+    base = RAW / "etid"
+    for p in _images(base):
+        rel = p.relative_to(base).parts
+        if "__MACOSX" in rel or len(rel) < 2:
+            continue
+        yield p, None, T.etid_category(p.parent.name)
+
+
+# New sources go last: earlier sources keep exactly the same samples and splits.
+WHOLE_IMAGE_SOURCES = {"trashnet": trashnet, "bd_food": bd_food, "dhaka": dhaka, "bdwaste": bdwaste, "realwaste": realwaste, "etid": etid}
 
 
 # --------------------------------------------------------------- boxed sources
@@ -91,15 +108,19 @@ def bd_ewaste():
 
 
 def _coco(path: Path, item_for, split):
-    data = json.loads(path.read_text(encoding="utf-8"))
+    yield from _coco_data(json.loads(path.read_text(encoding="utf-8")), path.parent, item_for, split)
+
+
+def _coco_data(data: dict, folder: Path, item_for, split):
+    """COCO annotations already loaded; images in `folder` (or folder/images)."""
     cats = {c["id"]: c for c in data["categories"]}
     by_image = {}
     for a in data["annotations"]:
         by_image.setdefault(a["image_id"], []).append(a)
     for img in data["images"]:
-        file = path.parent / img["file_name"]
+        file = folder / img["file_name"]
         if not file.exists():
-            file = path.parent / "images" / img["file_name"]
+            file = folder / "images" / img["file_name"]
         if not file.exists():
             continue
         # Annotations refer to the original size; the file on disk may be a smaller copy.
@@ -166,4 +187,45 @@ def codd():
         yield img, None, boxes
 
 
-BOXED_SOURCES = {"bd_ewaste": bd_ewaste, "bwisd": bwisd, "taco": taco, "codd": codd}
+# The same photo in Cox's Bazar's train and test (dHash distance 0), and two back-to-back shots in train
+# and valid (distance 19 of 256), found in Step 18 follow-up: the training copies are left out.
+COXS_BAZAR_DUPLICATES = {
+    "WhatsApp-Image-2025-09-22-at-20_59_07_26aba61b_jpg.rf.4b63bb0db27e2ec243ef1d21c70dc74f.jpg",
+    "IMG_0490_jpeg_jpg.rf.8a8362bcb174dff2ba71c1596052082c.jpg",
+}
+
+
+def coxs_bazar():
+    """Keeps its own train/valid/test split. Images showing a skipped class are left out whole."""
+    for ann in sorted((RAW / "coxs_bazar").rglob("_annotations.coco.json")):
+        data = json.loads(ann.read_text(encoding="utf-8"))
+        cats = {c["id"]: c["name"] for c in data["categories"]}
+        unclear = {a["image_id"] for a in data["annotations"] if cats[a["category_id"]] in T.COXS_BAZAR_SKIP}
+        drop = {i["file_name"] for i in data["images"] if i["id"] in unclear} | COXS_BAZAR_DUPLICATES
+        for file, split, boxes in _coco(ann, lambda c: T.COXS_BAZAR.get(c["name"]), SPLIT_NAMES.get(ann.parent.name.lower())):
+            if file.name not in drop:
+                yield file, split, boxes
+
+
+def plitter():
+    """pLitterStreet with its own split; only photos without unmapped (litter/pile/bin) boxes."""
+    base = RAW / "plitter"
+    images = base / "images" / "images"
+    for split in ("train", "val", "test"):
+        ann = base / "annotations" / "annotations" / "10_class_splits" / f"annotations_{split}.json"
+        if not ann.exists():
+            continue
+        data = json.loads(ann.read_text(encoding="utf-8"))
+        cats = {c["id"]: c["name"] for c in data["categories"]}
+        names = {}
+        for a in data["annotations"]:
+            names.setdefault(a["image_id"], set()).add(cats[a["category_id"]])
+        keep = {i for i, n in names.items() if not (n & T.PLITTER_SKIP) and n & set(T.PLITTER)}
+        data["images"] = [im for im in data["images"] if im["id"] in keep]
+        tmp = {"categories": data["categories"], "images": data["images"], "annotations": [a for a in data["annotations"] if a["image_id"] in keep]}
+        for img in tmp["images"]:
+            img["file_name"] = Path(img["file_name"]).name
+        yield from _coco_data(tmp, images, lambda c: T.PLITTER.get(c["name"]), split)
+
+
+BOXED_SOURCES = {"bd_ewaste": bd_ewaste, "bwisd": bwisd, "taco": taco, "codd": codd, "coxs_bazar": coxs_bazar, "plitter": plitter}

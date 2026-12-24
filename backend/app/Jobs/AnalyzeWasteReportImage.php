@@ -6,6 +6,7 @@ use App\Models\WasteReportImage;
 use App\Models\WasteReportImageAnalysis;
 use App\Services\VisionClient;
 use App\Services\WasteReportImageService;
+use App\Support\VisionResult;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -71,16 +72,16 @@ class AnalyzeWasteReportImage implements ShouldBeUnique, ShouldQueue
 
             return;
         }
-        $classification = $result['classification'] ?? null;
+        $classification = VisionResult::classification($result['classification'] ?? null);
 
         $analysis->forceFill([
             'status' => WasteReportImageAnalysis::COMPLETED,
-            'predicted_category' => $classification['category'] ?? null,
-            'confidence' => $classification['confidence'] ?? null,
-            'top_predictions' => $classification['top'] ?? null,
-            'detections' => $this->cleanDetections($result['detections'] ?? []),
-            'classifier_model' => isset($result['classifier_model']) ? Str::limit((string) $result['classifier_model'], 60, '') : null,
-            'detector_model' => isset($result['detector_model']) ? Str::limit((string) $result['detector_model'], 60, '') : null,
+            'predicted_category' => $classification['category'],
+            'confidence' => $classification['confidence'],
+            'top_predictions' => $classification['top'],
+            'detections' => VisionResult::detections($result['detections'] ?? []),
+            'classifier_model' => VisionResult::model($result['classifier_model'] ?? null),
+            'detector_model' => VisionResult::model($result['detector_model'] ?? null),
             'error' => null,
             'analysed_at' => now(),
         ])->save();
@@ -92,29 +93,5 @@ class AnalyzeWasteReportImage implements ShouldBeUnique, ShouldQueue
             ['waste_report_image_id' => $this->imageId],
             ['status' => WasteReportImageAnalysis::FAILED, 'error' => Str::limit($e->getMessage(), 250)],
         );
-    }
-
-    /**
-     * The service's answer is still external input: keep only the expected fields.
-     *
-     * @param  array<int, mixed>  $detections
-     * @return list<array{item: string, category: string, confidence: float, box: list<float>}>
-     */
-    private function cleanDetections(array $detections): array
-    {
-        $clean = [];
-        foreach (array_slice($detections, 0, 50) as $d) {
-            if (! is_array($d) || ! isset($d['item'], $d['category'], $d['confidence'], $d['box']) || count((array) $d['box']) !== 4) {
-                continue;
-            }
-            $clean[] = [
-                'item' => Str::limit((string) $d['item'], 40, ''),
-                'category' => Str::limit((string) $d['category'], 40, ''),
-                'confidence' => round(min(1, max(0, (float) $d['confidence'])), 4),
-                'box' => array_map(fn ($v) => round(min(1, max(0, (float) $v)), 4), array_values((array) $d['box'])),
-            ];
-        }
-
-        return $clean;
     }
 }

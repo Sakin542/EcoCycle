@@ -72,6 +72,7 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::FeedbackCreate,
             PermissionSlug::WasteReportsCreate,
             PermissionSlug::SmartBinsReport,
+            PermissionSlug::RecyclingSubmit,
         ],
     ];
 

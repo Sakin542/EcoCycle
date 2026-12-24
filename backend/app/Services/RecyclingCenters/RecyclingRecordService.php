@@ -11,6 +11,8 @@ use App\Exceptions\ConfirmationRequiredException;
 use App\Models\Collection as CollectionRun;
 use App\Models\RecyclingCenter;
 use App\Models\RecyclingProcessingLog;
+use App\Models\RecyclingSubmission;
+use App\Models\RecyclingSubmissionItem;
 use App\Models\RecyclingTransaction;
 use App\Models\User;
 use App\Support\SafeCsv;
@@ -56,6 +58,10 @@ class RecyclingRecordService
             if (RecyclingTransaction::query()->where('collection_id', $run->id)->exists()) {
                 throw new ApiException('This pickup was already received.', 409);
             }
+            // STEP 18: a pickup booked through a recycling submission is received there, per material.
+            if ($code = RecyclingSubmission::query()->where('collection_request_id', $run->collection_request_id)->value('submission_code')) {
+                throw new ApiException("This pickup belongs to recycling submission {$code}. Receive it under Submissions.", 409);
+            }
         }
         $weight = (float) ($data['received_weight'] ?? $run?->actual_weight ?? 0);
         if ($weight <= 0) {
@@ -84,14 +90,7 @@ class RecyclingRecordService
                 $this->log($tx, null, ProcessingStatus::Received, $by, $source === RecyclingSource::Collection ? 'Received from pickup' : 'Received');
 
                 if ($run) {
-                    // The existing collection flow: the run reaches "delivered" once, with its tracking event.
-                    $run = CollectionRun::query()->lockForUpdate()->find($run->id);
-                    if ($run->collection_status !== CollectionStatus::Delivered) {
-                        $run->forceFill(['collection_status' => CollectionStatus::Delivered, 'delivered_at' => now()])->save();
-                    }
-                    if (! $run->trackingEvents()->where('status', TrackingStatus::Delivered->value)->exists()) {
-                        $run->trackingEvents()->create(['status' => TrackingStatus::Delivered, 'location_description' => $center->name, 'latitude' => $center->latitude, 'longitude' => $center->longitude, 'recorded_at' => now()]);
-                    }
+                    $this->markDelivered($run, $center);
                 }
 
                 return $tx;
@@ -264,12 +263,78 @@ class RecyclingRecordService
     }
 
     /** The pickup's tracking reaches "processed" once (existing waste tracking flow). */
-    private function trackProcessed(RecyclingTransaction $tx): void
+    /** The existing collection flow: the run reaches "delivered" once, with its tracking event. */
+    public function markDelivered(CollectionRun $run, RecyclingCenter $center): void
     {
-        if (! $tx->collection_id) {
+        $run = CollectionRun::query()->lockForUpdate()->find($run->id);
+        if (! $run) {
             return;
         }
-        $run = CollectionRun::query()->find($tx->collection_id);
+        if ($run->collection_status !== CollectionStatus::Delivered) {
+            $run->forceFill(['collection_status' => CollectionStatus::Delivered, 'delivered_at' => now()])->save();
+        }
+        if (! $run->trackingEvents()->where('status', TrackingStatus::Delivered->value)->exists()) {
+            $run->trackingEvents()->create(['status' => TrackingStatus::Delivered, 'location_description' => $center->name, 'latitude' => $center->latitude, 'longitude' => $center->longitude, 'recorded_at' => now()]);
+        }
+    }
+
+    /**
+     * STEP 18: the processing record of one submitted material, with the same steps and logs as
+     * any other record. Fully rejected material starts (and ends) as "rejected". Runs inside the
+     * caller's transaction; UNIQUE recycling_submission_item_id keeps it to one record per item.
+     */
+    public function recordSubmittedItem(RecyclingCenter $center, RecyclingSubmissionItem $item, User $by, string $source, ?string $date = null): RecyclingTransaction
+    {
+        $received = (float) $item->received_weight_kg;
+        $rejected = (float) $item->rejected_weight_kg;
+        $status = (float) $item->accepted_weight_kg > 0 ? ProcessingStatus::Received : ProcessingStatus::Rejected;
+        $tx = new RecyclingTransaction(['notes' => $item->note]);
+        $tx->forceFill([
+            'recycling_center_id' => $center->id, 'collection_id' => null, 'recycling_submission_item_id' => $item->id,
+            'source' => RecyclingSource::from($source), 'waste_category_id' => $item->waste_category_id,
+            'received_weight' => $received, 'recycled_weight' => 0, 'rejected_weight' => $rejected, 'grade' => $item->grade,
+            'processing_status' => $status, 'transaction_date' => $date ?? now(), 'received_by' => $by->id,
+            'completed_at' => $status->isFinal() ? now() : null,
+        ])->save();
+        $this->log($tx, null, ProcessingStatus::Received, $by, 'Received with submission '.$item->submission?->submission_code);
+        if ($status === ProcessingStatus::Rejected) {
+            $this->log($tx, ProcessingStatus::Received, ProcessingStatus::Rejected, $by, 'Rejected at the counter'.($item->grade_reason ? ': '.$item->grade_reason->label() : '').'.');
+            $this->trackProcessed($tx);
+        }
+
+        return $tx;
+    }
+
+    /**
+     * Admin correction of a submitted item's record (STEP 18), keeping the Step 17 rule
+     * recycled + rejected ≤ received. $rejectedChange is the change in the counter's rejected kg
+     * (it is added to whatever processing already rejected).
+     */
+    public function correctSubmittedItem(RecyclingTransaction $tx, User $admin, float $received, float $rejectedChange, ?string $grade, string $reason): void
+    {
+        $tx = RecyclingTransaction::query()->lockForUpdate()->findOrFail($tx->id);
+        $rejected = round((float) $tx->rejected_weight + $rejectedChange, 2);
+        if ($rejected < 0 || round((float) $tx->recycled_weight + $rejected, 2) > round($received, 2)) {
+            throw ValidationException::withMessages(['received_weight_kg' => 'Its processing record has '.round((float) $tx->recycled_weight, 2).' kg recycled: recycled + rejected cannot be more than received.']);
+        }
+        $old = $tx->processing_status;
+        $tx->forceFill(['received_weight' => $received, 'rejected_weight' => $rejected, 'grade' => $grade, 'corrected_at' => now(), 'corrected_by' => $admin->id, 'correction_reason' => $reason])->save();
+        $this->log($tx, $old, $old, $admin, 'Correction: '.$reason);
+    }
+
+    private function trackProcessed(RecyclingTransaction $tx): void
+    {
+        $runId = $tx->collection_id;
+        if (! $runId && $tx->recycling_submission_item_id) {
+            // STEP 18: a pickup submission's run, through its collection request.
+            $requestId = RecyclingSubmissionItem::query()->join('recycling_submissions', 'recycling_submissions.id', '=', 'recycling_submission_items.recycling_submission_id')
+                ->where('recycling_submission_items.id', $tx->recycling_submission_item_id)->value('recycling_submissions.collection_request_id');
+            $runId = $requestId ? CollectionRun::query()->where('collection_request_id', $requestId)->latest('id')->value('id') : null;
+        }
+        if (! $runId) {
+            return;
+        }
+        $run = CollectionRun::query()->find($runId);
         if ($run && ! $run->trackingEvents()->where('status', TrackingStatus::Processed->value)->exists()) {
             $center = RecyclingCenter::withTrashed()->find($tx->recycling_center_id);
             $run->trackingEvents()->create(['status' => TrackingStatus::Processed, 'location_description' => $center?->name, 'recorded_at' => now()]);

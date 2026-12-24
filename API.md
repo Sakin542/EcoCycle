@@ -751,6 +751,50 @@ A public center:
 **Live:** `record.changed` `{ topic, id }` on `live.recycling-centers` (admins), `live.centers` (every signed-in role) and the
 manager's `users.{id}`.
 
+## Recycling submissions (STEP 18)
+
+Full guide: [recycling-management.md](recycling-management.md). Weights are kg. Another person's or
+center's submission answers `404`. Residents never receive AI fields.
+
+**Residents** (`recycling.submit`), under `/recycling`: `GET /materials` (recyclable materials, the ones
+not accepted here with their safety text, grading guides, limits), `POST /center-suggestions`
+(`address_id` | `latitude`+`longitude` (not stored) | `area`, `planned_date`, `items[]`; up to 5 centers
+that accept all materials and are open that day, with `reason`; `by_material` and `can_split` when none
+do), `GET /submissions` (`from`, `to`, `waste_category_id`, `recycling_center_id`, `status`),
+`POST /submissions` (`recycling_center_id`, `method` = drop_off | pickup, `planned_date`, `address_id` +
+`pickup_time_slot_id` for pickups, `notes`, `items[]`: `waste_category_id`, `waste_item_id`,
+`estimated_quantity`, `estimated_unit` = kg | item | liter, `note`; `submit`; `409` over 5 open),
+`GET` and `PUT /submissions/{id}` (`409` once accepted), `POST /submissions/{id}/submit`,
+`POST /submissions/{id}/cancel` (`reason`; `409` once received), `POST /submissions/{id}/items/{item}/photos`
+(`photo`, up to 3), `DELETE /submissions/{id}/photos/{photo}`, `GET /statistics`, `GET /export` (CSV).
+A photo carries only `tip` for residents (e.g. "This may be mixed with other materials…").
+
+**Center managers** (`recycling-center.manage-own`), under `/recycling-center/submissions`:
+`GET /` (`view` = expected (today or `date`) | open | all; `meta.today` counts), `GET /find?code=`,
+`GET /statistics` (`format=csv`), `GET /{id}`, `GET /{id}/guides`, `POST /{id}/accept`,
+`POST /{id}/reject` (`reason`), `POST /{id}/receive` (`409` for a pickup not collected yet),
+`PUT /{id}/items` and `POST /{id}/complete` (`items[]`: `id` (none = added at the counter),
+`waste_category_id`, `waste_item_id`, `received_weight_kg`, `accepted_weight_kg`, `rejected_weight_kg`,
+`grade` = A | B | C | rejected, `grade_reason` = dirty | wet | mixed | damaged | wrong_material | other,
+`grade_reason_text`, `note`, `suggestion_shown`, `suggestion_before_choice`; `confirm`; `409
+requires_confirmation` when a weight is more than 50 % from the estimate), `POST /{id}/items/{item}/photos`.
+Completing twice changes nothing. Staff items carry `photos[].check` and `suggestion`
+(`state` = suggestion | not_sure | none | unavailable, `message`, `grade`, `confidence`, `model`).
+
+**Admins** (`recycling-centers.manage`), under `/admin/recycling`: `GET /submissions` (filters plus
+`method`, `search`), `GET /submissions/{id}`, `PATCH /items/{item}/correct` (completed only: `reason`
+required, weights, `grade`, `grade_reason`, `grade_reason_text`), `GET /grading-guides`,
+`POST /grading-guides` (multipart: `waste_category_id`, `waste_item_id`, `grade`, `description`, `photo`,
+`remove_photo`, `active`), `DELETE /grading-guides/{guide}` (switches it off), `GET /statistics`
+(`format=csv`), `GET /accuracy`.
+
+**Vision service** (internal): `POST /grade` (multipart `image`, `material`) → `grade`, `confidence`,
+`probabilities` {A, B, C}, `model`, or `grade: null` with `reason`. `GET /health` adds `grader`,
+`grader_version`, `grader_materials`.
+
+**Live:** `record.changed` (`recycling-submissions`, id) on `live.recycling-submissions` (admins) and the
+resident's and manager's `users.{id}`. **Event:** `RecyclingSubmissionCompleted` (submission id) after commit.
+
 ## Address map lookup
 
 `GET /geocode/search?street_address=&area=&upazila=&district=&division=` (signed in; `district` required): a map point for a typed

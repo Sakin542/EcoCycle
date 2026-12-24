@@ -25,7 +25,7 @@ class RoleAccessTest extends TestCase
             'collection_agent' => ['profile.manage', 'pickups.view-assigned', 'collections.update-status',
                 'measurements.record', 'evidence.upload', 'routes.view-assigned', 'waste-reports.handle', 'vehicles.log-usage', 'smart-bins.update-level'],
             'resident' => ['profile.manage', 'pickups.create', 'collections.view-own', 'rewards.view-own',
-                'impact.view-own', 'feedback.create', 'waste-reports.create', 'smart-bins.report'],
+                'impact.view-own', 'feedback.create', 'waste-reports.create', 'smart-bins.report', 'recycling.submit'],
         ];
 
         foreach ($expected as $slug => $permissions) {

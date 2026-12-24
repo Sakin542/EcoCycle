@@ -5,3 +5,5 @@ runs/
 __pycache__/
 *.pt
 !models/*.onnx
+backup/
+candidates/

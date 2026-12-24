@@ -11,6 +11,7 @@
     python scripts/prepare_classification.py
 """
 
+import argparse
 import hashlib
 import json
 import random
@@ -58,6 +59,10 @@ def save(im: Image.Image, dest: Path, seen: set) -> bool:
 
 
 def main():
+    global OUT
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="cls", help="folder under data/ (Step 18 follow-up candidates use cls_v2; the old test set stays in data/cls)")
+    OUT = OUT.parent / ap.parse_args().out
     if OUT.exists():
         shutil.rmtree(OUT)
     rng = random.Random(42)

@@ -8,6 +8,7 @@ use App\Events\BinOverflowDetected;
 use App\Events\BinProblemReported;
 use App\Services\ImageSimilarity\NullImageSimilarity;
 use App\Services\LiveRecords;
+use App\Services\Recycling\SubmissionLifecycle;
 use App\Services\Routing\RouteBroadcaster;
 use App\Services\Routing\StraightLineDistanceCalculator;
 use App\Services\SmartBins\Alerts\BinAlertQueue;
@@ -57,6 +58,8 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureRateLimiting();
         LiveRecords::register();
+        // STEP 18: pickup submissions follow their collection request.
+        SubmissionLifecycle::register();
 
         // STEP 16: quick alerts from the STEP 14 events (after the transaction is saved).
         Event::listen(BinOverflowDetected::class, fn (BinOverflowDetected $e) => app(BinAlertQueue::class)->touched($e->bin->id));
@@ -106,7 +109,14 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         // CSV exports and document download links (STEP 12), per user.
-        RateLimiter::for('vehicle-exports', fn (Request $request) => Limit::perMinute(10)->by('ve|'.($request->user()?->id ?: $request->ip())));
+        // A statistics URL answers both the page's numbers (JSON) and its CSV download: only the download
+        // counts against an export limit. The JSON is an ordinary page read, limited by 'api' like every
+        // other read (the 5-10 a minute export limits refused the numbers after a few quick page loads).
+        $download = fn (Request $request) => ! $request->routeIs('*statistics') || $request->query('format') === 'csv';
+
+        RateLimiter::for('vehicle-exports', fn (Request $request) => $download($request)
+            ? Limit::perMinute(10)->by('ve|'.($request->user()?->id ?: $request->ip()))
+            : Limit::none());
 
         // Collection routes (STEP 13): the collector's phone sends at most one position per 20 s, and
         // route pages poll every 20–30 s. Both have their own per-user limits instead of `api`.
@@ -122,6 +132,20 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('center-reviews', fn (Request $request) => [
             Limit::perMinute(5)->by('rcr-min|'.($request->user()?->id ?: $request->ip())),
             Limit::perDay(30)->by('rcr-day|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        // STEP 18: recycling photos, code search at the counter and CSV exports.
+        RateLimiter::for('recycling-photos', fn (Request $request) => [
+            Limit::perMinute(20)->by('rcp-min|'.($request->user()?->id ?: $request->ip())),
+            Limit::perDay(300)->by('rcp-day|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        RateLimiter::for('recycling-code-search', fn (Request $request) => [
+            Limit::perMinute(30)->by('rcs-min|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        RateLimiter::for('recycling-exports', fn (Request $request) => $download($request)
+            ? [Limit::perMinute(5)->by('rce-min|'.($request->user()?->id ?: $request->ip()))]
+            : Limit::none());
+        RateLimiter::for('recycling-submissions', fn (Request $request) => [
+            Limit::perMinute(20)->by('rsu-min|'.($request->user()?->id ?: $request->ip())),
         ]);
         // STEP 15: residents' bin reports (the daily limit is checked in BinReportService).
         RateLimiter::for('bin-reports', fn (Request $request) => [

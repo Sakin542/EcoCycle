@@ -37,6 +37,7 @@ use App\Enums\RewardType;
 use App\Enums\RouteStatus;
 use App\Enums\RouteStopStatus;
 use App\Enums\SmartBinStatus;
+use App\Enums\SubmissionStatus;
 use App\Enums\TimeSlot;
 use App\Enums\TrackingStatus;
 use App\Enums\UsagePurpose;
@@ -56,6 +57,7 @@ use App\Models\CollectionRoute;
 use App\Models\CollectionRouteStop;
 use App\Models\Collector;
 use App\Models\Complaint;
+use App\Models\MaterialGradingGuide;
 use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\PickupTimeSlot;
@@ -65,6 +67,9 @@ use App\Models\RecyclingCenterMaterial;
 use App\Models\RecyclingCenterReview;
 use App\Models\RecyclingCenterSpecialHour;
 use App\Models\RecyclingProcessingLog;
+use App\Models\RecyclingSubmission;
+use App\Models\RecyclingSubmissionHistory;
+use App\Models\RecyclingSubmissionItem;
 use App\Models\RecyclingTransaction;
 use App\Models\Reward;
 use App\Models\RouteTemplate;
@@ -146,6 +151,7 @@ class DevelopmentDataSeeder extends Seeder
             $this->binMonitoring($categories, $users);
             $this->collections($users, $addresses, $collectors, $centers, $categories);
             $this->recyclingCenterExtras($users, $centers, $categories);
+            $this->recyclingSubmissions($users, $centers, $categories);
             $this->routes($users, $collectors, $centers, $categories);
             $this->community($users);
             $this->reportsAndComplaints($users, $categories);
@@ -481,6 +487,98 @@ class DevelopmentDataSeeder extends Seeder
                 'status' => ReviewStatus::Published, 'reply' => $reply, 'replied_by' => $reply ? $manager->id : null,
                 'replied_at' => $reply ? now() : null,
             ]);
+        }
+    }
+
+    /**
+     * STEP 18 sample: grading guides and recycling submissions in several states (submitted,
+     * accepted, completed with records and ledger rows, rejected). Fixed codes with firstOrCreate,
+     * so restarts add nothing twice; rows are written directly, so seeding sends no messages.
+     * No AI results are seeded: the photo check and grade suggestions only come from the models.
+     *
+     * @param  array<int, RecyclingCenter>  $centers
+     */
+    private function recyclingSubmissions(SupportCollection $users, array $centers, SupportCollection $categories): void
+    {
+        $guides = [
+            'plastic' => ['A' => 'Clean, dry bottles and containers, sorted by type, caps off.', 'B' => 'Mostly clean; a little food or a few mixed plastics.', 'C' => 'Dirty or mixed with paper or metal: needs washing or sorting.', 'rejected' => 'Burnt, oily, or not plastic at all.'],
+            'paper' => ['A' => 'Dry, flat, sorted paper and cardboard.', 'B' => 'A little dirt or a few greasy pieces.', 'C' => 'Damp, crumpled or mixed with plastic: needs sorting.', 'rejected' => 'Wet through, food-soaked or mouldy.'],
+            'metal' => ['A' => 'Clean cans and scrap, sorted (aluminium apart from steel).', 'B' => 'Some labels or food left on.', 'C' => 'Mixed with other waste or rusty: needs sorting.', 'rejected' => 'Sealed pressure cans or hazardous containers.'],
+            'glass' => ['A' => 'Clean bottles and jars, no lids.', 'B' => 'Some labels or lids left on.', 'C' => 'Dirty or mixed colours: needs cleaning or sorting.', 'rejected' => 'Window glass, mirrors, ceramics or light bulbs.'],
+        ];
+        $admin = $users['admin@ecocycle.test'];
+        foreach ($guides as $slug => $grades) {
+            if (! isset($categories[$slug])) {
+                continue;
+            }
+            foreach ($grades as $grade => $text) {
+                MaterialGradingGuide::firstOrCreate(['waste_category_id' => $categories[$slug], 'item_key' => 0, 'grade' => $grade],
+                    ['waste_item_id' => null, 'description' => $text, 'active' => true, 'updated_by' => $admin->id]);
+            }
+        }
+        if (! isset($categories['plastic'], $categories['paper'])) {
+            return;
+        }
+        $tz = config('ecocycle.recycling.timezone');
+        $today = now($tz)->startOfDay();
+        $tejgaon = $centers[0];
+        $manager = $users['manager@ecocycle.test'];
+        $samples = [
+            // code, resident, status, planned (days), items: [slug, estimate kg, received, accepted, rejected, grade, reason]
+            ['RS-DEV-0001', 'resident@ecocycle.test', SubmissionStatus::Submitted, 1, [['plastic', 4], ['paper', 2]]],
+            ['RS-DEV-0002', 'resident2@ecocycle.test', SubmissionStatus::Accepted, 0, [['plastic', 6]]],
+            ['RS-DEV-0003', 'resident@ecocycle.test', SubmissionStatus::Completed, -3, [['plastic', 5, 5.4, 5.4, 0, 'A', null], ['paper', 3, 3.2, 2.6, 0.6, 'C', 'wet']]],
+            ['RS-DEV-0004', 'resident3@ecocycle.test', SubmissionStatus::Rejected, -1, [['paper', 10]]],
+        ];
+        foreach ($samples as [$code, $email, $status, $days, $items]) {
+            $date = $today->copy()->addDays($days);
+            $s = RecyclingSubmission::firstOrCreate(['submission_code' => $code], [
+                'user_id' => $users[$email]->id, 'recycling_center_id' => $tejgaon->id, 'method' => 'drop_off', 'planned_date' => $date->toDateString(),
+                'status' => $status, 'notes' => 'Sample submission (development data).', 'submitted_at' => $date->copy()->subDay(),
+                'accepted_at' => in_array($status, [SubmissionStatus::Accepted, SubmissionStatus::Completed], true) ? $date->copy()->subHours(12) : null,
+                'decided_by' => $status === SubmissionStatus::Submitted ? null : $manager->id,
+                'received_at' => $status === SubmissionStatus::Completed ? $date->copy()->setTime(10, 0) : null,
+                'received_by' => $status === SubmissionStatus::Completed ? $manager->id : null,
+                'completed_at' => $status === SubmissionStatus::Completed ? $date->copy()->setTime(10, 30) : null,
+                'reason' => $status === SubmissionStatus::Rejected ? 'Storage is full this week. Please choose another center.' : null,
+            ]);
+            if (! $s->wasRecentlyCreated) {
+                continue;
+            }
+            $steps = match ($status) {
+                SubmissionStatus::Submitted => ['draft', 'submitted'],
+                SubmissionStatus::Accepted => ['draft', 'submitted', 'accepted'],
+                SubmissionStatus::Completed => ['draft', 'submitted', 'accepted', 'received', 'completed'],
+                SubmissionStatus::Rejected => ['draft', 'submitted', 'rejected'],
+            };
+            $old = null;
+            foreach ($steps as $step) {
+                RecyclingSubmissionHistory::forceCreate(['recycling_submission_id' => $s->id, 'old_status' => $old, 'new_status' => $step,
+                    'changed_by' => in_array($step, ['draft', 'submitted'], true) ? $s->user_id : $manager->id, 'created_at' => $date->copy()->subDay()]);
+                $old = $step;
+            }
+            foreach ($items as $i => $row) {
+                [$slug, $estimate] = $row;
+                $item = RecyclingSubmissionItem::forceCreate(['recycling_submission_id' => $s->id, 'position' => $i, 'waste_category_id' => $categories[$slug],
+                    'estimated_quantity' => $estimate, 'estimated_unit' => 'kg']);
+                if (count($row) < 7) {
+                    continue;
+                }
+                [, , $received, $accepted, $rejected, $grade, $reason] = $row;
+                $item->forceFill(['received_weight_kg' => $received, 'accepted_weight_kg' => $accepted, 'rejected_weight_kg' => $rejected,
+                    'grade' => $grade, 'grade_reason' => $reason, 'graded_by' => $manager->id, 'graded_at' => $s->completed_at])->save();
+                $tx = RecyclingTransaction::forceCreate(['recycling_center_id' => $tejgaon->id, 'recycling_submission_item_id' => $item->id, 'source' => RecyclingSource::Direct,
+                    'waste_category_id' => $categories[$slug], 'received_weight' => $received, 'recycled_weight' => $i === 0 ? $accepted : 0, 'rejected_weight' => $rejected,
+                    'grade' => $grade, 'processing_status' => $i === 0 ? ProcessingStatus::Completed : ProcessingStatus::Received,
+                    'transaction_date' => $s->received_at, 'received_by' => $manager->id, 'completed_at' => $i === 0 ? $s->completed_at : null]);
+                RecyclingProcessingLog::forceCreate(['recycling_transaction_id' => $tx->id, 'new_status' => 'received', 'note' => "Received with submission {$code}", 'changed_by' => $manager->id, 'created_at' => $s->received_at]);
+                if ($i === 0) {
+                    RecyclingProcessingLog::forceCreate(['recycling_transaction_id' => $tx->id, 'old_status' => 'received', 'new_status' => 'completed', 'recycled_weight' => $accepted, 'rejected_weight' => $rejected, 'changed_by' => $manager->id, 'created_at' => $s->completed_at]);
+                }
+                WasteTransaction::forceCreate(['user_id' => $s->user_id, 'waste_category_id' => $categories[$slug], 'recycling_submission_item_id' => $item->id,
+                    'quantity' => $accepted, 'unit' => WasteUnit::Kilogram, 'transaction_type' => WasteTransactionType::DropOff,
+                    'transaction_date' => $s->completed_at, 'notes' => "Recycling submission {$code}"]);
+            }
         }
     }
 
