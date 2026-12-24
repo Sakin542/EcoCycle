@@ -25,6 +25,7 @@ class RouteStatisticsService
         $tolerance = (int) config('ecocycle.routes.on_time_tolerance_minutes');
 
         $rows = CollectionRouteStop::query()
+            ->where('stop_type', 'pickup') // STEP 16: on-time is about residents' pickups, not bin stops
             ->whereHas('route', fn ($q) => $q->whereIn('status', [RouteStatus::InProgress->value, RouteStatus::Completed->value])
                 ->whereDate('service_date', '>=', $filters['from'])->whereDate('service_date', '<=', $filters['to'])
                 ->when($filters['collector_id'] ?? null, fn ($w, $c) => $w->where('collector_id', $c)))

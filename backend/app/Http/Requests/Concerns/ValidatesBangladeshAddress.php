@@ -38,7 +38,7 @@ trait ValidatesBangladeshAddress
         }
 
         if ($upazila !== null && $upazila !== '' && ! $geo->isUpazilaOf((string) $upazila, $district, $division)) {
-            $validator->errors()->add('upazila', "Select an upazila in {$district} district, or leave it empty for a city area.");
+            $validator->errors()->add('upazila', "Select an upazila or city thana in {$district} district, or leave it empty.");
         }
     }
 }

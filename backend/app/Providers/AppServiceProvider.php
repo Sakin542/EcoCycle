@@ -4,10 +4,13 @@ namespace App\Providers;
 
 use App\Contracts\ImageSimilarity;
 use App\Contracts\RouteDistanceCalculator;
+use App\Events\BinOverflowDetected;
+use App\Events\BinProblemReported;
 use App\Services\ImageSimilarity\NullImageSimilarity;
 use App\Services\LiveRecords;
 use App\Services\Routing\RouteBroadcaster;
 use App\Services\Routing\StraightLineDistanceCalculator;
+use App\Services\SmartBins\Alerts\BinAlertQueue;
 use App\Services\SmartBins\Estimation\BinFillEstimator;
 use App\Services\SmartBins\Estimation\FillLevelEstimator;
 use App\Services\SmartBins\SmartBinBroadcaster;
@@ -15,6 +18,7 @@ use App\Services\VehicleBroadcaster;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -32,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(RouteBroadcaster::class);
         // And for pickups, waste reports, cleanups and collectors (live pages).
         $this->app->scoped(LiveRecords::class);
+        // STEP 16: bins whose alerts need checking after the transaction commits.
+        $this->app->scoped(BinAlertQueue::class);
         // Duplicate detection's photo comparison (STEP 09). Swap for a pHash / embedding implementation later.
         $this->app->bind(ImageSimilarity::class, NullImageSimilarity::class);
         // Route distances and times (STEP 13): a straight-line estimate. Swap for a road-network calculator later (STEP 39).
@@ -51,6 +57,10 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureRateLimiting();
         LiveRecords::register();
+
+        // STEP 16: quick alerts from the STEP 14 events (after the transaction is saved).
+        Event::listen(BinOverflowDetected::class, fn (BinOverflowDetected $e) => app(BinAlertQueue::class)->touched($e->bin->id));
+        Event::listen(BinProblemReported::class, fn (BinProblemReported $e) => app(BinAlertQueue::class)->touched($e->report->smart_bin_id));
     }
 
     private function configureRateLimiting(): void

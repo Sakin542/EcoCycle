@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
+  adminBinTaskToRoute,
+  adminBinTasks,
   adminAssignRoute,
   adminCancelRoute,
   adminCreateRoute,
@@ -15,6 +17,7 @@ import {
 } from '../api'
 import { useAuth } from '../auth'
 import { FormError, inputClass } from '../components/AuthLayout'
+import { useBinLive } from '../components/bins/binKit'
 import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import { formatDate } from '../components/reports/reportKit'
 import { ProgressBar, RouteBadge, RouteMap, StopList, StopSummary, allErrors, dhakaToday, fmtKm, fmtMinutes, fmtTime, isStale, usePolling, useRouteLive, useTick } from '../components/routes/routeKit'
@@ -152,6 +155,74 @@ function UnroutedPicker({ date, slotId, selected, onToggle, onToggleAll, refresh
 }
 
 // ------------------------------------------------------------------ new route
+
+/**
+ * STEP 16: bin collection tasks ready to plan (approved, or failed and to be planned again),
+ * added to this route as "bin" stops. Updates live when tasks change.
+ */
+function BinTaskPicker({ route, onAdded }) {
+  const toast = useToast()
+  const [tasks, setTasks] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(null)
+  const load = useCallback(() => {
+    adminBinTasks({ status: 'active', per_page: 100 })
+      .then((r) => (setTasks(r.data.filter((t) => t.can.plan && !t.route)), setError('')))
+      .catch((e) => setError(e.message))
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+  useBinLive((e) => {
+    if (e.parts?.includes('task')) load()
+  })
+  const add = async (task) => {
+    setBusy(task.id)
+    try {
+      await adminBinTaskToRoute(task.id, route.id)
+      toast(`${task.bin?.bin_code} added as a bin stop`)
+      load()
+      onAdded()
+    } catch (err) {
+      toast(allErrors(err).join(' '))
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <Card title="Add bin stops" aside={<Link to="/admin/bin-collection-tasks" className="text-xs font-semibold text-forest underline">All bin tasks</Link>}>
+      {error ? (
+        <FormError message={error} />
+      ) : !tasks ? (
+        <div className="h-20 animate-pulse rounded-xl bg-ink/[0.04]" aria-busy="true" />
+      ) : tasks.length === 0 ? (
+        <p className="text-sm text-ink/60">No bin tasks waiting to be planned.</p>
+      ) : (
+        <ul className="space-y-2">
+          {tasks.map((t) => (
+            <li key={t.id} className="flex items-center justify-between gap-2 rounded-xl bg-white/80 p-2 ring-1 ring-ink/10">
+              <div className="min-w-0 text-xs">
+                <p className="flex flex-wrap items-center gap-1 font-semibold text-forest">
+                  <span className="rounded-md bg-[#DCEBF0] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#1E5B6E]">🗑 Bin</span>
+                  {t.bin?.bin_code}
+                  {t.priority === 'urgent' && <span className="text-red-800">⚠ Urgent</span>}
+                  {t.priority === 'high' && <span className="text-[#8A4B0F]">! High</span>}
+                </p>
+                <p className="truncate text-ink/60">
+                  {t.bin?.location_text} · about {Math.round(t.estimated_load_kg ?? 0)} kg (estimate)
+                </p>
+              </div>
+              <button type="button" disabled={busy === t.id} onClick={() => add(t)} className="btn-outline shrink-0 px-3 py-1.5 text-xs disabled:opacity-50">
+                {busy === t.id ? 'Adding…' : 'Add'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {route.status === 'assigned' && <p className="mt-2 text-xs text-ink/55">On an assigned route the bin is checked against {route.collector?.name}&apos;s limits and the vehicle load (pickups and bins together).</p>}
+    </Card>
+  )
+}
 
 function NewRoute() {
   const navigate = useNavigate()
@@ -503,6 +574,8 @@ function RouteDetail({ id }) {
               )}
             </Card>
           )}
+
+          {route.can.edit && <BinTaskPicker route={route} onAdded={load} />}
         </div>
 
         <div className="flex flex-col gap-4">

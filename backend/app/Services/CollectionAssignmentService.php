@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\BinTaskStatus;
 use App\Enums\CollectionAssignmentStatus;
 use App\Enums\CollectionRequestStatus;
 use App\Enums\CollectionStatus;
@@ -13,6 +14,7 @@ use App\Models\Collection as CollectionRun;
 use App\Models\CollectionRequest;
 use App\Models\Collector;
 use App\Models\PickupTimeSlot;
+use App\Models\SmartBinCollectionTask;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Notifications\PickupAssignedNotification;
@@ -531,7 +533,9 @@ class CollectionAssignmentService
         if ($sameSlot->contains(fn ($r) => $r->collector_id !== $collector->id)) {
             throw ValidationException::withMessages(['vehicle_id' => "{$vehicle->vehicle_code} is already out with another collector in this slot."]);
         }
-        $load = $sameSlot->sum(fn ($r) => $this->estimatedKg($r->collectionRequest)) + $this->estimatedKg($request);
+        // STEP 16: bin collection tasks on this vehicle that day (same slot, or no slot) count too.
+        $load = $sameSlot->sum(fn ($r) => $this->estimatedKg($r->collectionRequest)) + $this->estimatedKg($request)
+            + $this->binTaskKg($vehicle->id, $date, $request->pickup_time_slot_id);
         if ($load > (float) $vehicle->capacity) {
             throw ValidationException::withMessages(['vehicle_id' => "{$vehicle->vehicle_code} can carry ".(float) $vehicle->capacity.' kg; this slot would need about '.round($load).' kg.']);
         }
@@ -539,8 +543,8 @@ class CollectionAssignmentService
         return $vehicle;
     }
 
-    /** Live runs of a collector on a date (and slot). */
-    private function load(int $collectorId, ?int $ignoreRunId, Carbon $date, ?int $slotId = null): int
+    /** Live runs of a collector on a date (and slot), plus their planned bin tasks (STEP 16). */
+    private function load(int $collectorId, ?int $ignoreRunId, Carbon $date, ?int $slotId = null, ?int $ignoreTaskId = null): int
     {
         return CollectionRun::query()
             ->where('collector_id', $collectorId)
@@ -548,7 +552,64 @@ class CollectionAssignmentService
             ->when($slotId, fn ($q) => $q->where('pickup_time_slot_id', $slotId))
             ->whereIn('collection_status', CollectionStatus::activeValues())
             ->when($ignoreRunId, fn ($q) => $q->whereKeyNot($ignoreRunId))
-            ->count();
+            ->count()
+            + SmartBinCollectionTask::query()
+                ->where('collector_id', $collectorId)
+                ->whereDate('planned_date', $date->toDateString())
+                ->when($slotId, fn ($q) => $q->where('pickup_time_slot_id', $slotId))
+                ->whereIn('status', [BinTaskStatus::Planned->value, BinTaskStatus::InProgress->value])
+                ->when($ignoreTaskId, fn ($q) => $q->whereKeyNot($ignoreTaskId))
+                ->count();
+    }
+
+    /**
+     * STEP 16: may this collector take one more job (a bin task) that day / slot? NULL = yes,
+     * otherwise the reason. The same limits as pickups.
+     */
+    public function collectorLimitReason(Collector $collector, Carbon $date, ?int $slotId, ?int $ignoreTaskId = null): ?string
+    {
+        $config = config('ecocycle.collection');
+        $collector->loadMissing('user.roles.permissions');
+        if (! $collector->isEligible()) {
+            return 'This collector is not available. Choose a verified collector who is available or on duty.';
+        }
+        if ($slotId && $this->load($collector->id, null, $date, $slotId, $ignoreTaskId) >= $config['collector_max_per_slot']) {
+            return "{$collector->user->name} already has {$config['collector_max_per_slot']} jobs in this slot.";
+        }
+        if ($this->load($collector->id, null, $date, null, $ignoreTaskId) >= $config['collector_max_per_day']) {
+            return "{$collector->user->name} already has {$config['collector_max_per_day']} jobs that day.";
+        }
+
+        return null;
+    }
+
+    /**
+     * STEP 16: estimated kg a vehicle already carries that day: pickups (in the slot, or all day
+     * when no slot) and bin tasks. Estimates.
+     */
+    public function vehicleLoadKg(int $vehicleId, Carbon $date, ?int $slotId, ?int $ignoreTaskId = null): float
+    {
+        $pickups = CollectionRun::query()
+            ->where('vehicle_id', $vehicleId)
+            ->whereDate('scheduled_date', $date->toDateString())
+            ->when($slotId, fn ($q) => $q->where('pickup_time_slot_id', $slotId))
+            ->whereIn('collection_status', CollectionStatus::activeValues())
+            ->with('collectionRequest')->get()
+            ->sum(fn ($r) => $this->estimatedKg($r->collectionRequest));
+
+        return $pickups + $this->binTaskKg($vehicleId, $date, $slotId, $ignoreTaskId);
+    }
+
+    /** Estimated kg of planned bin tasks on a vehicle that day (same slot, or without a slot). */
+    private function binTaskKg(int $vehicleId, Carbon $date, ?int $slotId, ?int $ignoreTaskId = null): float
+    {
+        return (float) SmartBinCollectionTask::query()
+            ->where('vehicle_id', $vehicleId)
+            ->whereDate('planned_date', $date->toDateString())
+            ->whereIn('status', [BinTaskStatus::Planned->value, BinTaskStatus::InProgress->value])
+            ->when($slotId, fn ($q) => $q->where(fn ($w) => $w->whereNull('pickup_time_slot_id')->orWhere('pickup_time_slot_id', $slotId)))
+            ->when($ignoreTaskId, fn ($q) => $q->whereKeyNot($ignoreTaskId))
+            ->sum('estimated_load_kg');
     }
 
     public function estimatedKg(?CollectionRequest $request): float

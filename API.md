@@ -654,3 +654,51 @@ and `update_limit_hours` (set on the bin form; default 48).
 `estimate` and `waiting_reports_count`; overdue marks and changed hourly estimates are pushed too); `record.changed`
 `{ topic: "bin-reports", id }` on `live.bin-reports` (staff) and on each reporter's `users.{id}`; `record.changed`
 `{ topic: "public-bins", id }` on `live.public-bins` (residents, no level). Rate limit `bin-reports`: 5 a minute.
+
+## Smart bin alerts and collection tasks (STEP 16)
+
+Full guide: [smart-bin-alerts.md](smart-bin-alerts.md). No sensors: alerts come from real readings, overflow events, the
+"no recent update" rule and problem reports. Estimates never open an alert.
+
+**Staff** (`smart-bins.manage`):
+`GET /admin/smart-bin-alerts` (`status` = unresolved (default) | open | acknowledged | resolved | all, `type`, `severity`,
+`smart_bin_id`, `area`, `search`; most severe first, then oldest), `GET /admin/smart-bin-alerts/summary` (`unresolved`, `open`,
+`by_severity`, `by_type`, `resolved_today`: the sidebar count), `PATCH /admin/smart-bin-alerts/{alert}/acknowledge`,
+`POST /admin/smart-bin-alerts/acknowledge` (`alert_ids[]`), `PATCH /admin/smart-bin-alerts/{alert}/resolve` (`resolution_note`,
+**required while the cause still exists**; the alert then does not reopen until the cause ends and comes back),
+`GET | PUT /admin/smart-bin-alerts/preferences` (`preferences.{type}.in_app|email`; overflow in-app is always on).
+
+`GET /admin/bin-collection-tasks` (`status` = active (default) | pending | approved | planned | in_progress | completed | failed
+| cancelled | all, `priority`, `collector_id`, `smart_bin_id`, `date`; `meta.mode` = approve | automatic, `meta.counts`),
+`GET /admin/bin-collection-tasks/options?date=&pickup_time_slot_id=` (collectors with their day load, vehicles with their
+estimated load, slots, draft / assigned routes), `POST /admin/bin-collection-tasks` (`smart_bin_id`, `reason`, `priority`,
+`due_at`, `notes`; `409` when the bin already has an active task), `GET /admin/bin-collection-tasks/{task}`,
+`PATCH …/{task}/approve`, `PATCH …/{task}/assign` (`collector_id`, `vehicle_id`, `planned_date`, `pickup_time_slot_id`: collector
+limits, vehicle availability and capacity with pickups are checked; `422` explains why), `POST …/{task}/route` (`route_id`: adds
+a `bin` stop), `PATCH …/{task}/cancel` (`reason`).
+
+**Collectors** (`smart-bins.update-level`, own tasks only; others `404`): `GET /collector/bin-tasks?status=active|done`,
+`POST /collector/bin-tasks/{task}/start`, `POST …/{task}/complete` (multipart: `photo` required, `collected_weight`, `notes`;
+saves the bin as emptied), `POST …/{task}/fail` (`reason`). On a route, `POST /collector/routes/{route}/stops/{stop}` works for
+bin stops too: `arrived`, `collected` (photo; weight optional), `skip` (reason).
+
+Routes: stops now have `stop_type` = pickup | bin; a bin stop carries `bin` and `task` instead of `pickup`. Residents: `403`.
+
+An alert:
+
+```json
+{ "id": 3, "type": "overflow", "severity": "critical", "severity_label": "Critical", "severity_icon": "⚠", "status": "open",
+  "title": "BIN-0004 is overflowing", "details": "Since 15:05, 24 Dec. Location: …", "opened_at": "2026-12-24T09:05:00+00:00",
+  "age_minutes": 42, "resolved_by": null, "bin": { "id": 4, "bin_code": "BIN-0004", "active_task": { "task_code": "BT-20261224-HDEJ", "status": "pending" } },
+  "can": { "acknowledge": true, "resolve": true } }
+```
+
+**Live:** `smart-bin.changed` on `smart-bins` with parts `alert` and `task` (the snapshot has `open_alerts_count`); in-app
+messages on `users.{id}`.
+
+## Address map lookup
+
+`GET /geocode/search?street_address=&area=&upazila=&district=&division=` (signed in; `district` required): a map point for a typed
+address (OpenStreetMap, Bangladesh only). The most precise match is tried first, then the area: `precision` = address | area.
+`404` when nothing is found. Same rate limit, User-Agent and cache as `GET /geocode/reverse`. `GET /locations/bangladesh` now also
+lists each city district's `thanas` (Dhaka, Chattogram, Khulna, Rajshahi, Sylhet), which addresses accept as the upazila.

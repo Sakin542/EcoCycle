@@ -140,6 +140,23 @@ class SmartBin extends Model
         return $this->hasMany(SmartBinInspection::class)->where('status', InspectionStatus::Due->value);
     }
 
+    /** STEP 16: alerts, and the unresolved ones. */
+    public function alerts(): HasMany
+    {
+        return $this->hasMany(SmartBinAlert::class);
+    }
+
+    public function openAlerts(): HasMany
+    {
+        return $this->hasMany(SmartBinAlert::class)->whereIn('status', ['open', 'acknowledged']);
+    }
+
+    /** STEP 16: the active collection task (at most one). */
+    public function activeTask(): HasOne
+    {
+        return $this->hasOne(SmartBinCollectionTask::class)->whereNotNull('active_bin_id');
+    }
+
     /** Problem reports still open or in progress. */
     public function openProblems(): HasMany
     {

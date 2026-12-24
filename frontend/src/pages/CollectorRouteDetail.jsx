@@ -148,8 +148,120 @@ function CollectForm({ partial, busy, onSubmit, onCancel }) {
   )
 }
 
+/** A stop card: a pickup, or (STEP 16) a smart bin to empty. */
+function StopCard(props) {
+  return props.stop.stop_type === 'bin' ? <BinStopCard {...props} /> : <PickupStopCard {...props} />
+}
+
+/**
+ * STEP 16: a bin stop. Arrived starts the task; "Emptied" needs a photo (the weight is
+ * optional) and saves the bin as emptied; "Not emptied" needs a reason (staff plan it again).
+ */
+function BinStopCard({ route, stop, next, onDone }) {
+  const toast = useToast()
+  const [mode, setMode] = useState(null) // emptied | skip
+  const [reason, setReason] = useState('')
+  const [weight, setWeight] = useState('')
+  const [photo, setPhoto] = useState(null)
+  const [errors, setErrors] = useState([])
+  const [busy, setBusy] = useState(false)
+  const b = stop.bin
+  const t = stop.task
+  const open = stop.status === 'pending' || stop.status === 'arrived'
+
+  const act = async (action, fields = {}, file = null, message = 'Stop updated') => {
+    setBusy(true)
+    setErrors([])
+    try {
+      onDone(await collectorStopAction(route.id, stop.id, action, fields, file))
+      toast(message)
+      setMode(null)
+    } catch (err) {
+      setErrors(allErrors(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <article className={`${panel} space-y-3 border-l-4 border-[#1E5B6E] p-4 ${next ? 'ring-2 ring-[#E9A23B]/60' : ''}`} aria-label={`Bin stop ${stop.position}`}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink/50">
+          <span className="rounded-md bg-[#DCEBF0] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#1E5B6E]">🗑 Bin stop</span>
+          {next ? 'Next · ' : ''}Stop {stop.position} · {b?.bin_code}
+        </p>
+        <RouteBadge status={stop.status} label={stop.status_label} />
+      </div>
+      <p className="text-lg font-semibold leading-snug text-forest">{b?.name || b?.bin_code}</p>
+      <p className="text-sm text-ink/70">{b?.location_text}</p>
+      <p className="text-sm text-ink/75">
+        {[b?.category, b?.fill_percentage != null && `last real level ${b.fill_percentage}%`, t?.estimated_load_kg != null && `about ${Math.round(t.estimated_load_kg)} kg (estimate)`].filter(Boolean).join(' · ')}
+      </p>
+      {t?.priority === 'urgent' && <p className="rounded-xl bg-red-50 p-2 text-sm font-semibold text-red-800">⚠ Urgent: the bin is overflowing.</p>}
+      {stop.planned_arrival_at && <p className="text-xs text-ink/55">Planned ≈ {fmtTime(stop.planned_arrival_at)} (estimate)</p>}
+      {stop.skip_reason && <p className="text-sm text-red-800">Not emptied: {stop.skip_reason}</p>}
+
+      {open && route.status === 'in_progress' && (
+        <div className="space-y-2 border-t border-ink/10 pt-3">
+          {!mode && (
+            <div className="grid grid-cols-2 gap-2">
+              {stop.navigate_url && (
+                <a href={stop.navigate_url} target="_blank" rel="noopener noreferrer" className="btn-primary col-span-2 justify-center py-3 text-sm">
+                  Navigate
+                </a>
+              )}
+              {stop.status === 'pending' && (
+                <button type="button" disabled={busy} onClick={() => act('arrived', {}, null, 'Arrived at the bin')} className="btn-outline col-span-2 justify-center py-2.5 text-xs">
+                  Arrived
+                </button>
+              )}
+              <button type="button" disabled={busy} onClick={() => setMode('emptied')} className="btn-primary justify-center py-2.5 text-xs">
+                Emptied
+              </button>
+              <button type="button" disabled={busy} onClick={() => setMode('skip')} className="rounded-full py-2.5 text-xs font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-50">
+                Not emptied
+              </button>
+            </div>
+          )}
+          {mode === 'emptied' && (
+            <div className="space-y-2 rounded-xl bg-white/80 p-3 ring-1 ring-ink/10">
+              <label className="block text-xs font-semibold text-ink/70">
+                Photo of the emptied bin *
+                <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} className="mt-1 block w-full text-sm" />
+              </label>
+              <input type="number" inputMode="decimal" min={0} step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="Weight in kg (optional)" aria-label="Weight in kg" className={inputClass()} />
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setMode(null)} className="btn-outline px-4 py-2 text-xs">
+                  Back
+                </button>
+                <button type="button" disabled={busy || !photo} onClick={() => act('collected', weight ? { actual_weight: weight } : {}, photo, 'Bin emptied. Thank you.')} className="btn-primary px-5 py-2 text-xs disabled:opacity-50">
+                  {busy ? 'Saving…' : 'Save as emptied'}
+                </button>
+              </div>
+            </div>
+          )}
+          {mode === 'skip' && (
+            <div className="space-y-2 rounded-xl bg-white/80 p-3 ring-1 ring-ink/10">
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={255} placeholder="Why was it not emptied? (e.g. gate locked)" aria-label="Reason" className={inputClass()} />
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setMode(null)} className="btn-outline px-4 py-2 text-xs">
+                  Back
+                </button>
+                <button type="button" disabled={busy || !reason.trim()} onClick={() => act('skip', { reason }, null, 'Saved. Staff will plan it again.')} className="rounded-full bg-red-700 px-5 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                  Not emptied
+                </button>
+              </div>
+            </div>
+          )}
+          {errors.length > 0 && <FormError message={errors.join(' ')} />}
+        </div>
+      )}
+    </article>
+  )
+}
+
 /** The next stop, big: address, instructions, waste, Navigate and the stop buttons. */
-function StopCard({ route, stop, next, onDone }) {
+function PickupStopCard({ route, stop, next, onDone }) {
   const toast = useToast()
   const [mode, setMode] = useState(null) // collected | partial | skip
   const [reason, setReason] = useState('')
@@ -440,7 +552,7 @@ export default function CollectorRouteDetail() {
                   <p className="text-sm font-semibold text-forest">These stops are not done. Give a reason for each to finish (residents are told).</p>
                   {openStops.map((s) => (
                     <label key={s.id} className="block text-xs font-semibold text-ink/70">
-                      Stop {s.position} · {s.pickup?.request_code}
+                      Stop {s.position} · {s.stop_type === 'bin' ? `bin ${s.bin?.bin_code}` : s.pickup?.request_code}
                       <input value={reasons[s.id] ?? ''} onChange={(e) => setReasons((r) => ({ ...r, [s.id]: e.target.value }))} maxLength={255} placeholder="Reason" className={`${inputClass()} mt-1`} />
                     </label>
                   ))}

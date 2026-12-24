@@ -42,3 +42,14 @@ Schedule::command('ecocycle:create-bin-inspections')
     ->timezone(config('ecocycle.collection.timezone'))
     ->withoutOverlapping()
     ->onOneServer();
+
+// STEP 16: smart bin alerts. Missed alerts, "no recent update" and overflow reminders every 15
+// minutes (safe to run twice); the summary email of open alerts every morning.
+Schedule::command('ecocycle:check-bin-alerts')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping();
+Schedule::command('ecocycle:send-bin-alert-summary')
+    ->dailyAt(config('ecocycle.bin_alerts.summary_time'))
+    ->timezone(config('ecocycle.collection.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();

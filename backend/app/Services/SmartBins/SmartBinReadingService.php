@@ -15,6 +15,7 @@ use App\Models\SmartBinOverflowEvent;
 use App\Models\SmartBinProblemReport;
 use App\Models\SmartBinReading;
 use App\Models\User;
+use App\Services\SmartBins\Alerts\BinTaskService;
 use App\Services\SmartBins\Estimation\FillEstimateService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -101,6 +102,8 @@ class SmartBinReadingService
             $opened = $applied || $source === BinReadingSource::Emptied ? $this->followLevel($bin, $by, $level, $source, $at) : null;
             if ($source === BinReadingSource::Emptied) {
                 $this->closeFillReports($bin, $by);
+                // STEP 16: a collection task that has not started is no longer needed.
+                app(BinTaskService::class)->binEmptied($bin);
             }
             // STEP 15: the estimate follows every reading (it never writes one).
             app(FillEstimateService::class)->refreshBin($bin, $reading);

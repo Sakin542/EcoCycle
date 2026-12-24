@@ -53,6 +53,7 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 12. **Routes group existing pickups (STEP 13).** `collection_route_stops` point at `collection_requests` and, once assigned, their `collections` run; a route never creates runs itself. `active_request_id` (UNIQUE, NULL once the route ends) keeps a pickup on one active route at most. `route_live_positions` keeps only the latest position per route (no history, not audited). See [collection-route-management.md](collection-route-management.md).
 13. **Smart bins are filled in by people (STEP 14).** Every reading is kept (append-only) with who, when and its source; a late reading stays in history only; the bin row is locked while a reading is written. "Only one" rules use UNIQUE keys that are NULL when closed: `open_bin_id` (one open overflow per bin), `active_bin_id` (one maintenance job in progress), `open_key` (one open report per bin and problem). A bin has its own location; `address_id` is not used. See [smart-bin-management.md](smart-bin-management.md).
 14. **Estimates are not readings (STEP 15).** Residents' reports join the STEP 14 problem reports (one group per open problem, one row per resident in `smart_bin_problem_reporters`, UNIQUE per resident) and never set a level. Fill estimates live in `smart_bin_fill_estimates` (one row per bin, never in `smart_bin_readings`) and are compared with the next real reading in `smart_bin_estimate_checks`. "No recent update" is worked out from `last_reading_at`, not stored. A reading's `client_key` (UNIQUE) makes retries safe. Inspections: one schedule per bin, `UNIQUE (schedule_id, due_on)` and UNIQUE `open_schedule_id` (one due at a time). See [bin-monitoring.md](bin-monitoring.md).
+15. **Bin alerts and emptying jobs are their own tables (STEP 16).** `smart_bin_alerts` keeps one unresolved alert per bin and type (UNIQUE `open_key`) and one level alert per bin (UNIQUE `level_key`); every message is a `smart_bin_alert_deliveries` row with UNIQUE (user, dedupe key, channel), so it is sent once. Emptying jobs are `smart_bin_collection_tasks`, not `collection_requests` (those belong to residents, need an address and a slot booking); UNIQUE `active_bin_id` keeps one active task per bin. Route stops can be `bin` stops (`smart_bin_id`, `bin_task_id`, UNIQUE `active_bin_task_id`). See [smart-bin-alerts.md](smart-bin-alerts.md).
 
 ## Status values
 
@@ -81,6 +82,9 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 | `smart_bin_problem_reports.type` / `status` | BinProblemType / BinProblemStatus | damaged, blocked, lid_broken, overflowing, other, full (STEP 15) / open, in_progress, resolved, rejected |
 | `smart_bin_problem_reports.source` / `review_result` | BinProblemSource / BinReportReview | staff, resident / confirmed, rejected (NULL = not checked yet) |
 | `smart_bin_fill_estimates.state` / `confidence` | FillEstimateState / EstimateConfidence | estimated, not_enough_data, not_applicable / low, medium, high |
+| `smart_bin_alerts.type` / `severity` / `status` | BinAlertType / AlertSeverity / BinAlertStatus | almost_full, full, overflow, no_recent_update, damaged / info, warning, critical / open, acknowledged, resolved |
+| `smart_bin_collection_tasks.status` / `priority` | BinTaskStatus / BinTaskPriority | pending, approved, planned, in_progress, completed, failed, cancelled / normal, high, urgent |
+| `collection_route_stops.stop_type` | RouteStopType | pickup, bin (STEP 16) |
 | `smart_bin_inspections.status` / `result` | InspectionStatus / InspectionResult | due, completed, skipped (overdue = due after its date) / good, needs_cleaning, needs_repair |
 | `smart_bin_maintenance_records.type` / `status` | BinMaintenanceType / MaintenanceStatus | cleaning, repair, relocation, replacement, inspection, other / scheduled, in_progress, completed, cancelled |
 | `recycling_transactions.processing_status` | ProcessingStatus | received, sorting, processing, completed, rejected |
@@ -790,6 +794,87 @@ Indexes: unique (smart_bin_id), (active,next_due_on)
 | `created_at` / `updated_at` | timestamp | yes |  |  |
 
 Indexes: unique (schedule_id,due_on), unique (open_schedule_id), (status,due_on), (smart_bin_id,status)
+
+#### `smart_bin_alerts` (STEP 16)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `type` | varchar(20) | no |  | almost_full, full, overflow, no_recent_update, damaged |
+| `severity` | varchar(10) | no |  | info, warning, critical |
+| `status` | varchar(15) | no | `open` | open, acknowledged, resolved |
+| `title` / `details` | varchar(160) / text | no / yes |  |  |
+| `source_type` / `source_id` | varchar(40) / bigint unsigned | yes |  | overflow_event, problem_report, reading |
+| `open_key` | varchar(40) | yes |  | unique; "bin:type" while unresolved |
+| `level_key` | bigint unsigned | yes |  | unique; = bin while an unresolved level alert |
+| `level_at_open` | tinyint unsigned | yes |  |  |
+| `opened_at` | datetime | no |  |  |
+| `acknowledged_by` / `acknowledged_at` | bigint unsigned / datetime | yes |  | FK → `users` (on delete set null) |
+| `resolved_at` / `resolved_by` | datetime / bigint unsigned | yes |  | FK → `users`; NULL = automatic |
+| `resolution_note` | varchar(255) | yes |  |  |
+| `suppressed` | boolean | no | `false` | resolved by hand while the cause existed |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (open_key), unique (level_key), (status,severity), (smart_bin_id,type,status), (type,status), (opened_at)
+
+#### `smart_bin_alert_deliveries` (STEP 16)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
+| `alert_id` | bigint unsigned | yes |  | FK → `smart_bin_alerts` (on delete cascade) |
+| `kind` | varchar(30) | no |  | opened, reminder, burst, summary, collector, resident |
+| `channel` | varchar(10) | no |  | in_app, email |
+| `dedupe_key` | varchar(120) | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+
+Indexes: unique (user_id,dedupe_key,channel), (alert_id,kind)
+
+#### `smart_bin_alert_preferences` (STEP 16)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
+| `alert_type` | varchar(20) | no |  |  |
+| `in_app` / `email` | boolean | no |  | overflow in_app is always on |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (user_id,alert_type)
+
+#### `smart_bin_collection_tasks` (STEP 16)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `task_code` | varchar(30) | no |  | unique |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `alert_id` | bigint unsigned | yes |  | FK → `smart_bin_alerts` (on delete set null) |
+| `active_bin_id` | bigint unsigned | yes |  | unique; = bin while active |
+| `reason` | varchar(255) | no |  |  |
+| `priority` | varchar(10) | no |  | normal, high, urgent |
+| `status` | varchar(15) | no | `pending` | pending, approved, planned, in_progress, completed, failed, cancelled |
+| `created_automatically` | boolean | no | `false` |  |
+| `due_at` | datetime | no |  |  |
+| `planned_date` / `pickup_time_slot_id` | date / bigint unsigned | yes |  | FK → `pickup_time_slots` (on delete set null) |
+| `collector_id` / `vehicle_id` | bigint unsigned | yes |  | FK → `collectors` / `vehicles` (on delete set null) |
+| `route_stop_id` | bigint unsigned | yes |  | the stop while on a route |
+| `level_before` | tinyint unsigned | yes |  |  |
+| `estimated_load_kg` | decimal(8,2) | yes |  | estimate |
+| `started_at` / `completed_at` / `failed_at` / `cancelled_at` | datetime | yes |  |  |
+| `collected_weight` | decimal(8,2) | yes |  | kg |
+| `proof_photo_path` | varchar(255) | yes |  | private disk |
+| `reading_id` | bigint unsigned | yes |  | FK → `smart_bin_readings` (on delete set null) |
+| `failure_reason` / `cancellation_reason` | varchar(255) | yes |  |  |
+| `notes` | text | yes |  |  |
+| `approved_by` / `approved_at` / `created_by` | | yes |  | FK → `users` (on delete set null) |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (task_code), unique (active_bin_id), (status,due_at), (collector_id,status), (vehicle_id,planned_date), (planned_date)
+
+`collection_route_stops` (STEP 16): `smart_bin_id` (FK → `smart_bins`, set null), `bin_task_id` (FK → `smart_bin_collection_tasks`, set null), `active_bin_task_id` (unique while the route is active).
 
 #### `smart_bin_maintenance_records` (STEP 14)
 

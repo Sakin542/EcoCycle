@@ -433,7 +433,8 @@ class SmartBinTest extends TestCase
         Event::assertDispatchedTimes(SmartBinChanged::class, 1);
 
         $this->as($this->admin)->postJson("/api/v1/admin/smart-bins/{$bin->id}/problem-reports", ['type' => 'damaged'])->assertCreated();
-        Event::assertDispatched(SmartBinChanged::class, fn (SmartBinChanged $e) => $e->parts === ['problem']);
+        // STEP 16: the damaged alert it opens goes out in the same message.
+        Event::assertDispatched(SmartBinChanged::class, fn (SmartBinChanged $e) => in_array('problem', $e->parts, true) && in_array('alert', $e->parts, true));
     }
 
     public function test_only_staff_and_collectors_can_join_the_live_channel(): void

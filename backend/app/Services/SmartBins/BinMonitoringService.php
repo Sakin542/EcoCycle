@@ -44,13 +44,13 @@ class BinMonitoringService
         $now ??= now();
         $today = $now->copy()->setTimezone(config('ecocycle.collection.timezone'))->startOfDay();
         $bins = $this->bins->filtered(array_intersect_key($f, ['area' => 1, 'bin_type' => 1, 'waste_category_id' => 1]))
-            ->with(['category', 'openOverflow', 'openProblems', 'fillEstimate', 'dueInspections'])
+            ->with(['category', 'openOverflow', 'openProblems', 'fillEstimate', 'dueInspections', 'openAlerts'])
             ->orderBy('bin_code')->limit(5000)->get();
 
         $summary = [
             'total' => $bins->count(), 'overflowing' => 0, 'full' => 0, 'almost_full' => 0,
             'no_recent_update' => 0, 'never_updated' => 0, 'waiting_reports' => 0,
-            'inspections_due' => 0, 'inspections_overdue' => 0, 'expected_full_24h' => 0,
+            'inspections_due' => 0, 'inspections_overdue' => 0, 'expected_full_24h' => 0, 'open_alerts' => 0,
         ];
         $attention = [];
         $points = [];
@@ -66,6 +66,7 @@ class BinMonitoringService
                 $summary['expected_full_24h'] += $row['expected_full'] ? 1 : 0;
             }
             $summary['waiting_reports'] += $row['waiting'];
+            $summary['open_alerts'] += $bin->openAlerts->count();
             $summary['inspections_due'] += $row['due'];
             $summary['inspections_overdue'] += $row['overdue'];
             if ($row['reasons']) {
@@ -178,6 +179,10 @@ class BinMonitoringService
             'latitude' => (float) $bin->latitude,
             'longitude' => (float) $bin->longitude,
             'estimate' => $estimate,
+            // STEP 16: unresolved alerts, most severe first.
+            'alerts' => $bin->openAlerts->sortByDesc(fn ($a) => $a->severity->rank())->values()->map(fn ($a) => [
+                'id' => $a->id, 'type' => $a->type->value, 'type_label' => $a->type->label(), 'severity' => $a->severity->value, 'title' => $a->title, 'status' => $a->status->value,
+            ])->all(),
         ];
 
         return [

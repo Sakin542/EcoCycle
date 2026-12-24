@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Enums\AddressType;
+use App\Enums\BinAlertStatus;
+use App\Enums\BinAlertType;
 use App\Enums\BinMaintenanceType;
 use App\Enums\BinProblemSource;
 use App\Enums\BinProblemStatus;
@@ -57,6 +59,7 @@ use App\Models\RecyclingTransaction;
 use App\Models\Reward;
 use App\Models\RouteTemplate;
 use App\Models\SmartBin;
+use App\Models\SmartBinAlert;
 use App\Models\SmartBinInspection;
 use App\Models\SmartBinInspectionSchedule;
 use App\Models\SmartBinMaintenanceRecord;
@@ -76,6 +79,8 @@ use App\Models\WasteTransaction;
 use App\Services\CollectionAgentService;
 use App\Services\RewardService;
 use App\Services\Routing\RouteTimingService;
+use App\Services\SmartBins\Alerts\BinAlertNotifier;
+use App\Services\SmartBins\Alerts\BinAlertService;
 use App\Services\SmartBins\Estimation\FillEstimateService;
 use App\Services\SmartBins\SmartBinReadingService;
 use App\Services\VehicleLogService;
@@ -118,7 +123,9 @@ class DevelopmentDataSeeder extends Seeder
 
         $categories = WasteCategory::pluck('id', 'slug');
 
-        Model::unguarded(fn () => DB::transaction(function () use ($users, $categories) {
+        // STEP 16: seeding opens sample alerts and tasks, but never sends notifications or emails
+        // (this seeder runs on every container start).
+        BinAlertNotifier::quietly(fn () => Model::unguarded(fn () => DB::transaction(function () use ($users, $categories) {
             $addresses = $this->addresses($users);
             $collectors = $this->collectorsAndVehicles($users);
             $this->vehicleRecords($users['admin@ecocycle.test']);
@@ -129,7 +136,8 @@ class DevelopmentDataSeeder extends Seeder
             $this->routes($users, $collectors, $centers, $categories);
             $this->community($users);
             $this->reportsAndComplaints($users, $categories);
-        }));
+        })));
+        BinAlertNotifier::quietly(fn () => Model::unguarded(fn () => $this->binAlerts($categories, $users)));
 
         $this->command?->info('Development data ready.');
     }
@@ -521,6 +529,31 @@ class DevelopmentDataSeeder extends Seeder
 
         // Estimates for every bin (they are never readings).
         app(FillEstimateService::class)->refreshAll();
+    }
+
+    /**
+     * STEP 16 samples: one alert of each type and two automatic collection tasks, from the real
+     * state of the sample bins (BIN-0015 is full at 96 %). Run quietly: nothing is sent. The
+     * sample overflow is acknowledged so it never sends reminders.
+     */
+    private function binAlerts($categories, $users): void
+    {
+        $admin = $users['admin@ecocycle.test'];
+        $bin = SmartBin::withTrashed()->firstOrCreate(['bin_code' => 'BIN-0015'], [
+            'waste_category_id' => $categories['general-waste'] ?? null, 'latitude' => 23.7502, 'longitude' => 90.3744, 'capacity' => 660,
+            'status' => SmartBinStatus::Active, 'current_fill_percentage' => 0, 'name' => 'Road 2 corner bin', 'bin_type' => BinType::Street,
+            'division' => 'Dhaka', 'district' => 'Dhaka', 'area' => 'Dhanmondi', 'location_note' => 'Road 2 and Mirpur Road corner',
+            'installed_at' => today()->subMonths(5)->toDateString(), 'created_by' => $admin->id,
+        ]);
+        if (! $bin->trashed() && $bin->status->inService() && ! $bin->readings()->exists()) {
+            app(SmartBinReadingService::class)->record($bin, $users['agent@ecocycle.test'], 96, now()->subHour(), 'Sample: full before the evening round.');
+        }
+
+        app(BinAlertService::class)->evaluateAll();
+
+        $overflow = SmartBinAlert::query()->where('type', BinAlertType::Overflow->value)->where('status', BinAlertStatus::Open->value)
+            ->whereHas('smartBin', fn ($q) => $q->where('bin_code', 'BIN-0004'))->first();
+        $overflow?->forceFill(['status' => BinAlertStatus::Acknowledged, 'acknowledged_by' => $admin->id, 'acknowledged_at' => now()])->save();
     }
 
     /** A small grey JPEG on the private disk for the sample resident reports (made once). */

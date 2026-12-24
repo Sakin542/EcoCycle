@@ -177,6 +177,9 @@ export function getBangladeshLocations() {
 export const reverseGeocode = (lat, lng) =>
   request('GET', `/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`)
 
+/** A map point for a typed address (server-side OpenStreetMap search, Bangladesh only). */
+export const geocodeSearch = (fields) => request('GET', `/geocode/search${query(fields)}`)
+
 // --- Waste catalogue (STEP 07) ----------------------------------------------
 
 const query = (params = {}) => {
@@ -631,6 +634,30 @@ export const adminUpdateInspectionSchedule = (id, fields) => request('PATCH', `/
 export const adminBinInspections = (params) => request('GET', `/admin/bin-inspections${query(params)}`, undefined, { withMeta: true })
 export const adminSkipInspection = (id, reason) => request('POST', `/admin/bin-inspections/${id}/skip`, { reason })
 export const adminScheduleInspectionCleaning = (id, fields) => request('POST', `/admin/bin-inspections/${id}/cleaning`, fields)
+
+// --- Smart bin alerts and bin collection tasks (STEP 16) ----------------------------
+
+// Staff (needs smart-bins.manage).
+export const binAlerts = (params) => request('GET', `/admin/smart-bin-alerts${query(params)}`, undefined, { withMeta: true })
+export const binAlertSummary = () => request('GET', '/admin/smart-bin-alerts/summary')
+export const acknowledgeBinAlert = (id) => request('PATCH', `/admin/smart-bin-alerts/${id}/acknowledge`)
+export const acknowledgeBinAlerts = (ids) => request('POST', '/admin/smart-bin-alerts/acknowledge', { alert_ids: ids })
+export const resolveBinAlert = (id, note) => request('PATCH', `/admin/smart-bin-alerts/${id}/resolve`, { resolution_note: note || null })
+export const binAlertPreferences = () => request('GET', '/admin/smart-bin-alerts/preferences')
+export const saveBinAlertPreferences = (preferences) => request('PUT', '/admin/smart-bin-alerts/preferences', { preferences })
+export const adminBinTasks = (params) => request('GET', `/admin/bin-collection-tasks${query(params)}`, undefined, { withMeta: true })
+export const adminBinTaskOptions = (params) => request('GET', `/admin/bin-collection-tasks/options${query(params)}`)
+export const adminCreateBinTask = (fields) => request('POST', '/admin/bin-collection-tasks', fields)
+export const adminApproveBinTask = (id) => request('PATCH', `/admin/bin-collection-tasks/${id}/approve`)
+export const adminAssignBinTask = (id, fields) => request('PATCH', `/admin/bin-collection-tasks/${id}/assign`, fields)
+export const adminBinTaskToRoute = (id, routeId) => request('POST', `/admin/bin-collection-tasks/${id}/route`, { route_id: routeId })
+export const adminCancelBinTask = (id, reason) => request('PATCH', `/admin/bin-collection-tasks/${id}/cancel`, { reason })
+
+// Collectors (needs smart-bins.update-level): only their own tasks.
+export const myBinTasks = (params) => request('GET', `/collector/bin-tasks${query(params)}`)
+export const startBinTask = (id) => request('POST', `/collector/bin-tasks/${id}/start`)
+export const completeBinTask = (id, fields, photo) => withFiles('POST', `/collector/bin-tasks/${id}/complete`, fields, { photo })
+export const failBinTask = (id, reason) => request('POST', `/collector/bin-tasks/${id}/fail`, { reason })
 
 function withFilesMeta(method, path, fields, files = {}) {
   const attached = Object.entries(files).filter(([, f]) => f)

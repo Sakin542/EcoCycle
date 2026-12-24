@@ -122,6 +122,7 @@ then fetch again through the API, so every permission and privacy rule still app
 | `smart-bins` | `smart-bins.manage` or `smart-bins.update-level` | `smart-bin.changed` (small snapshot) | Smart bins (admin and collector), bin monitoring dashboard, quick update, report checks, inspections (STEP 15) |
 | `live.bin-reports` | `smart-bins.manage` | `record.changed` | Resident bin reports (STEP 15) |
 | `live.public-bins` | `smart-bins.report` | `record.changed` (no level) | Residents' bin map (STEP 15) |
+| `smart-bins` (parts `alert`, `task`) | `smart-bins.manage` or `smart-bins.update-level` | `smart-bin.changed` | Bin alerts, bin tasks, the sidebar alert count, bin stops, collectors' bin tasks (STEP 16) |
 | `vehicles` | `vehicles.view` | `vehicle.changed` | Vehicles |
 | `users.{id}` | that user | `record.changed` for their own pickups, reports, bin reports (STEP 15) and assigned cleanups; `route.changed` for a collector's own route; `pickup.tracking` for a resident's tracking card | Residents' and collectors' own pages |
 

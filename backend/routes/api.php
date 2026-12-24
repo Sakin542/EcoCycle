@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\API\ActivityController;
 use App\Http\Controllers\API\AddressController;
+use App\Http\Controllers\API\Admin\BinAlertController;
 use App\Http\Controllers\API\Admin\BinMonitoringController;
+use App\Http\Controllers\API\Admin\BinTaskController;
 use App\Http\Controllers\API\Admin\CleanupAssignmentController as AdminCleanupAssignmentController;
 use App\Http\Controllers\API\Admin\CleanupCompletionController;
 use App\Http\Controllers\API\Admin\CollectionAssignmentController;
@@ -28,6 +30,7 @@ use App\Http\Controllers\API\CleanupEvidenceController;
 use App\Http\Controllers\API\CollectionHistoryController;
 use App\Http\Controllers\API\CollectionRequestController;
 use App\Http\Controllers\API\CollectionTrackingController;
+use App\Http\Controllers\API\CollectorBinTaskController;
 use App\Http\Controllers\API\CollectorBinWorkController;
 use App\Http\Controllers\API\CollectorCollectionController;
 use App\Http\Controllers\API\CollectorProfileController;
@@ -153,6 +156,7 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::apiResource('addresses', AddressController::class);
         Route::patch('/addresses/{address}/default', [AddressController::class, 'setDefault'])->name('addresses.default');
         Route::get('/geocode/reverse', [LocationController::class, 'reverse'])->middleware('throttle:geocode')->name('geocode.reverse');
+        Route::get('/geocode/search', [LocationController::class, 'search'])->middleware('throttle:geocode')->name('geocode.search');
 
         // Administration: Admin, Super Admin
         Route::get('/roles', [RoleController::class, 'index'])->middleware('permission:roles.assign')->name('roles.index');
@@ -523,6 +527,33 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::post('/bin-inspections/{inspection}/complete', [BinMonitoringController::class, 'completeInspection'])->whereNumber('inspection')->name('bin-inspections.complete');
             Route::post('/bin-inspections/{inspection}/skip', [BinMonitoringController::class, 'skipInspection'])->whereNumber('inspection')->name('bin-inspections.skip');
             Route::post('/bin-inspections/{inspection}/cleaning', [BinMonitoringController::class, 'scheduleCleaning'])->whereNumber('inspection')->name('bin-inspections.cleaning');
+        });
+
+        // --- Smart bin alerts and bin collection tasks (STEP 16) -------------------------
+        Route::prefix('admin')->name('admin.')->middleware('permission:smart-bins.manage')->group(function () {
+            Route::get('/smart-bin-alerts', [BinAlertController::class, 'index'])->name('smart-bin-alerts.index');
+            Route::get('/smart-bin-alerts/summary', [BinAlertController::class, 'summary'])->name('smart-bin-alerts.summary');
+            Route::get('/smart-bin-alerts/preferences', [BinAlertController::class, 'preferences'])->name('smart-bin-alerts.preferences');
+            Route::put('/smart-bin-alerts/preferences', [BinAlertController::class, 'savePreferences'])->name('smart-bin-alerts.preferences.save');
+            Route::post('/smart-bin-alerts/acknowledge', [BinAlertController::class, 'acknowledgeMany'])->name('smart-bin-alerts.acknowledge-many');
+            Route::patch('/smart-bin-alerts/{alert}/acknowledge', [BinAlertController::class, 'acknowledge'])->whereNumber('alert')->name('smart-bin-alerts.acknowledge');
+            Route::patch('/smart-bin-alerts/{alert}/resolve', [BinAlertController::class, 'resolve'])->whereNumber('alert')->name('smart-bin-alerts.resolve');
+
+            Route::get('/bin-collection-tasks', [BinTaskController::class, 'index'])->name('bin-collection-tasks.index');
+            Route::get('/bin-collection-tasks/options', [BinTaskController::class, 'options'])->name('bin-collection-tasks.options');
+            Route::post('/bin-collection-tasks', [BinTaskController::class, 'store'])->name('bin-collection-tasks.store');
+            Route::get('/bin-collection-tasks/{task}', [BinTaskController::class, 'show'])->whereNumber('task')->name('bin-collection-tasks.show');
+            Route::patch('/bin-collection-tasks/{task}/approve', [BinTaskController::class, 'approve'])->whereNumber('task')->name('bin-collection-tasks.approve');
+            Route::patch('/bin-collection-tasks/{task}/assign', [BinTaskController::class, 'assign'])->whereNumber('task')->name('bin-collection-tasks.assign');
+            Route::post('/bin-collection-tasks/{task}/route', [BinTaskController::class, 'addToRoute'])->whereNumber('task')->name('bin-collection-tasks.route');
+            Route::patch('/bin-collection-tasks/{task}/cancel', [BinTaskController::class, 'cancel'])->whereNumber('task')->name('bin-collection-tasks.cancel');
+        });
+        // Collectors: only their own bin tasks.
+        Route::prefix('collector/bin-tasks')->name('collector.bin-tasks.')->middleware('permission:smart-bins.update-level')->group(function () {
+            Route::get('/', [CollectorBinTaskController::class, 'index'])->name('index');
+            Route::post('/{task}/start', [CollectorBinTaskController::class, 'start'])->whereNumber('task')->name('start');
+            Route::post('/{task}/complete', [CollectorBinTaskController::class, 'complete'])->whereNumber('task')->middleware('throttle:smart-bin-uploads')->name('complete');
+            Route::post('/{task}/fail', [CollectorBinTaskController::class, 'fail'])->whereNumber('task')->name('fail');
         });
 
         // Residents: public bins near them and their own "bin is full" reports.
