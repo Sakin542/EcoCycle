@@ -254,6 +254,23 @@ return [
         ],
     ],
 
+    // STEP 17: recycling center management.
+    'recycling_centers' => [
+        'timezone' => 'Asia/Dhaka',
+        // These waste categories need an admin before a center shows them as accepted.
+        'approval_category_slugs' => ['hazardous', 'e-waste', 'medical'],
+        // A manager's change to these fields of a verified center waits for an admin.
+        'approval_fields' => ['name', 'registration_number', 'license_number', 'license_expires_on', 'division', 'district', 'upazila', 'area', 'street_address', 'latitude', 'longitude'],
+        'license_warning_days' => 30,
+        'capacity_warning_percent' => 80,
+        'search_radius_km' => 25,
+        'max_search_radius_km' => 100,
+        'max_photo_kb' => 5120,
+        'max_license_kb' => 10240,
+        'review_max_chars' => 1000,
+        'reply_max_chars' => 1000,
+    ],
+
     // STEP 16: smart bin alerts and bin collection tasks. Level limits are the smart_bins ones
     // above (almost_full, full, overflowing): they are not repeated here.
     'bin_alerts' => [

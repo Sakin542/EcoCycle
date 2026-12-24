@@ -79,6 +79,14 @@ erDiagram
     collection_route_stops |o--o| smart_bin_collection_tasks : "bin stop"
     users |o--o{ smart_bin_readings : records
     recycling_centers ||--o{ recycling_transactions : "receives"
+    recycling_centers ||--o{ recycling_center_materials : "accepts"
+    recycling_centers ||--o{ recycling_center_hours : "opens"
+    recycling_centers ||--o{ recycling_center_special_hours : "special dates"
+    recycling_centers ||--o{ recycling_center_reviews : "reviewed in"
+    users ||--o{ recycling_center_reviews : "writes"
+    recycling_center_reviews ||--o{ recycling_center_review_reports : "reported in"
+    recycling_transactions ||--o{ recycling_processing_logs : "history"
+    waste_categories ||--o{ recycling_center_materials : "accepted as"
     waste_banks ||--o{ waste_bank_transactions : "ledger"
     rewards |o--o| reward_redemptions : "pays for"
 
@@ -173,15 +181,26 @@ erDiagram
     }
     recycling_centers {
         bigint id PK
+        string center_code UK
         string registration_number UK
         bigint manager_id FK
+        string verification_status
+        string operating_status
     }
     recycling_transactions {
         bigint id PK
         bigint recycling_center_id FK
-        bigint collection_id FK
+        bigint collection_id FK "unique"
+        string source
         decimal received_weight
         decimal recycled_weight
+    }
+    recycling_center_reviews {
+        bigint id PK
+        bigint recycling_center_id FK
+        bigint user_id FK
+        tinyint rating
+        string status
     }
     waste_banks {
         bigint id PK
@@ -266,8 +285,10 @@ erDiagram
 | **SmartBinProblemReport** (STEP 15) | `reporters()` · `reviewer()` · `confirmedReading()` · `awaitingReview()` · `reviewLabel()` |
 | **SmartBinProblemReporter** / **SmartBinFillEstimate** / **SmartBinEstimateCheck** / **SmartBinInspectionSchedule** / **SmartBinInspection** (STEP 15) | `smartBin()` · `problem()` / `user()` · `reading()` · `collector()` / `inspections()` · `schedule()` · `inspector()` · `problemReport()` · `maintenanceRecord()` |
 | **SmartBinOverflowEvent** / **SmartBinMaintenanceRecord** / **SmartBinProblemReport** (STEP 14) | `smartBin()` · people (`reporter()`, `resolver()`, `assignee()`, `creator()`) · `problemReport()` / `maintenance()` |
-| **RecyclingCenter** | `address()` · `manager()` (User) · `recyclingTransactions()` |
-| **RecyclingTransaction** | `recyclingCenter()` · `collection()` · `category()` |
+| **RecyclingCenter** | `address()` (legacy link, never shown) · `manager()` (User) · `verifier()` · `recyclingTransactions()` · `materials()` · `hours()` · `specialHours()` · `reviews()` · `publishedReviews()` (STEP 17) |
+| **RecyclingTransaction** | `recyclingCenter()` · `collection()` · `category()` · `logs()` (RecyclingProcessingLog, append-only) · `receiver()` (User) |
+| **RecyclingCenterReview** | `center()` · `user()` · `replier()` · `reports()` (RecyclingCenterReviewReport) |
+| **RecyclingCenterMaterial** | `center()` · `category()` · `item()` (null = the whole category) |
 | **WasteBank** | `user()` · `transactions()` (newest first) |
 | **WasteBankTransaction** | `wasteBank()` · `collection()` |
 | **Reward** | `user()` · `collection()` · `redemption()` hasOne |
@@ -297,7 +318,7 @@ Every unmarked relationship is `belongsTo` on the side holding the foreign key a
 | SmartBinAlert (STEP 16) | `unresolved()`, `openKey(bin, type)` · `smartBin()` · `acknowledger()` · `resolver()` |
 | SmartBinCollectionTask (STEP 16) | `smartBin()` · `alert()` · `collector()` · `vehicle()` · `timeSlot()` · `routeStop()` · `creator()` · `approver()` |
 | CollectionRouteStop (STEP 16) | `smartBin()` · `binTask()` · `isBin()` |
-| RecyclingCenter / Organization | `active()` |
+| RecyclingCenter / Organization | `active()`; RecyclingCenter also `publicVisible()` (active + verified) and `isPublic()` |
 | RecyclingTransaction | `between($from, $to)`, `recoveryRate()` |
 | Reward | `approved()`, `credits()`, `debits()` |
 | Notification | `unread()`, `markAsRead()`, `isRead()` |

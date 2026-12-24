@@ -118,6 +118,11 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute((int) config('ecocycle.smart_bins.update_rate_per_minute'))->by('sbu-min|'.($request->user()?->id ?: $request->ip())),
             Limit::perHour(600)->by('sbu-hour|'.($request->user()?->id ?: $request->ip())),
         ]);
+        // STEP 17: reviews (create, edit, delete) per person.
+        RateLimiter::for('center-reviews', fn (Request $request) => [
+            Limit::perMinute(5)->by('rcr-min|'.($request->user()?->id ?: $request->ip())),
+            Limit::perDay(30)->by('rcr-day|'.($request->user()?->id ?: $request->ip())),
+        ]);
         // STEP 15: residents' bin reports (the daily limit is checked in BinReportService).
         RateLimiter::for('bin-reports', fn (Request $request) => [
             Limit::perMinute(5)->by('sbr-min|'.($request->user()?->id ?: $request->ip())),

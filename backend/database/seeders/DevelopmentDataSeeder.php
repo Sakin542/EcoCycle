@@ -11,6 +11,8 @@ use App\Enums\BinProblemStatus;
 use App\Enums\BinProblemType;
 use App\Enums\BinReadingSource;
 use App\Enums\BinType;
+use App\Enums\CenterOperatingStatus;
+use App\Enums\CenterVerificationStatus;
 use App\Enums\CleanupEventStatus;
 use App\Enums\CollectionRequestStatus;
 use App\Enums\CollectionStatus;
@@ -21,6 +23,7 @@ use App\Enums\InspectionResult;
 use App\Enums\InspectionStatus;
 use App\Enums\MaintenanceStatus;
 use App\Enums\MaintenanceType;
+use App\Enums\MaterialApproval;
 use App\Enums\NotificationType;
 use App\Enums\OrganizationMemberRole;
 use App\Enums\OrganizationType;
@@ -28,6 +31,8 @@ use App\Enums\OverflowCause;
 use App\Enums\ParticipantStatus;
 use App\Enums\ProcessingStatus;
 use App\Enums\RecordStatus;
+use App\Enums\RecyclingSource;
+use App\Enums\ReviewStatus;
 use App\Enums\RewardType;
 use App\Enums\RouteStatus;
 use App\Enums\RouteStopStatus;
@@ -55,6 +60,11 @@ use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\PickupTimeSlot;
 use App\Models\RecyclingCenter;
+use App\Models\RecyclingCenterHour;
+use App\Models\RecyclingCenterMaterial;
+use App\Models\RecyclingCenterReview;
+use App\Models\RecyclingCenterSpecialHour;
+use App\Models\RecyclingProcessingLog;
 use App\Models\RecyclingTransaction;
 use App\Models\Reward;
 use App\Models\RouteTemplate;
@@ -74,6 +84,7 @@ use App\Models\VehicleMaintenanceRecord;
 use App\Models\VehicleUsageLog;
 use App\Models\WasteBankTransaction;
 use App\Models\WasteCategory;
+use App\Models\WasteItem;
 use App\Models\WasteReport;
 use App\Models\WasteTransaction;
 use App\Services\CollectionAgentService;
@@ -88,6 +99,7 @@ use App\Services\WasteBankService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -129,10 +141,11 @@ class DevelopmentDataSeeder extends Seeder
             $addresses = $this->addresses($users);
             $collectors = $this->collectorsAndVehicles($users);
             $this->vehicleRecords($users['admin@ecocycle.test']);
-            $centers = $this->recyclingCenters($users['manager@ecocycle.test']);
+            $centers = $this->recyclingCenters($users['manager@ecocycle.test'], $users['admin@ecocycle.test']);
             $this->smartBins($categories, $users['admin@ecocycle.test'], $users['agent@ecocycle.test']);
             $this->binMonitoring($categories, $users);
             $this->collections($users, $addresses, $collectors, $centers, $categories);
+            $this->recyclingCenterExtras($users, $centers, $categories);
             $this->routes($users, $collectors, $centers, $categories);
             $this->community($users);
             $this->reportsAndComplaints($users, $categories);
@@ -143,7 +156,7 @@ class DevelopmentDataSeeder extends Seeder
     }
 
     /** @return array<string, Address> keyed by email */
-    private function addresses($users): array
+    private function addresses(SupportCollection $users): array
     {
         $rows = [
             // City neighbourhoods are not upazilas: they go in `area`, upazila stays empty.
@@ -165,7 +178,7 @@ class DevelopmentDataSeeder extends Seeder
     }
 
     /** @return array<int, Collector> */
-    private function collectorsAndVehicles($users): array
+    private function collectorsAndVehicles(SupportCollection $users): array
     {
         $vehicles = [];
         foreach ([
@@ -297,28 +310,178 @@ class DevelopmentDataSeeder extends Seeder
         }
     }
 
-    /** @return array<int, RecyclingCenter> */
-    private function recyclingCenters(User $manager): array
+    /**
+     * STEP 17: the sample centers keep their own location (no profile address is created or
+     * changed; an older database keeps its address_id link). firstOrCreate, so a restart never
+     * resets what an admin or the manager changed. RC-DEV-0004 is a manager's application that
+     * stays hidden until an admin verifies or rejects it.
+     *
+     * @return array<int, RecyclingCenter>
+     */
+    private function recyclingCenters(User $manager, User $admin): array
     {
+        $tz = config('ecocycle.recycling_centers.timezone');
+        $today = now($tz)->startOfDay();
         $centers = [];
         foreach ([
-            ['RC-DEV-0001', 'Tejgaon Green Recycling Centre', 'Dhaka', 'Dhaka', null, 'Tejgaon I/A', 'Plot 18, Tejgaon I/A', 23.7639, 90.3925, 10000],
-            ['RC-DEV-0002', 'Gazipur Circular Materials', 'Dhaka', 'Gazipur', 'Gazipur Sadar', 'Tongi', 'Kalmeshwar Road 4', 23.8915, 90.4023, 5000],
-            ['RC-DEV-0003', 'Chattogram Port Recyclers', 'Chattogram', 'Chattogram', null, 'Agrabad', 'Agrabad C/A, Lane 6', 22.3263, 91.8123, 8000],
-        ] as $i => [$reg, $name, $division, $district, $upazila, $area, $street, $lat, $lng, $capacity]) {
-            $address = Address::updateOrCreate(
-                ['user_id' => $manager->id, 'street_address' => $street],
-                ['address_type' => AddressType::Business, 'division' => $division, 'district' => $district, 'upazila' => $upazila, 'area' => $area, 'latitude' => $lat, 'longitude' => $lng, 'is_default' => false],
-            );
-
-            $centers[] = RecyclingCenter::updateOrCreate(['registration_number' => $reg], [
-                'name' => $name, 'address_id' => $address->id, 'manager_id' => $i === 0 ? $manager->id : null,
+            // reg, name, division, district, upazila, area, street, lat, lng, daily kg, storage kg, license expires (days), description
+            ['RC-DEV-0001', 'Tejgaon Green Recycling Centre', 'Dhaka', 'Dhaka', null, 'Tejgaon I/A', 'Plot 18, Tejgaon I/A', 23.7639, 90.3925, 10000, 2500, 300, 'Plastic, paper and metal from Dhaka pickups. Bring sorted, dry material.'],
+            ['RC-DEV-0002', 'Gazipur Circular Materials', 'Dhaka', 'Gazipur', 'Gazipur Sadar', 'Tongi', 'Kalmeshwar Road 4', 23.8915, 90.4023, 5000, 400, 180, 'Plastic, glass and paper. Small storage yard: call before large deliveries.'],
+            ['RC-DEV-0003', 'Chattogram Port Recyclers', 'Chattogram', 'Chattogram', null, 'Agrabad', 'Agrabad C/A, Lane 6', 22.3263, 91.8123, 8000, null, 20, 'Metal and e-waste. Night shift for port deliveries.'],
+        ] as $i => [$reg, $name, $division, $district, $upazila, $area, $street, $lat, $lng, $capacity, $storage, $licenseDays, $description]) {
+            $center = RecyclingCenter::withTrashed()->firstOrCreate(['registration_number' => $reg], [
+                'name' => $name, 'description' => $description, 'manager_id' => $i === 0 ? $manager->id : null,
+                'division' => $division, 'district' => $district, 'upazila' => $upazila, 'area' => $area, 'street_address' => $street,
                 'contact_person' => 'Centre Desk', 'phone' => '+880170000'.(1000 + $i), 'email' => 'centre'.($i + 1).'@ecocycle.test',
-                'latitude' => $lat, 'longitude' => $lng, 'processing_capacity' => $capacity, 'status' => RecordStatus::Active,
+                'latitude' => $lat, 'longitude' => $lng, 'processing_capacity' => $capacity, 'storage_capacity_kg' => $storage,
+                'license_number' => 'DoE-RC-'.(2400 + $i), 'license_expires_on' => $today->copy()->addDays($licenseDays)->toDateString(),
+                'status' => RecordStatus::Active, 'operating_status' => CenterOperatingStatus::Open,
+                'verification_status' => CenterVerificationStatus::Verified, 'verified_at' => now(), 'verified_by' => $admin->id,
+                'created_by' => $admin->id,
             ]);
+            $this->fillCenterGaps($center, ['center_code' => sprintf('RC-%04d', $center->id), 'storage_capacity_kg' => $storage, 'description' => $description,
+                'license_number' => 'DoE-RC-'.(2400 + $i), 'license_expires_on' => $today->copy()->addDays($licenseDays)->toDateString()]);
+            $centers[] = $center;
         }
 
+        // A manager's application waiting for an admin (hidden from residents).
+        $pending = RecyclingCenter::withTrashed()->firstOrCreate(['registration_number' => 'RC-DEV-0004'], [
+            'name' => 'Narayanganj Plastic Works', 'description' => 'New plastic recycling line (application).',
+            'manager_id' => $manager->id, 'division' => 'Dhaka', 'district' => 'Narayanganj', 'upazila' => 'Narayanganj Sadar',
+            'area' => 'Chashara', 'street_address' => 'BSCIC Road 2', 'latitude' => 23.6238, 'longitude' => 90.4996,
+            'contact_person' => 'Centre Desk', 'phone' => '+8801700001004', 'email' => 'centre4@ecocycle.test',
+            'processing_capacity' => 3000, 'storage_capacity_kg' => 1500, 'license_number' => 'DoE-RC-2410',
+            'license_expires_on' => $today->copy()->addYear()->toDateString(),
+            'status' => RecordStatus::Active, 'operating_status' => CenterOperatingStatus::Open,
+            'verification_status' => CenterVerificationStatus::Pending, 'created_by' => $manager->id,
+        ]);
+        $this->fillCenterGaps($pending, ['center_code' => sprintf('RC-%04d', $pending->id)]);
+
         return $centers;
+    }
+
+    /** Fill only empty columns (older databases); never overwrite what staff changed. */
+    private function fillCenterGaps(RecyclingCenter $center, array $values): void
+    {
+        foreach ($values as $key => $value) {
+            if ($center->{$key} === null && $value !== null) {
+                $center->{$key} = $value;
+            }
+        }
+        if ($center->isDirty()) {
+            $center->save();
+        }
+    }
+
+    /**
+     * STEP 17 sample hours, special dates, materials, records and reviews. Each part is added
+     * only to a center that has none yet (or firstOrCreate on a natural key), so restarts never
+     * duplicate or reset anything. Nothing here sends a notification.
+     *
+     * @param  array<int, RecyclingCenter>  $centers
+     */
+    private function recyclingCenterExtras(SupportCollection $users, array $centers, SupportCollection $categories): void
+    {
+        $tz = config('ecocycle.recycling_centers.timezone');
+        $today = now($tz)->startOfDay();
+        $admin = $users['admin@ecocycle.test'];
+        $manager = $users['manager@ecocycle.test'];
+        [$tejgaon, $gazipur, $port] = $centers;
+
+        // Weekly hours (ISO weekday 1 = Monday … 7 = Sunday).
+        $weekly = [
+            // Tejgaon: Saturday to Thursday 08:00–18:00, closed on Friday.
+            $tejgaon->id => array_map(fn ($d) => [$d, '08:00', '18:00'], [1, 2, 3, 4, 6, 7]),
+            // Gazipur: every day 09:00–13:00 and 14:00–17:00 (two periods, lunch break).
+            $gazipur->id => array_merge(...array_map(fn ($d) => [[$d, '09:00', '13:00'], [$d, '14:00', '17:00']], range(1, 7))),
+            // Port: night shift past midnight, Monday to Saturday 20:00–02:00.
+            $port->id => array_map(fn ($d) => [$d, '20:00', '02:00'], [1, 2, 3, 4, 5, 6]),
+        ];
+        foreach ($centers as $center) {
+            if (! RecyclingCenterHour::where('recycling_center_id', $center->id)->exists()) {
+                foreach ($weekly[$center->id] as [$day, $opens, $closes]) {
+                    RecyclingCenterHour::create(['recycling_center_id' => $center->id, 'weekday' => $day, 'opens_at' => $opens, 'closes_at' => $closes]);
+                }
+            }
+        }
+        if (! RecyclingCenterSpecialHour::where('recycling_center_id', $tejgaon->id)->exists()) {
+            RecyclingCenterSpecialHour::create(['recycling_center_id' => $tejgaon->id, 'date' => $today->copy()->addDays(7)->toDateString(),
+                'is_closed' => true, 'reason' => 'Yearly machine maintenance']);
+            RecyclingCenterSpecialHour::create(['recycling_center_id' => $tejgaon->id, 'date' => $today->copy()->addDays(10)->toDateString(),
+                'is_closed' => false, 'opens_at' => '10:00', 'closes_at' => '14:00', 'reason' => 'Short day (staff training)']);
+        }
+
+        // Materials: whole categories, one excluded item, and an e-waste row approved by an admin
+        // plus a hazardous row still waiting for one.
+        $materials = [
+            $tejgaon->id => [['plastic', MaterialApproval::Approved, 'Washed and dry'], ['paper', MaterialApproval::Approved, 'Dry, no food stains'], ['metal', MaterialApproval::Approved, null]],
+            $gazipur->id => [['plastic', MaterialApproval::Approved, null], ['glass', MaterialApproval::Approved, 'Unbroken bottles and jars'], ['paper', MaterialApproval::Approved, null]],
+            $port->id => [['metal', MaterialApproval::Approved, null], ['e-waste', MaterialApproval::Approved, 'Batteries removed'], ['hazardous', MaterialApproval::Pending, 'Sealed containers only']],
+        ];
+        foreach ($centers as $center) {
+            if (RecyclingCenterMaterial::where('recycling_center_id', $center->id)->exists()) {
+                continue;
+            }
+            foreach ($materials[$center->id] as [$slug, $approval, $note]) {
+                if (! isset($categories[$slug])) {
+                    continue;
+                }
+                $approved = $approval === MaterialApproval::Approved && in_array($slug, ['e-waste', 'hazardous'], true);
+                RecyclingCenterMaterial::create(['recycling_center_id' => $center->id, 'waste_category_id' => $categories[$slug],
+                    'waste_item_id' => null, 'item_key' => 0, 'is_excluded' => false, 'condition_note' => $note, 'active' => true,
+                    'max_kg' => $slug === 'e-waste' ? 200 : null, 'approval_status' => $approval,
+                    'approved_by' => $approved ? $admin->id : null, 'approved_at' => $approved ? now() : null]);
+            }
+            if ($center->is($tejgaon) && isset($categories['plastic'])
+                && ($item = WasteItem::where('waste_category_id', $categories['plastic'])->orderBy('id')->first())) {
+                RecyclingCenterMaterial::create(['recycling_center_id' => $center->id, 'waste_category_id' => $categories['plastic'],
+                    'waste_item_id' => $item->id, 'item_key' => $item->id, 'is_excluded' => true, 'active' => true,
+                    'condition_note' => 'Not accepted here', 'approval_status' => MaterialApproval::Approved]);
+            }
+        }
+
+        // Direct deliveries (no pickup) still in storage: Tejgaon low, Gazipur over the 80 % warning.
+        foreach ([
+            // center, supplier note, category, kg, status, hours ago
+            [$tejgaon, 'Sample: Karwan Bazar traders', 'plastic', 120, ProcessingStatus::Received, 2],
+            [$tejgaon, 'Sample: Farmgate print shop', 'paper', 80, ProcessingStatus::Sorting, 26],
+            [$gazipur, 'Sample: Tongi bottle collectors', 'glass', 330, ProcessingStatus::Processing, 30],
+        ] as [$center, $supplier, $slug, $kg, $status, $hoursAgo]) {
+            if (! isset($categories[$slug])) {
+                continue;
+            }
+            $tx = RecyclingTransaction::firstOrCreate(['recycling_center_id' => $center->id, 'supplier_note' => $supplier], [
+                'collection_id' => null, 'source' => RecyclingSource::Direct, 'waste_category_id' => $categories[$slug],
+                'received_weight' => $kg, 'processing_status' => $status, 'received_by' => $manager->id,
+                'transaction_date' => now()->subHours($hoursAgo), 'notes' => 'Sample delivery (development data).',
+            ]);
+            if ($tx->wasRecentlyCreated) {
+                $steps = [ProcessingStatus::Received, ProcessingStatus::Sorting, ProcessingStatus::Processing];
+                $old = null;
+                foreach (array_slice($steps, 0, array_search($status, $steps, true) + 1) as $step) {
+                    RecyclingProcessingLog::create(['recycling_transaction_id' => $tx->id, 'old_status' => $old?->value, 'new_status' => $step->value,
+                        'note' => $old ? null : 'Received at the gate', 'changed_by' => $manager->id]);
+                    $old = $step;
+                }
+            }
+        }
+
+        // Reviews from residents whose pickups Tejgaon received; one has the manager's reply.
+        foreach ([
+            ['resident@ecocycle.test', 5, 'Quick and tidy. The collector dropped everything off the same day.', 'Thank you! See you next pickup.'],
+            ['resident2@ecocycle.test', 4, 'Good service, the metal pickup took a little longer than planned.', null],
+        ] as [$email, $rating, $comment, $reply]) {
+            $tx = RecyclingTransaction::where('recycling_center_id', $tejgaon->id)
+                ->whereHas('collection.collectionRequest', fn ($q) => $q->where('user_id', $users[$email]->id))->first();
+            if (! $tx) {
+                continue;
+            }
+            RecyclingCenterReview::firstOrCreate(['recycling_center_id' => $tejgaon->id, 'user_id' => $users[$email]->id], [
+                'recycling_transaction_id' => $tx->id, 'collection_id' => $tx->collection_id, 'rating' => $rating, 'comment' => $comment,
+                'status' => ReviewStatus::Published, 'reply' => $reply, 'replied_by' => $reply ? $manager->id : null,
+                'replied_at' => $reply ? now() : null,
+            ]);
+        }
     }
 
     /**
@@ -327,7 +490,7 @@ class DevelopmentDataSeeder extends Seeder
      * problem report (BIN-0002). firstOrCreate everywhere: a restart never resets a bin's
      * status or level, and readings are added only to a bin that has none.
      */
-    private function smartBins($categories, User $admin, User $collector): void
+    private function smartBins(SupportCollection $categories, User $admin, User $collector): void
     {
         // code, category, lat, lng, litres, name, type, district, area, note, last level
         $bins = [
@@ -409,7 +572,7 @@ class DevelopmentDataSeeder extends Seeder
      *  BIN-0013 reported damaged by a resident · BIN-0014 a household bin (never public)
      * Inspections: BIN-0001 due today, BIN-0005 overdue, BIN-0003 done with "needs cleaning".
      */
-    private function binMonitoring($categories, $users): void
+    private function binMonitoring(SupportCollection $categories, SupportCollection $users): void
     {
         $admin = $users['admin@ecocycle.test'];
         $agent = $users['agent@ecocycle.test'];
@@ -536,7 +699,7 @@ class DevelopmentDataSeeder extends Seeder
      * state of the sample bins (BIN-0015 is full at 96 %). Run quietly: nothing is sent. The
      * sample overflow is acknowledged so it never sends reminders.
      */
-    private function binAlerts($categories, $users): void
+    private function binAlerts(SupportCollection $categories, SupportCollection $users): void
     {
         $admin = $users['admin@ecocycle.test'];
         $bin = SmartBin::withTrashed()->firstOrCreate(['bin_code' => 'BIN-0015'], [
@@ -572,7 +735,7 @@ class DevelopmentDataSeeder extends Seeder
         return $path;
     }
 
-    private function collections($users, array $addresses, array $collectors, array $centers, $categories): void
+    private function collections(SupportCollection $users, array $addresses, array $collectors, array $centers, SupportCollection $categories): void
     {
         // code, resident, status, days from today, weight kg, category, collector index
         $requests = [
@@ -634,10 +797,12 @@ class DevelopmentDataSeeder extends Seeder
             }
 
             $categoryId = $categories[$slug];
-            RecyclingTransaction::updateOrCreate(['collection_id' => $collection->id], [
-                'recycling_center_id' => $centers[0]->id, 'waste_category_id' => $categoryId,
+            // firstOrCreate (STEP 17): a restart must not reset a record the center has changed.
+            RecyclingTransaction::firstOrCreate(['collection_id' => $collection->id], [
+                'recycling_center_id' => $centers[0]->id, 'waste_category_id' => $categoryId, 'source' => RecyclingSource::Collection,
                 'received_weight' => $weight, 'recycled_weight' => round($weight * 0.92, 2), 'rejected_weight' => round($weight * 0.08, 2),
                 'processing_status' => ProcessingStatus::Completed, 'transaction_date' => $date->copy()->setTime(15, 0),
+                'completed_at' => $date->copy()->setTime(17, 0), 'loss_note' => null,
             ]);
 
             WasteTransaction::updateOrCreate(['collection_id' => $collection->id, 'user_id' => $user->id], [
@@ -662,7 +827,7 @@ class DevelopmentDataSeeder extends Seeder
      * restart never resets a route staff or the collector have changed; a new day simply gets
      * its own sample route the first time the stack starts that day.
      */
-    private function routes($users, array $collectors, array $centers, $categories): void
+    private function routes(SupportCollection $users, array $collectors, array $centers, SupportCollection $categories): void
     {
         $tz = config('ecocycle.collection.timezone');
         $today = today($tz);
@@ -732,7 +897,7 @@ class DevelopmentDataSeeder extends Seeder
         app(RouteTimingService::class)->apply($route->refresh());
     }
 
-    private function community($users): void
+    private function community(SupportCollection $users): void
     {
         $orgs = [];
         foreach ([
@@ -773,7 +938,7 @@ class DevelopmentDataSeeder extends Seeder
         }
     }
 
-    private function reportsAndComplaints($users, $categories): void
+    private function reportsAndComplaints(SupportCollection $users, SupportCollection $categories): void
     {
         $resident = $users['resident@ecocycle.test'];
 

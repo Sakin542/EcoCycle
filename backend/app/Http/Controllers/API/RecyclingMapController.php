@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\API;
 
-use App\Enums\RecordStatus;
 use App\Enums\SmartBinStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
@@ -29,16 +28,17 @@ class RecyclingMapController extends Controller
             'lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
         ]);
 
-        $centers = RecyclingCenter::query()->with('address')
-            ->where('status', RecordStatus::Active->value)
+        // STEP 17: verified, active centers only, with their own location (never the manager's address).
+        $centers = RecyclingCenter::query()->publicVisible()
             ->whereNotNull('latitude')->whereNotNull('longitude')
             ->get()
             ->map(fn (RecyclingCenter $c) => [
                 'id' => 'center-'.$c->id,
                 'type' => 'center',
                 'name' => $c->name,
-                'address' => $c->address?->formatted,
+                'address' => $c->locationText() ?: null,
                 'phone' => $c->phone,
+                'operating_status' => $c->operating_status?->value,
                 'latitude' => (float) $c->latitude,
                 'longitude' => (float) $c->longitude,
             ]);

@@ -53,14 +53,15 @@ class RoleAccessTest extends TestCase
     {
         // rewards answers 200 since it shows the user's own points; the permission gate is unchanged.
         $matrix = [
+            // STEP 17: every signed-in user sees the public center list; records stay restricted.
             'resident' => ['pickup-requests' => 501, 'rewards' => 200, 'feedback' => 501,
-                'recycling-centers' => 403, 'recycling-records' => 403],
+                'recycling-centers' => 200, 'recycling-records' => 403],
             'collection_agent' => ['pickup-requests' => 501, 'rewards' => 403, 'feedback' => 403,
-                'recycling-centers' => 403, 'recycling-records' => 403],
+                'recycling-centers' => 200, 'recycling-records' => 403],
             'recycling_center_manager' => ['pickup-requests' => 403, 'rewards' => 403, 'feedback' => 403,
-                'recycling-centers' => 501, 'recycling-records' => 501],
+                'recycling-centers' => 200, 'recycling-records' => 200],
             'admin' => ['pickup-requests' => 501, 'rewards' => 200, 'feedback' => 501,
-                'recycling-centers' => 501, 'recycling-records' => 501],
+                'recycling-centers' => 200, 'recycling-records' => 200],
         ];
 
         foreach ($matrix as $role => $expectations) {

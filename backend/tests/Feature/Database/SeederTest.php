@@ -19,6 +19,9 @@ class SeederTest extends TestCase
         'collections', 'waste_tracking', 'recycling_transactions', 'waste_transactions', 'rewards', 'waste_banks',
         'waste_bank_transactions', 'organizations', 'organization_users', 'cleanup_events', 'cleanup_event_participants',
         'waste_reports', 'complaints', 'user_notifications', 'audit_logs',
+        // STEP 17
+        'recycling_center_materials', 'recycling_center_hours', 'recycling_center_special_hours',
+        'recycling_center_reviews', 'recycling_processing_logs',
     ];
 
     /** @return array<string, int> */
@@ -50,12 +53,38 @@ class SeederTest extends TestCase
             $this->assertGreaterThan(0, $first[$table], "{$table} is empty");
         }
 
+        // STEP 17: centers have hours, materials, records and reviews; one application is pending.
+        foreach (['recycling_center_materials', 'recycling_center_hours', 'recycling_center_reviews', 'recycling_processing_logs'] as $table) {
+            $this->assertGreaterThan(0, $first[$table], "{$table} is empty");
+        }
+        $this->assertSame(1, DB::table('recycling_centers')->where('verification_status', 'pending')->count());
+        $this->assertSame(0, DB::table('recycling_centers')->whereNull('center_code')->count());
+
         // Ledgers balance: each cached waste-bank balance equals the sum of its entries.
         foreach (WasteBank::all() as $bank) {
             $sum = DB::table('waste_bank_transactions')->where('waste_bank_id', $bank->id)
                 ->selectRaw("SUM(CASE WHEN direction = 'credit' THEN amount ELSE -amount END) AS total")->value('total');
             $this->assertSame($bank->current_balance, number_format((float) $sum, 2, '.', ''));
         }
+    }
+
+    public function test_reseeding_keeps_recycling_center_changes(): void
+    {
+        $this->app['env'] = 'local';
+        config(['ecocycle.dev_seed_password' => 'TestOnlyPass123']);
+        $this->seed(DatabaseSeeder::class);
+
+        DB::table('recycling_centers')->where('registration_number', 'RC-DEV-0001')
+            ->update(['name' => 'Renamed by an admin', 'operating_status' => 'full', 'phone' => '+8801711111111']);
+        DB::table('recycling_center_hours')->where('weekday', 1)->delete();
+
+        $this->seed(DatabaseSeeder::class);
+
+        $center = DB::table('recycling_centers')->where('registration_number', 'RC-DEV-0001')->first();
+        $this->assertSame('Renamed by an admin', $center->name);
+        $this->assertSame('full', $center->operating_status);
+        $this->assertSame('+8801711111111', $center->phone);
+        $this->assertSame(0, DB::table('recycling_center_hours')->where('recycling_center_id', $center->id)->where('weekday', 1)->count());
     }
 
     public function test_sample_accounts_and_data_are_not_seeded_outside_local(): void

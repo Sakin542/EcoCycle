@@ -3,14 +3,20 @@
 namespace App\Models;
 
 use App\Enums\ProcessingStatus;
+use App\Enums\RecyclingSource;
 use App\Models\Concerns\RecordsAudit;
 use Database\Factories\RecyclingTransactionFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Waste received by a recycling centre, and how much was recycled or rejected. */
+/**
+ * Waste received by a recycling centre, and how much was recycled or rejected. STEP 17: from an
+ * EcoCycle pickup (collection_id, UNIQUE) or another source; status steps, weights and history
+ * (recycling_processing_logs) are handled by RecyclingRecordService. Never deleted.
+ */
 class RecyclingTransaction extends Model
 {
     /** @use HasFactory<RecyclingTransactionFactory> */
@@ -25,6 +31,8 @@ class RecyclingTransaction extends Model
         'rejected_weight',
         'processing_status',
         'transaction_date',
+        'supplier_note',
+        'notes',
     ];
 
     protected function casts(): array
@@ -35,6 +43,9 @@ class RecyclingTransaction extends Model
             'rejected_weight' => 'decimal:2',
             'processing_status' => ProcessingStatus::class,
             'transaction_date' => 'datetime',
+            'source' => RecyclingSource::class,
+            'completed_at' => 'datetime',
+            'corrected_at' => 'datetime',
         ];
     }
 
@@ -51,6 +62,16 @@ class RecyclingTransaction extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(WasteCategory::class, 'waste_category_id')->withTrashed();
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(RecyclingProcessingLog::class)->orderBy('id');
+    }
+
+    public function receiver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'received_by')->withTrashed();
     }
 
     /** Recycled share of what was received, 0-100. */

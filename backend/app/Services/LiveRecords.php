@@ -10,6 +10,12 @@ use App\Models\CollectionRequest;
 use App\Models\Collector;
 use App\Models\MissedPickupReport;
 use App\Models\RecurringPickupSchedule;
+use App\Models\RecyclingCenter;
+use App\Models\RecyclingCenterHour;
+use App\Models\RecyclingCenterMaterial;
+use App\Models\RecyclingCenterReview;
+use App\Models\RecyclingCenterSpecialHour;
+use App\Models\RecyclingTransaction;
 use App\Models\WasteReport;
 use App\Models\WasteReportImage;
 use App\Models\WasteReportImageAnalysis;
@@ -33,6 +39,10 @@ class LiveRecords
         'bin-reports' => [PermissionSlug::SmartBinsManage],
         // STEP 15: the residents' public bin map (only { topic, id }: no levels).
         'public-bins' => [PermissionSlug::SmartBinsReport],
+        // STEP 17: recycling centers. Staff pages; and the public list / detail for every signed-in
+        // role (profile.manage). The manager hears about their centers on users.{id}.
+        'recycling-centers' => [PermissionSlug::RecyclingCentersManage],
+        'centers' => [PermissionSlug::ProfileManage],
     ];
 
     /** @var array<string, array{topic: string, id: int, users: array<int, true>}> */
@@ -56,6 +66,35 @@ class LiveRecords
             CleanupAssignment::$on(fn (CleanupAssignment $a) => $live()->touched('cleanups', $a->id, [$a->collector_id, $a->getOriginal('collector_id')]));
             Collector::$on(fn (Collector $c) => $live()->touched('collectors', $c->id, [$c->user_id]));
         }
+        // STEP 17: recycling centers, their records, materials, hours and reviews.
+        $center = function (?int $centerId, array $users = []) use ($live) {
+            if (! $centerId) {
+                return;
+            }
+            $manager = RecyclingCenter::withTrashed()->whereKey($centerId)->value('manager_id');
+            $live()->touched('recycling-centers', $centerId, [$manager, ...$users]);
+            $live()->touched('centers', $centerId);
+        };
+        foreach (['saved', 'deleted'] as $on) {
+            RecyclingCenter::$on(fn (RecyclingCenter $c) => $center($c->id, [$c->getOriginal('manager_id')]));
+            RecyclingTransaction::$on(fn (RecyclingTransaction $t) => $center((int) $t->recycling_center_id));
+            RecyclingCenterMaterial::$on(fn (RecyclingCenterMaterial $m) => $center((int) $m->recycling_center_id));
+            RecyclingCenterHour::$on(fn (RecyclingCenterHour $h) => $center((int) $h->recycling_center_id));
+            RecyclingCenterSpecialHour::$on(fn (RecyclingCenterSpecialHour $h) => $center((int) $h->recycling_center_id));
+            RecyclingCenterReview::$on(fn (RecyclingCenterReview $r) => $center((int) $r->recycling_center_id, [$r->user_id]));
+        }
+        RecyclingCenter::restored(fn (RecyclingCenter $c) => $center($c->id));
+        // A pickup that was just collected shows up in every manager's "Incoming waste" at once.
+        CollectionRun::saved(function (CollectionRun $c) use ($live) {
+            if (! $c->wasChanged('collection_status') && ! $c->wasRecentlyCreated) {
+                return;
+            }
+            $managers = RecyclingCenter::query()->whereNotNull('manager_id')->where('verification_status', 'verified')->pluck('manager_id')->unique()->all();
+            if ($managers) {
+                $live()->touched('recycling-centers', 0, $managers);
+            }
+        });
+
         // AI photo analysis finishes in a queued job: the report page updates when it is done.
         WasteReportImageAnalysis::saved(function (WasteReportImageAnalysis $a) use ($live) {
             $reportId = WasteReportImage::query()->whereKey($a->waste_report_image_id)->value('waste_report_id');

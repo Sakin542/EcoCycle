@@ -66,6 +66,10 @@ const AdminBinMonitoring = lazy(() => import('./pages/AdminBinMonitoring'))
 const AdminSmartBinAlerts = lazy(() => import('./pages/AdminSmartBinAlerts'))
 const AdminBinCollectionTasks = lazy(() => import('./pages/AdminBinCollectionTasks'))
 const CollectorBinTasks = lazy(() => import('./pages/CollectorBinTasks'))
+const RecyclingCenters = lazy(() => import('./pages/RecyclingCenters'))
+const RecyclingCenterDetail = lazy(() => import('./pages/RecyclingCenterDetail'))
+const ManageRecyclingCenter = lazy(() => import('./pages/ManageRecyclingCenter'))
+const AdminRecyclingCenters = lazy(() => import('./pages/AdminRecyclingCenters'))
 
 /** Shown for the moment a page's code is loading. */
 function PageLoading() {
@@ -79,7 +83,7 @@ function PageLoading() {
 // The dashboard and admin pages have their own sidebar shell, so the public navbar and footer are left out there.
 function Shell() {
   const { pathname } = useLocation()
-  const publicPage = !['/dashboard', '/admin', '/collector'].some((prefix) => pathname.startsWith(prefix))
+  const publicPage = !['/dashboard', '/admin', '/collector', '/recycling-centers', '/manage'].some((prefix) => pathname.startsWith(prefix))
 
   return (
     <>
@@ -226,6 +230,11 @@ function Shell() {
           ['/admin/smart-bin-alerts', AdminSmartBinAlerts],
           ['/admin/bin-collection-tasks', AdminBinCollectionTasks],
           ['/collector/bin-tasks', CollectorBinTasks],
+          // STEP 17: recycling centers
+          ['/recycling-centers', RecyclingCenters],
+          ['/recycling-centers/:id', RecyclingCenterDetail],
+          ['/manage/recycling-center', ManageRecyclingCenter],
+          ['/admin/recycling-centers', AdminRecyclingCenters],
         ].map(([path, Page]) => (
           <Route
             key={path}
