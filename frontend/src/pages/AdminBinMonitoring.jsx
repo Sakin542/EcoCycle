@@ -18,6 +18,7 @@ import { useAuth } from '../auth'
 import { FormError, inputClass } from '../components/AuthLayout'
 import { BIN_TYPES, BinsMap, CONDITIONS, ConditionBadge, fmtWhen, useBinLive } from '../components/bins/binKit'
 import { ATTENTION, AttentionBadge, EstimateNote, FreshnessBadge, fmtClock, firstError, useVisibleInterval } from '../components/bins/monitorKit'
+import { SeverityBadge } from '../components/bins/alertKit'
 import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
@@ -34,6 +35,7 @@ const CARDS = [
   ['inspections_due', 'Inspections due', '☑', 'text-[#1E5B6E]'],
   ['inspections_overdue', 'Inspections overdue', '⏰', 'text-red-800'],
   ['expected_full_24h', 'Expected full in 24 h', '⏱', 'text-[#1E5B6E]'],
+  ['open_alerts', 'Open alerts', '🔔', 'text-red-800'],
 ]
 const th = 'px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-ink/55'
 const td = 'px-3 py-2 align-top text-xs text-ink/80'
@@ -595,6 +597,14 @@ export default function AdminBinMonitoring() {
                             <FreshnessBadge freshness={a.freshness} />
                           </div>
                           {a.estimate?.state === 'estimated' && <EstimateNote estimate={a.estimate} compact />}
+                          {a.alerts?.length > 0 && (
+                            <p className="flex flex-wrap items-center gap-1 text-[11px] text-ink/70">
+                              {a.alerts.map((al) => (
+                                <SeverityBadge key={al.id} severity={al.severity} />
+                              ))}
+                              <span>{a.alerts.length === 1 ? '1 open alert' : `${a.alerts.length} open alerts`}</span>
+                            </p>
+                          )}
                         </button>
                       </li>
                     ))}

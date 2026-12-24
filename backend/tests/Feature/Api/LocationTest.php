@@ -95,4 +95,47 @@ class LocationTest extends TestCase
     {
         $this->getJson('/api/v1/geocode/reverse?lat=23.5&lng=90.5')->assertUnauthorized();
     }
+
+    public function test_city_districts_list_their_thanas_and_addresses_accept_them(): void
+    {
+        $divisions = $this->getJson('/api/v1/locations/bangladesh')->assertOk()->json('data.divisions');
+        $dhaka = collect(collect($divisions)->firstWhere('name', 'Dhaka')['districts'])->firstWhere('name', 'Dhaka');
+        $this->assertContains('Dhanmondi', array_column($dhaka['thanas'], 'name'));
+        $this->assertContains('Savar', array_column($dhaka['upazilas'], 'name'));
+        $gazipur = collect(collect($divisions)->firstWhere('name', 'Dhaka')['districts'])->firstWhere('name', 'Gazipur');
+        $this->assertSame([], $gazipur['thanas']);
+
+        $this->withTokenFor($this->userWithRole(RoleSlug::Resident));
+        $address = ['address_type' => 'home', 'division' => 'Dhaka', 'district' => 'Dhaka', 'upazila' => 'Dhanmondi', 'area' => 'Road 27', 'street_address' => 'House 12, Road 27'];
+        $this->postJson('/api/v1/addresses', $address)->assertCreated()->assertJsonPath('data.upazila', 'Dhanmondi');
+        $this->postJson('/api/v1/addresses', ['division' => 'Chattogram', 'district' => 'Chattogram', 'upazila' => 'Dhanmondi'] + $address)
+            ->assertUnprocessable()->assertJsonValidationErrors('upazila');
+        $this->postJson('/api/v1/addresses', ['division' => 'Chattogram', 'district' => 'Chattogram', 'upazila' => 'Panchlaish'] + $address)->assertCreated();
+    }
+
+    public function test_a_typed_address_finds_its_map_point_falling_back_to_the_area(): void
+    {
+        Http::fake(function (Request $r) {
+            // The full address is not on the map; the area is.
+            return str_contains($r['q'], 'House 99')
+                ? Http::response([])
+                : Http::response([['lat' => '23.7465001', 'lon' => '90.3760002', 'display_name' => 'Dhanmondi, Dhaka', 'address' => ['suburb' => 'Dhanmondi', 'state' => 'Dhaka Division', 'state_district' => 'Dhaka District', 'country_code' => 'bd']]]);
+        });
+        $this->withTokenFor($this->userWithRole(RoleSlug::Resident));
+
+        $this->getJson('/api/v1/geocode/search?district=Dhaka&division=Dhaka&upazila=Dhanmondi&street_address='.urlencode('House 99, Road 4'))
+            ->assertOk()->assertJsonPath('data.latitude', 23.7465001)->assertJsonPath('data.longitude', 90.3760002)
+            ->assertJsonPath('data.precision', 'area')->assertJsonPath('data.suggestion.district', 'Dhaka');
+        Http::assertSent(fn (Request $r) => $r['countrycodes'] === 'bd' && str_starts_with($r->header('User-Agent')[0] ?? '', 'EcoCycle/'));
+        $this->getJson('/api/v1/geocode/search')->assertUnprocessable()->assertJsonValidationErrors('district');
+    }
+
+    public function test_an_address_that_is_nowhere_on_the_map_says_so(): void
+    {
+        Http::fake(['nominatim.openstreetmap.org/*' => Http::response([])]);
+        $this->withTokenFor($this->userWithRole(RoleSlug::Resident));
+        RateLimiter::clear('nominatim-global');
+
+        $this->getJson('/api/v1/geocode/search?district=Nowhere')->assertNotFound();
+    }
 }

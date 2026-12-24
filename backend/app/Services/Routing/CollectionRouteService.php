@@ -6,15 +6,19 @@ use App\Enums\CollectionRequestStatus;
 use App\Enums\CollectionStatus;
 use App\Enums\RouteStatus;
 use App\Enums\RouteStopStatus;
+use App\Enums\RouteStopType;
 use App\Exceptions\ApiException;
 use App\Models\Collection as CollectionRun;
 use App\Models\CollectionRequest;
 use App\Models\CollectionRoute;
 use App\Models\CollectionRouteStop;
 use App\Models\Collector;
+use App\Models\SmartBin;
+use App\Models\SmartBinCollectionTask;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\CollectionAssignmentService;
+use App\Services\SmartBins\Alerts\BinTaskService;
 use App\Services\WorkflowNotifier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -72,7 +76,7 @@ class CollectionRouteService
     {
         return $route->load([
             'collector.user', 'vehicle', 'timeSlot', 'template', 'creator', 'assigner', 'livePosition',
-            'stops' => fn ($q) => $q->with(['collectionRequest' => fn ($r) => $r->with(['address', 'category', 'item', 'timeSlot', 'user']), 'run']),
+            'stops' => fn ($q) => $q->with(['collectionRequest' => fn ($r) => $r->with(['address', 'category', 'item', 'timeSlot', 'user']), 'run', 'smartBin.category', 'smartBin.openOverflow', 'binTask']),
         ]);
     }
 
@@ -165,15 +169,24 @@ class CollectionRouteService
             $route->save();
 
             if (! empty($data['remove_stop_ids'])) {
-                $route->stops()->whereIn('id', $data['remove_stop_ids'])->get()->each->delete();
+                $route->stops()->whereIn('id', $data['remove_stop_ids'])->get()->each(function (CollectionRouteStop $stop) {
+                    // STEP 16: a bin stop gives its task back, to be planned again.
+                    if ($stop->isBin()) {
+                        app(BinTaskService::class)->releaseStop($stop);
+                    }
+                    $stop->delete();
+                });
                 $this->renumber($route);
             }
             if ($movesDay) {
                 // Every remaining stop must still be on that date and slot.
-                $wrong = $route->stops()->with('collectionRequest')->get()->filter(fn ($s) => ! app(RouteStopSync::class)->fits($route, $s->collectionRequest?->requested_date, $s->collectionRequest?->pickup_time_slot_id));
+                $wrong = $route->stops()->with('collectionRequest')->get()->reject->isBin()->filter(fn ($s) => ! app(RouteStopSync::class)->fits($route, $s->collectionRequest?->requested_date, $s->collectionRequest?->pickup_time_slot_id));
                 if ($wrong->isNotEmpty()) {
                     throw ValidationException::withMessages(['service_date' => 'Remove these pickups first; they are booked for another date or slot: '.$wrong->map(fn ($s) => $s->collectionRequest?->request_code)->implode(', ').'.']);
                 }
+                // STEP 16: bin tasks on the route move with it.
+                SmartBinCollectionTask::query()->whereIn('route_stop_id', $route->stops()->where('stop_type', RouteStopType::Bin->value)->select('id'))
+                    ->update(['planned_date' => $route->service_date->toDateString(), 'pickup_time_slot_id' => $route->pickup_time_slot_id, 'updated_at' => now()]);
             }
             if (! empty($data['add_request_ids'])) {
                 $added = $this->addStops($route, array_map('intval', $data['add_request_ids']));
@@ -274,6 +287,8 @@ class CollectionRouteService
             'stops' => $proposed->map(fn ($s) => [
                 'id' => $s->id,
                 'request_code' => $s->collectionRequest?->request_code,
+                'stop_type' => $s->stop_type?->value,
+                'bin_code' => $s->isBin() ? SmartBin::withTrashed()->whereKey($s->smart_bin_id)->value('bin_code') : null,
                 'location_missing' => ! $s->hasLocation(),
                 'planned_arrival_at' => ($plan['stops'][$s->id]['arrival'] ?? null)?->toIso8601String(),
                 'warnings' => $plan['stops'][$s->id]['warnings'] ?? [],
@@ -305,7 +320,7 @@ class CollectionRouteService
             }
             $stops = $route->stops()->get();
             if ($stops->isEmpty()) {
-                throw ValidationException::withMessages(['stops' => 'Add at least one pickup before assigning the route.']);
+                throw ValidationException::withMessages(['stops' => 'Add at least one pickup or bin before assigning the route.']);
             }
 
             $route->forceFill(['collector_id' => $this->collectorId($collectorId), 'vehicle_id' => $this->vehicleId($vehicleId)])->save();
@@ -471,7 +486,7 @@ class CollectionRouteService
         $errors = [];
 
         RouteStopSync::paused(function () use ($route, $actor, $stops, &$notices, &$errors) {
-            foreach ($stops as $stop) {
+            foreach ($stops->reject->isBin() as $stop) {
                 $request = CollectionRequest::query()->find($stop->collection_request_id);
                 $run = CollectionRun::query()->where('collection_request_id', $request->id)->whereIn('collection_status', CollectionStatus::activeValues())->latest('id')->first();
                 if ($run && $run->collector_id === $route->collector_id && $run->vehicle_id === $route->vehicle_id) {
@@ -488,8 +503,11 @@ class CollectionRouteService
             }
         });
 
+        // STEP 16: bin stops are checked (collector limits, vehicle, load with the pickups) and planned.
+        $errors += app(BinTaskService::class)->planRouteStops($route);
+
         if ($errors) {
-            throw ValidationException::withMessages($errors + ['stops' => count($errors).' of '.$stops->count().' pickups could not be assigned, so nothing was changed.']);
+            throw ValidationException::withMessages($errors + ['stops' => count($errors).' of '.$stops->count().' stops could not be assigned, so nothing was changed.']);
         }
 
         return $notices;
@@ -510,6 +528,9 @@ class CollectionRouteService
     /** A finished or cancelled route lets its pickups go and forgets the live position. */
     public function release(CollectionRoute $route): void
     {
+        // STEP 16: bin tasks still waiting on this route can be planned again.
+        CollectionRouteStop::query()->where('collection_route_id', $route->id)->where('stop_type', RouteStopType::Bin->value)->whereNotNull('active_bin_task_id')
+            ->get()->each(fn (CollectionRouteStop $stop) => app(BinTaskService::class)->releaseStop($stop));
         CollectionRouteStop::query()->where('collection_route_id', $route->id)->whereNotNull('active_request_id')->update(['active_request_id' => null, 'updated_at' => now()]);
         $route->livePosition()->delete();
     }

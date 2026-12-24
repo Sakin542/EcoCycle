@@ -1,0 +1,10 @@
+{
+  "source": "Metropolitan police thanas (city areas) of Dhaka (DMP), Chattogram (CMP), Khulna (KMP), Rajshahi (RMP) and Sylhet (SMP). They are listed with the district's upazilas because city addresses use the thana instead.",
+  "districts": {
+    "Dhaka": ["Adabor", "Airport", "Badda", "Banani", "Bangshal", "Bhashantek", "Bhatara", "Cantonment", "Chawkbazar", "Dakshinkhan", "Darus Salam", "Demra", "Dhanmondi", "Gendaria", "Gulshan", "Hatirjheel", "Hazaribagh", "Jatrabari", "Kadamtali", "Kafrul", "Kalabagan", "Kamrangirchar", "Khilgaon", "Khilkhet", "Kotwali", "Lalbagh", "Mirpur", "Mohammadpur", "Motijheel", "Mugda", "New Market", "Pallabi", "Paltan", "Ramna", "Rampura", "Rupnagar", "Sabujbagh", "Shah Ali", "Shahbagh", "Shahjahanpur", "Sher-e-Bangla Nagar", "Shyampur", "Sutrapur", "Tejgaon", "Tejgaon Industrial Area", "Turag", "Uttara East", "Uttara West", "Uttarkhan", "Vatara", "Wari"],
+    "Chattogram": ["Akbar Shah", "Bakalia", "Bandar", "Bayazid Bostami", "Chandgaon", "Chawkbazar", "Double Mooring", "EPZ", "Halishahar", "Khulshi", "Kotwali", "Pahartali", "Panchlaish", "Patenga", "Sadarghat"],
+    "Khulna": ["Aranghata", "Daulatpur", "Harintana", "Khalishpur", "Khan Jahan Ali", "Khulna Sadar", "Labanchara", "Sonadanga"],
+    "Rajshahi": ["Boalia", "Chandrima", "Kashiadanga", "Katakhali", "Motihar", "Rajpara", "Shah Makhdum"],
+    "Sylhet": ["Airport", "Dakshin Surma", "Jalalabad", "Kotwali", "Moglabazar", "Shah Poran"]
+  }
+}

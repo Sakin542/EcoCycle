@@ -5,6 +5,7 @@ namespace App\Services\SmartBins;
 use App\Events\RecordChanged;
 use App\Events\SmartBinChanged;
 use App\Models\SmartBin;
+use App\Services\SmartBins\Alerts\BinAlertQueue;
 use App\Services\SmartBins\Estimation\FillEstimateService;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +27,11 @@ class SmartBinBroadcaster
             return;
         }
         $this->pending[$binId][$part] = true;
+        // STEP 16: any saved change to the bin may open or resolve alerts (checked after commit).
+        // Alerts, tasks and estimates themselves never do.
+        if (! in_array($part, ['alert', 'task', 'estimate'], true)) {
+            app(BinAlertQueue::class)->touched($binId);
+        }
         if (! $this->scheduled) {
             $this->scheduled = true;
             DB::afterCommit(fn () => $this->flush());
@@ -40,7 +46,7 @@ class SmartBinBroadcaster
         if ($pending === []) {
             return;
         }
-        $bins = SmartBin::withTrashed()->with(['openOverflow', 'fillEstimate', 'openProblems'])->withCount(['problemReports as open_problems_count' => fn ($q) => $q->whereIn('status', ['open', 'in_progress'])])
+        $bins = SmartBin::withTrashed()->with(['openOverflow', 'fillEstimate', 'openProblems'])->withCount(['problemReports as open_problems_count' => fn ($q) => $q->whereIn('status', ['open', 'in_progress']), 'openAlerts as open_alerts_count'])
             ->whereKey(array_keys($pending))->get()->keyBy('id');
         foreach ($pending as $binId => $parts) {
             $bin = $bins[$binId] ?? null;
@@ -68,6 +74,7 @@ class SmartBinBroadcaster
             'last_reading_at' => $bin->last_reading_at?->toIso8601String(),
             'last_emptied_at' => $bin->last_emptied_at?->toIso8601String(),
             'open_problems_count' => (int) $bin->open_problems_count,
+            'open_alerts_count' => (int) $bin->open_alerts_count,
             'freshness' => $bin->freshness()?->value,
             'freshness_label' => $bin->freshness()?->label(),
             // STEP 15: the estimate (never a reading) and residents' reports waiting, for live cards.

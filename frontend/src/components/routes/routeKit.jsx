@@ -122,12 +122,13 @@ export const isStale = (position) => !position || Date.now() - new Date(position
 
 // ------------------------------------------------------------------- map
 
-const numberIcon = (n, status, next) =>
+// STEP 16: a bin stop is a square with "B" (pickups are round), so they differ without colour.
+const numberIcon = (n, status, next, type = 'pickup') =>
   L.divIcon({
     className: 'eco-pin',
-    html: `<span style="display:grid;place-items:center;width:28px;height:28px;border-radius:9999px;font:700 12px/1 system-ui;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);background:${
-      status === 'done' ? '#1F4A2E' : status === 'skipped' ? '#B42318' : next ? '#E9A23B' : '#5C8A4E'
-    }${next ? ';outline:3px solid rgba(233,162,59,.45)' : ''}">${n}</span>`,
+    html: `<span style="display:grid;place-items:center;width:28px;height:28px;border-radius:${type === 'bin' ? '6px' : '9999px'};font:700 12px/1 system-ui;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);background:${
+      status === 'done' ? '#1F4A2E' : status === 'skipped' ? '#B42318' : next ? '#E9A23B' : type === 'bin' ? '#1E5B6E' : '#5C8A4E'
+    }${next ? ';outline:3px solid rgba(233,162,59,.45)' : ''}">${type === 'bin' ? `B${n}` : n}</span>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
   })
@@ -183,9 +184,9 @@ export function RouteMap({ stops, start, end, live, nextId, className = 'h-full 
           </Marker>
         )}
         {located.map((s) => (
-          <Marker key={s.id} position={[s.latitude, s.longitude]} icon={numberIcon(s.position, s.status, s.id === nextId)} title={`Stop ${s.position}`}>
+          <Marker key={s.id} position={[s.latitude, s.longitude]} icon={numberIcon(s.position, s.status, s.id === nextId, s.stop_type)} title={s.stop_type === 'bin' ? `Bin stop ${s.position}` : `Stop ${s.position}`}>
             <Tooltip direction="top" offset={[0, -12]}>
-              {s.position}. {s.pickup?.request_code} · {s.status_label}
+              {s.position}. {s.stop_type === 'bin' ? `Bin ${s.bin?.bin_code ?? ''}` : s.pickup?.request_code} · {s.status_label}
             </Tooltip>
           </Marker>
         ))}
@@ -242,12 +243,12 @@ export function StopList({ stops, editable, isLocked = () => false, onChange, on
           className={`flex items-start gap-3 rounded-xl bg-white/80 p-3 ring-1 transition ${dragId === s.id ? 'opacity-50 ring-forest' : 'ring-ink/10'} ${movable(s) ? 'cursor-grab' : ''}`}
         >
           <span
-            className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold text-white ${
-              s.status === 'done' ? 'bg-forest' : s.status === 'skipped' ? 'bg-red-700' : s.location_missing ? 'bg-ink/40' : 'bg-[#5C8A4E]'
+            className={`grid h-7 w-7 shrink-0 place-items-center text-xs font-bold text-white ${s.stop_type === 'bin' ? 'rounded-md' : 'rounded-full'} ${
+              s.status === 'done' ? 'bg-forest' : s.status === 'skipped' ? 'bg-red-700' : s.location_missing ? 'bg-ink/40' : s.stop_type === 'bin' ? 'bg-[#1E5B6E]' : 'bg-[#5C8A4E]'
             }`}
             aria-hidden="true"
           >
-            {s.position}
+            {s.stop_type === 'bin' ? `B${s.position}` : s.position}
           </span>
           <div className="min-w-0 flex-1">{render(s)}</div>
           {editable && (
@@ -271,8 +272,34 @@ export function StopList({ stops, editable, isLocked = () => false, onChange, on
   )
 }
 
+/** STEP 16: a bin stop: empty a smart bin (its task), clearly not a pickup. */
+export function BinStopSummary({ stop }) {
+  const b = stop.bin
+  const t = stop.task
+  return (
+    <div className="text-sm">
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="rounded-md bg-[#DCEBF0] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#1E5B6E]">🗑 Bin stop</span>
+        <span className="font-semibold">{b?.bin_code}</span>
+        <RouteBadge status={stop.status} label={stop.status_label} />
+        {t?.priority === 'urgent' && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-800 ring-1 ring-red-300">⚠ Urgent</span>}
+      </p>
+      <p className="text-xs text-ink/65">
+        {b?.name ? `${b.name} · ` : ''}
+        {b?.location_text}
+      </p>
+      <p className="text-xs text-ink/60">
+        {[t?.task_code, b?.category, b?.fill_percentage != null && `last level ${b.fill_percentage}%`, t?.estimated_load_kg != null && `about ${Math.round(t.estimated_load_kg)} kg (estimate)`].filter(Boolean).join(' · ')}
+        {stop.planned_arrival_at && ` · arrive ≈ ${fmtTime(stop.planned_arrival_at)}`}
+      </p>
+      {stop.skip_reason && <p className="mt-1 text-xs text-red-800">Not emptied: {stop.skip_reason}</p>}
+    </div>
+  )
+}
+
 /** A short line about one pickup on a stop: code, slot, address, waste. */
 export function StopSummary({ stop, staff = false }) {
+  if (stop.stop_type === 'bin') return <BinStopSummary stop={stop} />
   const p = stop.pickup
   return (
     <div className="text-sm">

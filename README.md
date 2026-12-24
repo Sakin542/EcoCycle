@@ -892,7 +892,7 @@ ecocycle/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
-└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, vehicle-management, collection-route-management, smart-bin-management, bin-monitoring, profile-address-management)
+└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, vehicle-management, collection-route-management, smart-bin-management, bin-monitoring, smart-bin-alerts, profile-address-management)
 ```
 
 </details>
@@ -1364,6 +1364,7 @@ All guides are Markdown files at the repository root, next to this README.
 | [Collection routes](collection-route-management.md) | Route building and assignment, optimisation, arrival estimates, collector navigation, live pickup tracking, on-time statistics, templates (STEP 13) |
 | [Smart bins](smart-bin-management.md) | Bin registration and location, fill levels entered by people, overflow, maintenance, problem reports, live updates (STEP 14) |
 | [Bin monitoring](bin-monitoring.md) | Residents' "bin is full" reports, collector quick updates, fill estimates from past readings (formula and example), "no recent update", inspections, the monitoring dashboard (STEP 15) |
+| [Smart bin alerts](smart-bin-alerts.md) | Almost full, full, overflow, no recent update and damaged alerts: types, limits, who is told, reminders, daily summary, automatic collection tasks and bin stops on routes (STEP 16) |
 | [Real-time notifications](realtime-notifications.md) | Live notifications over WebSockets with Laravel Reverb |
 | [ML models](ML.md) | Training and evaluating the waste vision models |
 | [Training datasets](DATASETS.md) | Public datasets used and their licences |
@@ -1523,6 +1524,7 @@ See [LICENSE](LICENSE) for the terms.
 | 13 | Collection routes and live location | ✅ Done | [Collection routes](collection-route-management.md) |
 | 14 | Smart bin management (software based) | ✅ Done | [Smart bins](smart-bin-management.md) |
 | 15 | Bin monitoring (reports, estimates, inspections) | ✅ Done | [Bin monitoring](bin-monitoring.md) |
+| 16 | Smart bin alerts and collection tasks | ✅ Done | [Smart bin alerts](smart-bin-alerts.md) |
 
 </div>
 

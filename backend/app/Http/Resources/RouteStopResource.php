@@ -49,6 +49,27 @@ class RouteStopResource extends JsonResource
                 'id', 'request_code', 'request_type', 'request_type_label', 'status', 'status_label', 'category', 'item', 'waste_description',
                 'estimated_quantity', 'quantity_unit', 'requested_date', 'time_slot', 'special_instructions', 'address', 'resident',
             ])) : null,
+            // STEP 16: a bin stop (empty a smart bin), shown apart from pickups.
+            'bin' => $this->isBin() && $this->relationLoaded('smartBin') && $this->smartBin ? [
+                'id' => $this->smartBin->id,
+                'bin_code' => $this->smartBin->bin_code,
+                'name' => $this->smartBin->name,
+                'location_text' => $this->smartBin->locationText(),
+                'fill_percentage' => $this->smartBin->last_reading_at ? $this->smartBin->current_fill_percentage : null,
+                'condition' => $this->smartBin->relationLoaded('openOverflow') ? $this->smartBin->condition()->value : null,
+                'category' => $this->smartBin->relationLoaded('category') ? $this->smartBin->category?->name : null,
+            ] : null,
+            'task' => $this->isBin() && $this->relationLoaded('binTask') && $this->binTask ? [
+                'id' => $this->binTask->id,
+                'task_code' => $this->binTask->task_code,
+                'status' => $this->binTask->status?->value,
+                'status_label' => $this->binTask->status?->label(),
+                'priority' => $this->binTask->priority?->value,
+                'due_at' => $this->binTask->due_at?->toIso8601String(),
+                'estimated_load_kg' => $this->binTask->estimated_load_kg,
+                'collected_weight' => $this->binTask->collected_weight,
+                'failure_reason' => $this->binTask->failure_reason,
+            ] : null,
             'run' => $run ? [
                 'id' => $run->id,
                 'status' => $run->collection_status?->value,

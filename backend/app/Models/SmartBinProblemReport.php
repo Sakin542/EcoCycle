@@ -8,11 +8,13 @@ use App\Enums\BinProblemType;
 use App\Enums\BinReportReview;
 use App\Models\Concerns\RecordsAudit;
 use App\Services\LiveRecords;
+use App\Services\SmartBins\Alerts\BinAlertNotifier;
 use App\Services\SmartBins\SmartBinBroadcaster;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A problem with a bin, reported by staff or a collector (STEP 14): damaged, blocked, lid
@@ -33,6 +35,12 @@ class SmartBinProblemReport extends Model
     protected static function booted(): void
     {
         // STEP 14: live updates on the `smart-bins` channel.
+        // STEP 16: residents who reported it hear once that the bin was emptied or fixed.
+        static::updated(function (self $m) {
+            if ($m->wasChanged('status') && $m->status === BinProblemStatus::Resolved && $m->reporter_count > 0) {
+                DB::afterCommit(fn () => rescue(fn () => app(BinAlertNotifier::class)->residentsFixed($m)));
+            }
+        });
         static::saved(function (self $m) {
             app(SmartBinBroadcaster::class)->touched($m->smart_bin_id, 'problem');
             // STEP 15: residents who reported it see the result change live.

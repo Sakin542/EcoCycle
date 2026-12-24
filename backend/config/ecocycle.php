@@ -38,6 +38,8 @@ return [
     // address in production via GEOCODING_USER_AGENT.
     'geocoding' => [
         'reverse_url' => env('GEOCODING_REVERSE_URL', 'https://nominatim.openstreetmap.org/reverse'),
+        // Address → map point (the address form places the pin from what is typed).
+        'search_url' => env('GEOCODING_SEARCH_URL', 'https://nominatim.openstreetmap.org/search'),
         'user_agent' => env('GEOCODING_USER_AGENT', 'EcoCycle/1.0 (development)'),
     ],
 
@@ -249,6 +251,51 @@ return [
             'default_every_days' => 14,
             'max_every_days' => 365,
             'bulk_limit' => 500,
+        ],
+    ],
+
+    // STEP 16: smart bin alerts and bin collection tasks. Level limits are the smart_bins ones
+    // above (almost_full, full, overflowing): they are not repeated here.
+    'bin_alerts' => [
+        // A level alert is resolved only once the level is this many points below its limit.
+        'clear_margin' => 5,
+        // More than burst_count alerts within burst_minutes: one combined message instead.
+        'burst_count' => 5,
+        'burst_minutes' => 10,
+        // Overflow not acknowledged after these hours: one reminder each, then stop.
+        'overflow_reminder_hours' => [2, 6],
+        // Daily summary email (full, damaged, no recent update), collection timezone.
+        'summary_time' => env('BIN_ALERT_SUMMARY_TIME', '08:00'),
+        // Defaults per alert type. Overflow in-app can't be switched off. Email: overflow at once,
+        // the others in the daily summary (almost full is on the alerts page only).
+        'defaults' => [
+            'almost_full' => ['in_app' => false, 'email' => false],
+            'full' => ['in_app' => true, 'email' => true],
+            'overflow' => ['in_app' => true, 'email' => true],
+            'no_recent_update' => ['in_app' => true, 'email' => true],
+            'damaged' => ['in_app' => true, 'email' => true],
+        ],
+
+        'tasks' => [
+            // approve: staff approve each automatic task; automatic: ready to plan at once.
+            'mode' => env('BIN_TASK_MODE', 'approve'),
+            'full' => ['priority' => 'high', 'due_hours' => 24],
+            'overflow' => ['priority' => 'urgent', 'due_hours' => 6],
+            'service_minutes' => 8,
+            // Estimated load = capacity (litres) × level × kg per litre, by waste category slug.
+            'kg_per_litre' => [
+                'default' => 0.25,
+                'organic' => 0.55,
+                'plastic' => 0.05,
+                'paper' => 0.1,
+                'glass' => 0.4,
+                'metal' => 0.3,
+                'e-waste' => 0.35,
+                'hazardous' => 0.3,
+                'construction' => 0.9,
+                'general-waste' => 0.25,
+            ],
+            'max_photo_kb' => 5120,
         ],
     ],
 

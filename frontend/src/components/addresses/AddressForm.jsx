@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createAddress, getBangladeshLocations, reverseGeocode, updateAddress } from '../../api'
+import { createAddress, geocodeSearch, getBangladeshLocations, reverseGeocode, updateAddress } from '../../api'
 import { Field, FormError, inputClass } from '../AuthLayout'
 import LocationPicker from '../map/LocationPicker'
 import { round7 } from '../map/mapKit'
@@ -43,9 +43,16 @@ const fromAddress = (a) =>
 const select = (error) =>
   `${inputClass(error)} appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231C2A20' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")] bg-[right_0.9rem_center] bg-no-repeat pr-9`
 
+/** Fields that describe where the address is: typing in them moves the pin (until it is placed by hand). */
+const ADDRESS_FIELDS = ['division', 'district', 'upazila', 'area', 'street_address']
+
 /**
  * Add or edit an address inside a side drawer. `address` null = new.
  * Calls onSaved(address) after the API accepts it.
+ *
+ * The address and the map follow each other: typing the address places the pin (OpenStreetMap
+ * search, after a short pause), and dropping or dragging the pin fills the address from the map.
+ * Once the pin is placed by hand it stays put; "Find my address on the map" moves it again.
  */
 export default function AddressForm({ open, address, isFirst, onClose, onSaved }) {
   const dialog = useRef(null)
@@ -56,6 +63,9 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
   const [tree, setTree] = useState(null)
   const [treeError, setTreeError] = useState('')
   const [lookup, setLookup] = useState({ state: 'idle', message: '' })
+  // Where the pin came from: 'saved' | 'map' (placed by hand) | 'search' (from the typed address).
+  const pinSource = useRef(null)
+  const [typed, setTyped] = useState(0)
 
   useEffect(() => {
     const d = dialog.current
@@ -63,6 +73,7 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
     if (open && !d.open) d.showModal()
     if (!open && d.open) d.close()
     if (open) {
+      pinSource.current = address?.latitude != null ? 'saved' : null
       setForm(fromAddress(address))
       setErrors({})
       setFormError('')
@@ -93,14 +104,50 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
   const set = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }))
     setErrors((er) => ({ ...er, [key]: undefined }))
+    if (ADDRESS_FIELDS.includes(key)) setTyped((n) => n + 1)
   }
   const onInput = (key) => (e) => set(key, e.target.type === 'checkbox' ? e.target.checked : e.target.value)
+  const setPlace = (fields) => {
+    setForm((f) => ({ ...f, ...fields }))
+    setTyped((n) => n + 1)
+  }
+
+  /** The typed address → a pin. `force`: also move a pin placed by hand. */
+  const findOnMap = useCallback(
+    async (force = false) => {
+      if (!form.district || (!force && (pinSource.current === 'map' || pinSource.current === 'saved'))) return
+      setLookup({ state: 'searching', message: 'Finding your address on the map…' })
+      try {
+        const hit = await geocodeSearch({ street_address: form.street_address.trim() || undefined, area: form.area.trim() || undefined, upazila: form.upazila || undefined, district: form.district, division: form.division || undefined })
+        pinSource.current = 'search'
+        setForm((f) => ({ ...f, latitude: round7(hit.latitude), longitude: round7(hit.longitude) }))
+        setErrors((er) => ({ ...er, latitude: undefined, longitude: undefined }))
+        setLookup({
+          state: 'done',
+          message: hit.precision === 'address' ? 'Pin placed from your address. Drag it to the exact gate or door.' : 'Your exact street was not found, so the pin is in your area. Drag it to the right place.',
+        })
+      } catch (err) {
+        setLookup({ state: 'error', message: err.message })
+      }
+    },
+    [form.district, form.division, form.upazila, form.area, form.street_address],
+  )
+  // Typing the address moves the pin after a short pause (not while a pin placed by hand is kept).
+  useEffect(() => {
+    if (!open || typed === 0) return undefined
+    const t = setTimeout(() => findOnMap(false), 900)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed, open])
 
   const pick = useCallback(({ lat, lng }) => {
+    pinSource.current = 'map'
     setForm((f) => ({ ...f, latitude: lat, longitude: lng }))
     setErrors((er) => ({ ...er, latitude: undefined, longitude: undefined }))
-    setLookup({ state: 'idle', message: '' })
-  }, [])
+    // Choosing on the map fills the address from it.
+    fillFrom({ lat, lng })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tree])
 
   const useMyLocation = () => {
     if (!navigator.geolocation) return setLookup({ state: 'error', message: 'This browser can’t share your location.' })
@@ -112,32 +159,42 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
     )
   }
 
-  const fillFromPin = async () => {
-    if (!point) return
-    setLookup({ state: 'loading', message: 'Looking up the address…' })
+  /** A map point → the address fields (they do not move the pin back: that would loop). */
+  const fillFrom = async (at) => {
+    if (!at) return
+    setLookup({ state: 'loading', message: 'Looking up the address for this spot…' })
     try {
-      const { suggestion } = await reverseGeocode(point.lat, point.lng)
+      const { suggestion } = await reverseGeocode(at.lat, at.lng)
       setForm((f) => {
         // Only reset the lower levels when the lookup moves to a different division/district.
         const division = suggestion.division ?? f.division
         const divisionChanged = division !== f.division
         const district = suggestion.district ?? (divisionChanged ? '' : f.district)
         const districtChanged = divisionChanged || district !== f.district
+        // A city neighbourhood that is also a thana (e.g. Dhanmondi) fills the thana too.
+        const places = tree?.find((d) => d.name === division)?.districts.find((d) => d.name === district)
+        const names = [...(places?.upazilas ?? []), ...(places?.thanas ?? [])].map((u) => u.name)
+        // Spellings differ (OSM "Shahbag" / "Kolabagan", the list "Shahbagh" / "Kalabagan"):
+        // compare the consonants only.
+        const key = (x) => (x ?? '').toLowerCase().replace(/[^a-z]/g, '').replace(/[aeiouh]/g, '')
+        const match = suggestion.area ? names.find((n) => key(n) === key(suggestion.area)) : null
+        const upazila = match ?? (districtChanged ? '' : f.upazila)
         return {
           ...f,
           division,
           district,
-          upazila: districtChanged ? '' : f.upazila,
+          upazila,
           area: suggestion.area ?? f.area,
           street_address: suggestion.street_address ?? f.street_address,
           postal_code: suggestion.postal_code ?? f.postal_code,
         }
       })
-      setLookup({ state: 'done', message: 'Filled from OpenStreetMap. Check each field, choose the upazila if it’s empty, and correct anything that’s off.' })
+      setLookup({ state: 'done', message: 'Address filled from the map (OpenStreetMap). Check each field and correct anything that’s off.' })
     } catch (err) {
       setLookup({ state: 'error', message: err.message })
     }
   }
+  const fillFromPin = () => fillFrom(point)
 
   const submit = async (e) => {
     e.preventDefault()
@@ -191,7 +248,7 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
       aria-labelledby="address-form-title"
     >
       <form onSubmit={submit} noValidate className="flex h-full flex-col">
-        <header className="flex items-center justify-between border-b border-ink/10 px-6 py-4">
+        <header className="flex items-center justify-between border-b border-ink/10 px-4 py-4 sm:px-6">
           <h2 id="address-form-title" className="font-serif text-2xl text-forest">
             {address ? 'Edit address' : 'Add an address'}
           </h2>
@@ -206,7 +263,7 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
           </button>
         </header>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
           <FormError message={formError || (treeError && `Couldn't load the location lists. ${treeError}`)} />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -226,13 +283,13 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
 
           <fieldset className="space-y-4">
             <legend className="sr-only">Area</legend>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Division" id="division" error={errors.division}>
                 <select
                   id="division"
                   value={form.division}
                   disabled={!tree}
-                  onChange={(e) => setForm((f) => ({ ...f, division: e.target.value, district: '', upazila: '' }))}
+                  onChange={(e) => setPlace({ division: e.target.value, district: '', upazila: '' })}
                   aria-invalid={!!errors.division}
                   aria-describedby={errors.division ? 'division-error' : undefined}
                   className={select(errors.division)}
@@ -250,7 +307,7 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
                   id="district"
                   value={form.district}
                   disabled={!division}
-                  onChange={(e) => setForm((f) => ({ ...f, district: e.target.value, upazila: '' }))}
+                  onChange={(e) => setPlace({ district: e.target.value, upazila: '' })}
                   aria-invalid={!!errors.district}
                   aria-describedby={errors.district ? 'district-error' : undefined}
                   className={select(errors.district)}
@@ -263,20 +320,37 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
                   ))}
                 </select>
               </Field>
-              <Field label="Upazila" id="upazila" error={errors.upazila}>
-                <select id="upazila" value={form.upazila} disabled={!district} onChange={onInput('upazila')} className={select(errors.upazila)}>
-                  <option value="">{district ? 'Not listed / city area' : 'District first'}</option>
-                  {district?.upazilas.map((u) => (
-                    <option key={u.name} value={u.name}>
-                      {u.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Upazila / city thana" id="upazila" error={errors.upazila}>
+                  <select id="upazila" value={form.upazila} disabled={!district} onChange={onInput('upazila')} className={select(errors.upazila)}>
+                    <option value="">{district ? 'Not listed' : 'District first'}</option>
+                    {district?.thanas?.length > 0 && (
+                      <optgroup label={`City areas (thanas) · ${district.thanas.length}`}>
+                        {district.thanas.map((u) => (
+                          <option key={`t-${u.name}`} value={u.name}>
+                            {u.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {district && (
+                      <optgroup label={`Upazilas · ${district.upazilas.length}`}>
+                        {district.upazilas.map((u) => (
+                          <option key={u.name} value={u.name}>
+                            {u.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </Field>
+              </div>
             </div>
-            <p className="-mt-2 text-xs text-ink/55">In a city, leave the upazila empty and write your neighbourhood (e.g. Dhanmondi) under Area.</p>
+            <p className="-mt-2 text-xs text-ink/55">
+              {district?.thanas?.length ? `${district.name} city areas (e.g. ${district.thanas.slice(0, 2).map((t) => t.name).join(', ')}) are listed first, then the upazilas.` : 'Choose the upazila, or leave it empty if yours is not listed.'}
+            </p>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_140px]">
+            <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-[minmax(0,1fr)_120px]">
               <Field label="Area (optional)" id="area" error={errors.area}>
                 <input
                   id="area"
@@ -318,9 +392,17 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
               <h3 id="map-heading" className="text-sm font-semibold text-ink">
                 Location on the map <span className="font-normal text-ink/55">(optional)</span>
               </h3>
-              <div className="flex gap-3 text-xs font-semibold">
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold">
                 <button type="button" onClick={useMyLocation} className="text-forest hover:underline">
                   Use my current location
+                </button>
+                <button
+                  type="button"
+                  onClick={() => findOnMap(true)}
+                  disabled={!form.district || lookup.state === 'searching'}
+                  className="text-forest hover:underline disabled:text-ink/35 disabled:no-underline"
+                >
+                  Find my address on the map
                 </button>
                 <button
                   type="button"
@@ -334,13 +416,13 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
             </div>
             {/* Mounted only while open: Leaflet must measure a visible container. */}
             {open && <LocationPicker value={point} onChange={pick} focus={focus} />}
-            <p className="text-xs text-ink/55">Click the map to drop a pin, then drag it to the exact gate or door.</p>
+            <p className="text-xs text-ink/55">Type your address and the pin moves there, or click the map to choose the spot: the address fills in from it. Drag the pin to the exact gate or door.</p>
             {lookup.message && (
               <p role="status" className={`rounded-lg px-3 py-2 text-xs ${lookup.state === 'error' ? 'bg-red-50 text-red-800' : 'bg-sage-100 text-forest'}`}>
                 {lookup.message}
               </p>
             )}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
               <Field label="Latitude" id="latitude" error={errors.latitude}>
                 <input
                   id="latitude"
@@ -365,7 +447,10 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
             {point && (
               <button
                 type="button"
-                onClick={() => setForm((f) => ({ ...f, latitude: '', longitude: '' }))}
+                onClick={() => {
+                  pinSource.current = null
+                  setForm((f) => ({ ...f, latitude: '', longitude: '' }))
+                }}
                 className="text-xs font-semibold text-red-700 hover:underline"
               >
                 Clear location
@@ -382,7 +467,7 @@ export default function AddressForm({ open, address, isFirst, onClose, onSaved }
           {isFirst && !address && <p className="text-xs text-ink/55">Your first address becomes your default pickup address.</p>}
         </div>
 
-        <footer className="flex justify-end gap-3 border-t border-ink/10 px-6 py-4">
+        <footer className="flex flex-wrap justify-end gap-3 border-t border-ink/10 px-4 py-4 sm:px-6">
           <button type="button" onClick={onClose} disabled={busy} className="btn-outline px-5 py-2.5 text-sm">
             Cancel
           </button>

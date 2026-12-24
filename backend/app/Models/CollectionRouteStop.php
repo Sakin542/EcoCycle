@@ -14,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * collector is assigned, its run (collections). Its status follows the run (RouteStopSync).
  * active_request_id is the request id while the route is active, NULL otherwise; it is
  * unique, so a pickup can never be on two active routes.
+ *
+ * STEP 16: a "bin" stop empties a smart bin: it points at the bin and its collection task
+ * (active_bin_task_id, UNIQUE while the route is active) instead of a pickup.
  */
 class CollectionRouteStop extends Model
 {
@@ -67,6 +70,21 @@ class CollectionRouteStop extends Model
     public function run(): BelongsTo
     {
         return $this->belongsTo(Collection::class, 'collection_id');
+    }
+
+    public function smartBin(): BelongsTo
+    {
+        return $this->belongsTo(SmartBin::class)->withTrashed();
+    }
+
+    public function binTask(): BelongsTo
+    {
+        return $this->belongsTo(SmartBinCollectionTask::class, 'bin_task_id');
+    }
+
+    public function isBin(): bool
+    {
+        return $this->stop_type === RouteStopType::Bin;
     }
 
     public function hasLocation(): bool

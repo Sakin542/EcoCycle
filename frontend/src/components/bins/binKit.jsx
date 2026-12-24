@@ -115,14 +115,14 @@ export function LevelBar({ bin, large = false }) {
  * `smart-bins` channel. `event.bin` is a small snapshot (level, status, condition, last
  * reading) for patching a list at once; detail pages reload what they show. Bunched (250 ms).
  */
-export function useBinLive(onChange) {
+export function useBinLive(onChange, enabled = true) {
   const { echo } = useNotifications()
   const { user } = useAuth()
   const ref = useRef(onChange)
   ref.current = onChange
 
   useEffect(() => {
-    if (!echo || !user) return undefined
+    if (!echo || !user || !enabled) return undefined
     const queue = []
     let timer
     const handler = (e) => {
@@ -136,7 +136,7 @@ export function useBinLive(onChange) {
       clearTimeout(timer)
       channel.stopListening('.smart-bin.changed', handler)
     }
-  }, [echo, user])
+  }, [echo, user, enabled])
 }
 
 /** Merge a live snapshot into a list of bins (unknown bins are ignored). */

@@ -19,6 +19,8 @@ tags:
     description: 'Smart bins (STEP 14): people enter fill levels; overflow, maintenance and problem reports. Guide in smart-bin-management.md.'
   - name: Bin monitoring
     description: 'Bin monitoring (STEP 15): resident reports, quick updates, fill estimates (never readings), freshness, inspections, dashboard. Guide in bin-monitoring.md.'
+  - name: Bin alerts
+    description: 'Smart bin alerts, notifications and bin collection tasks (STEP 16). Guide in smart-bin-alerts.md.'
   - name: Routes
     description: Collection routes and live pickup tracking (STEP 13). Distances and times are estimates. Guide in collection-route-management.md.
 security:
@@ -726,6 +728,130 @@ paths:
       tags: [Bin monitoring]
       summary: Schedule the cleaning job an inspection suggested (STEP 14 maintenance)
       responses: { '200': { description: Scheduled }, '409': { description: 'Not suggested, or already scheduled' } }
+
+  /admin/smart-bin-alerts:
+    get:
+      tags: [Bin alerts]
+      summary: 'Alerts (smart-bins.manage): most severe first, then oldest'
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [unresolved, open, acknowledged, resolved, all] } }
+        - { name: type, in: query, schema: { type: string, enum: [almost_full, full, overflow, no_recent_update, damaged] } }
+        - { name: severity, in: query, schema: { type: string, enum: [info, warning, critical] } }
+        - { name: smart_bin_id, in: query, schema: { type: integer } }
+      responses: { '200': { description: Paginated alerts } }
+  /admin/smart-bin-alerts/summary:
+    get:
+      tags: [Bin alerts]
+      summary: 'Counts: unresolved, open, by severity, by type, resolved today'
+      responses: { '200': { description: Summary } }
+  /admin/smart-bin-alerts/acknowledge:
+    post:
+      tags: [Bin alerts]
+      summary: Acknowledge many
+      requestBody: { content: { application/json: { schema: { type: object, required: [alert_ids], properties: { alert_ids: { type: array, items: { type: integer } } } } } } }
+      responses: { '200': { description: '{ acknowledged: n }' } }
+  /admin/smart-bin-alerts/{alert}/acknowledge:
+    parameters: [{ name: alert, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Bin alerts]
+      summary: Acknowledge (stops overflow reminders)
+      responses: { '200': { description: Alert }, '409': { description: Already resolved } }
+  /admin/smart-bin-alerts/{alert}/resolve:
+    parameters: [{ name: alert, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Bin alerts]
+      summary: 'Resolve by hand: a note is required while the cause still exists (the alert then does not reopen until it ends)'
+      requestBody: { content: { application/json: { schema: { type: object, properties: { resolution_note: { type: string, maxLength: 255 } } } } } }
+      responses: { '200': { description: Alert }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/smart-bin-alerts/preferences:
+    get:
+      tags: [Bin alerts]
+      summary: My in-app and email choice per alert type
+      responses: { '200': { description: Preferences } }
+    put:
+      tags: [Bin alerts]
+      summary: 'Save my choices (overflow in-app is always on)'
+      responses: { '200': { description: Preferences } }
+  /admin/bin-collection-tasks:
+    get:
+      tags: [Bin alerts]
+      summary: 'Bin collection tasks (not residents'' pickups); meta.mode = approve | automatic'
+      responses: { '200': { description: Paginated tasks } }
+    post:
+      tags: [Bin alerts]
+      summary: A task by hand
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [smart_bin_id, reason]
+              properties:
+                smart_bin_id: { type: integer }
+                reason: { type: string }
+                priority: { type: string, enum: [normal, high, urgent] }
+                due_at: { type: string, format: date-time }
+      responses: { '201': { description: Task }, '409': { description: 'The bin already has an active task' } }
+  /admin/bin-collection-tasks/{task}/assign:
+    parameters: [{ name: task, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Bin alerts]
+      summary: 'Assign to a collector and vehicle: collector limits, vehicle availability and capacity (pickups and bins together) are checked'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [collector_id, planned_date]
+              properties:
+                collector_id: { type: integer }
+                vehicle_id: { type: integer, nullable: true }
+                planned_date: { type: string, format: date }
+                pickup_time_slot_id: { type: integer, nullable: true }
+      responses: { '200': { description: Planned }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/bin-collection-tasks/{task}/route:
+    parameters: [{ name: task, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin alerts]
+      summary: 'Add to a draft or assigned route as a "bin" stop'
+      requestBody: { content: { application/json: { schema: { type: object, required: [route_id], properties: { route_id: { type: integer } } } } } }
+      responses: { '200': { description: Planned on the route }, '409': { description: 'Already on a route, or the route can''t change' } }
+  /collector/bin-tasks:
+    get:
+      tags: [Bin alerts]
+      summary: 'My bin tasks (smart-bins.update-level); others answer 404'
+      responses: { '200': { description: Tasks } }
+  /collector/bin-tasks/{task}/complete:
+    parameters: [{ name: task, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin alerts]
+      summary: 'Emptied: saves the bin as emptied (closes the overflow and the alerts)'
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary }
+                collected_weight: { type: number }
+      responses: { '200': { description: Completed }, '404': { description: Not my task } }
+  /collector/bin-tasks/{task}/fail:
+    parameters: [{ name: task, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin alerts]
+      summary: 'Not done: a reason; the alert stays open and staff plan it again'
+      responses: { '200': { description: Failed } }
+  /geocode/search:
+    get:
+      tags: [Health]
+      summary: 'A map point for a typed address (OpenStreetMap, Bangladesh only); precision = address | area'
+      parameters:
+        - { name: district, in: query, required: true, schema: { type: string } }
+        - { name: street_address, in: query, schema: { type: string } }
+        - { name: area, in: query, schema: { type: string } }
+        - { name: upazila, in: query, schema: { type: string } }
+      responses: { '200': { description: Point }, '404': { description: Not found on the map } }
 
 components:
   securitySchemes:

@@ -65,6 +65,55 @@ class ReverseGeocoder
         return $result;
     }
 
+    /**
+     * An address typed by the person → a map point (OpenStreetMap Nominatim search, Bangladesh
+     * only). The most precise version is tried first, then without the house / road, so a pin
+     * still lands in the right area. Same rate limit, User-Agent and cache as reverse().
+     *
+     * @param  list<string>  $candidates  most precise first
+     * @return array<string, mixed>
+     */
+    public function search(array $candidates): array
+    {
+        foreach (array_values(array_unique(array_filter(array_map('trim', $candidates)))) as $i => $q) {
+            $key = 'geocode-search:'.md5(mb_strtolower($q));
+            $hit = Cache::get($key);
+            if ($hit === null) {
+                if (! RateLimiter::attempt('nominatim-global', 1, fn () => true, 1)) {
+                    // One request per second for the whole app: wait once, then give up.
+                    usleep(1_050_000);
+                    if (! RateLimiter::attempt('nominatim-global', 1, fn () => true, 1)) {
+                        throw new ApiException('The address lookup is busy. Please try again in a moment.', 429);
+                    }
+                }
+                try {
+                    $response = Http::withHeaders(['User-Agent' => config('ecocycle.geocoding.user_agent'), 'Accept-Language' => 'en'])
+                        ->timeout(6)
+                        ->get(config('ecocycle.geocoding.search_url'), ['format' => 'jsonv2', 'q' => $q, 'countrycodes' => 'bd', 'limit' => 1, 'addressdetails' => 1]);
+                } catch (Throwable $e) {
+                    Log::warning('Address search failed', ['exception' => $e::class]);
+                    throw new ApiException('The address lookup is unavailable right now. You can still drop the pin on the map.', 503);
+                }
+                if ($response->status() === 429) {
+                    throw new ApiException('The address lookup is busy. Please try again in a moment.', 429);
+                }
+                $place = $response->successful() ? ($response->json()[0] ?? null) : null;
+                $hit = is_array($place) && isset($place['lat'], $place['lon']) ? $place : false;
+                Cache::put($key, $hit, now()->addDays(30));
+            }
+            if ($hit) {
+                $lat = round((float) $hit['lat'], 7);
+                $lng = round((float) $hit['lon'], 7);
+
+                return (is_array($hit['address'] ?? null) ? $this->toSuggestion($hit, $lat, $lng) : [
+                    'display_name' => $hit['display_name'] ?? null, 'latitude' => $lat, 'longitude' => $lng, 'attribution' => 'Data © OpenStreetMap contributors, ODbL',
+                ]) + ['precision' => $i === 0 ? 'address' : 'area'];
+            }
+        }
+
+        throw new ApiException('This address was not found on the map. Drop the pin by hand instead.', 404);
+    }
+
     /** @param array<string, mixed> $place */
     private function toSuggestion(array $place, float $lat, float $lng): array
     {

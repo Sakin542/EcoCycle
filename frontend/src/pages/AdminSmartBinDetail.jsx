@@ -29,6 +29,7 @@ import { formatDate } from '../components/reports/reportKit'
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
 import { BinForm } from './AdminSmartBins'
+import { BinOpenAlerts } from '../components/bins/alertKit'
 
 const firstError = (err) => Object.values(err?.fields || {})[0] || err?.message || 'Something went wrong.'
 const dhakaDate = (days = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date(Date.now() + days * 86400000))
@@ -509,6 +510,10 @@ export default function AdminSmartBinDetail() {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <div className={`space-y-4 ${fillColumn}`}>
+              {/* STEP 16: unresolved alerts of this bin, live. */}
+              <Card title="Open alerts" aside={<Link to={`/admin/smart-bin-alerts?bin=${bin.id}`} className="text-xs font-semibold text-forest underline">All alerts</Link>}>
+                <BinOpenAlerts binId={bin.id} />
+              </Card>
               <Card title="Record a level">
                 <LevelForm bin={bin} onDone={load} />
               </Card>

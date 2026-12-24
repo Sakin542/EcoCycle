@@ -3,6 +3,7 @@
 namespace App\Services\Routing;
 
 use App\Contracts\RouteDistanceCalculator;
+use App\Enums\BinTaskStatus;
 use App\Enums\CollectionStatus;
 use App\Enums\RouteStatus;
 use App\Enums\RouteStopStatus;
@@ -13,9 +14,11 @@ use App\Models\CollectionRoute;
 use App\Models\CollectionRouteStop;
 use App\Models\Collector;
 use App\Models\RouteLivePosition;
+use App\Models\SmartBinCollectionTask;
 use App\Models\User;
 use App\Services\CollectionAssignmentService;
 use App\Services\CollectionRequestService;
+use App\Services\SmartBins\Alerts\BinTaskService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -99,6 +102,14 @@ class CollectorRouteService
         if (! $stop->status->isOpen() && ! ($action === 'collected' && $stop->status === RouteStopStatus::Done)) {
             throw new ApiException("This stop is already {$stop->status->label()}.", 409);
         }
+        if ($stop->isBin()) {
+            $this->binStopAction($stop, $user, $action, $data, $photo);
+            if (in_array($action, ['collected', 'partial', 'skip'], true)) {
+                $this->advance($route, $user);
+            }
+
+            return $route->refresh();
+        }
         $run = $stop->collection_id ? CollectionRun::query()->find($stop->collection_id) : null;
         if (! $run) {
             throw new ApiException('This stop has no pickup run. Ask staff to assign the route again.', 409);
@@ -157,9 +168,14 @@ class CollectorRouteService
         if ($route->status !== RouteStatus::InProgress) {
             throw new ApiException("This route is {$route->status->label()}.", 409);
         }
-        $open = $route->stops()->with('collectionRequest:id,request_code')->get()->filter(fn ($s) => $s->status->isOpen());
+        $open = $route->stops()->with(['collectionRequest:id,request_code', 'smartBin:id,bin_code'])->get()->filter(fn ($s) => $s->status->isOpen());
         $errors = [];
-        foreach ($open as $stop) {
+        foreach ($open->filter->isBin() as $stop) {
+            if (blank($reasons[$stop->id] ?? null)) {
+                $errors["reasons.{$stop->id}"] = "Bin {$stop->smartBin?->bin_code} is not emptied. Give a reason.";
+            }
+        }
+        foreach ($open->reject->isBin() as $stop) {
             $run = $stop->collection_id ? CollectionRun::query()->find($stop->collection_id) : null;
             if ($run?->collection_status === CollectionStatus::Collecting) {
                 $errors["reasons.{$stop->id}"] = "{$stop->collectionRequest?->request_code} is being collected. Record it as collected first.";
@@ -171,7 +187,16 @@ class CollectorRouteService
             throw ValidationException::withMessages($errors);
         }
 
-        foreach ($open as $stop) {
+        foreach ($open->filter->isBin() as $stop) {
+            // STEP 16: an unvisited bin: the task fails with the reason; the alert stays open.
+            $task = $stop->bin_task_id ? SmartBinCollectionTask::query()->find($stop->bin_task_id) : null;
+            if ($task && in_array($task->status, [BinTaskStatus::Planned, BinTaskStatus::InProgress], true)) {
+                $this->binTasks()->fail($task, $user, $reasons[$stop->id]);
+            } else {
+                $stop->forceFill(['status' => RouteStopStatus::Skipped, 'finished_at' => now(), 'skip_reason' => $reasons[$stop->id]])->save();
+            }
+        }
+        foreach ($open->reject->isBin() as $stop) {
             $run = $stop->collection_id ? CollectionRun::query()->find($stop->collection_id) : null;
             if ($run && $run->collection_status->collectorCanMoveTo(CollectionStatus::Missed)) {
                 $this->assignments->collectorUpdate($run, $user, ['status' => CollectionStatus::Missed->value, 'failure_reason' => $reasons[$stop->id]]);
@@ -362,6 +387,35 @@ class CollectorRouteService
     public function isStale(RouteLivePosition $position): bool
     {
         return $position->recorded_at->lt(now()->subMinutes((int) config('ecocycle.routes.position_stale_minutes')));
+    }
+
+    /**
+     * STEP 16: a bin stop. on_my_way / arrived start the task; collected (photo, optional weight)
+     * completes it (the bin is saved as emptied); skip fails it with the reason.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function binStopAction(CollectionRouteStop $stop, User $user, string $action, array $data, ?UploadedFile $photo): void
+    {
+        $task = $stop->bin_task_id ? SmartBinCollectionTask::query()->find($stop->bin_task_id) : null;
+        if (! $task || ! in_array($task->status, [BinTaskStatus::Planned, BinTaskStatus::InProgress], true)) {
+            throw new ApiException('This bin stop has no planned task. Ask staff to plan it again.', 409);
+        }
+        match ($action) {
+            'on_my_way', 'arrived' => $this->binTasks()->start($task, $user),
+            'collected', 'partial' => $photo
+                ? $this->binTasks()->complete($task, $user, ['collected_weight' => $data['actual_weight'] ?? $data['collected_weight'] ?? null, 'notes' => $data['notes'] ?? null], $photo)
+                : throw ValidationException::withMessages(['photo' => 'Take a photo of the emptied bin.']),
+            'skip' => blank($data['reason'] ?? null)
+                ? throw ValidationException::withMessages(['reason' => 'Say why this bin was not emptied.'])
+                : $this->binTasks()->fail($task, $user, $data['reason']),
+            default => throw ValidationException::withMessages(['action' => 'Unknown action.']),
+        };
+    }
+
+    private function binTasks(): BinTaskService
+    {
+        return app(BinTaskService::class);
     }
 
     /** Sets the next open stop's run "on the way" (the existing flow tells the resident once). */

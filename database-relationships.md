@@ -70,6 +70,13 @@ erDiagram
     smart_bin_inspection_schedules ||--o{ smart_bin_inspections : "creates"
     collectors |o--o{ smart_bin_inspection_schedules : "assigned"
     smart_bin_inspections |o--o| smart_bin_readings : "saves"
+    smart_bins ||--o{ smart_bin_alerts : "alerts (STEP 16)"
+    smart_bin_alerts ||--o{ smart_bin_alert_deliveries : "sent once"
+    users ||--o{ smart_bin_alert_preferences : "chooses"
+    smart_bins ||--o{ smart_bin_collection_tasks : "emptying jobs"
+    smart_bin_alerts |o--o{ smart_bin_collection_tasks : "creates"
+    collectors |o--o{ smart_bin_collection_tasks : "does"
+    collection_route_stops |o--o| smart_bin_collection_tasks : "bin stop"
     users |o--o{ smart_bin_readings : records
     recycling_centers ||--o{ recycling_transactions : "receives"
     waste_banks ||--o{ waste_bank_transactions : "ledger"
@@ -286,7 +293,10 @@ Every unmarked relationship is `belongsTo` on the side holding the foreign key a
 | Collection | `status($enum)` |
 | Collector / Vehicle | `available()` |
 | CollectorVehicleAssignment | `current()` |
-| SmartBin | `needsEmptying($threshold = 80)`, `recordReading(...)`, `publicBins()` and `freshness(BinFreshness)` (STEP 15) |
+| SmartBin | `needsEmptying($threshold = 80)`, `recordReading(...)`, `publicBins()` and `freshness(BinFreshness)` (STEP 15), `alerts()`, `openAlerts()`, `activeTask()` (STEP 16) |
+| SmartBinAlert (STEP 16) | `unresolved()`, `openKey(bin, type)` · `smartBin()` · `acknowledger()` · `resolver()` |
+| SmartBinCollectionTask (STEP 16) | `smartBin()` · `alert()` · `collector()` · `vehicle()` · `timeSlot()` · `routeStop()` · `creator()` · `approver()` |
+| CollectionRouteStop (STEP 16) | `smartBin()` · `binTask()` · `isBin()` |
 | RecyclingCenter / Organization | `active()` |
 | RecyclingTransaction | `between($from, $to)`, `recoveryRate()` |
 | Reward | `approved()`, `credits()`, `debits()` |

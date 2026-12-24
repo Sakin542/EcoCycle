@@ -718,7 +718,7 @@ class BinMonitoringTest extends TestCase
         $data = $this->as($this->admin)->getJson('/api/v1/admin/bin-monitoring')->assertOk()->json('data');
         $this->assertSame([
             'total' => 10, 'overflowing' => 1, 'full' => 1, 'almost_full' => 1, 'no_recent_update' => 1, 'never_updated' => 1,
-            'waiting_reports' => 2, 'inspections_due' => 1, 'inspections_overdue' => 1, 'expected_full_24h' => 1,
+            'waiting_reports' => 2, 'inspections_due' => 1, 'inspections_overdue' => 1, 'expected_full_24h' => 1, 'open_alerts' => 4, // STEP 16: B-NEVER's alert waits for the 15-minute command
         ], $data['summary']);
         $this->assertSame(['B-OVER', 'B-FULL', 'B-REP', 'B-DMG', 'B-NEVER', 'B-STALE', 'B-SOON'], array_column($data['attention'], 'bin_code'));
         $this->assertSame(['overflowing', 'confirmed_full', 'reported_full', 'damaged', 'no_recent_update', 'no_recent_update', 'expected_full'], array_column($data['attention'], 'reason'));
