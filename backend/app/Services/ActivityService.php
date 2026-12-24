@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Enums\CollectionRequestStatus;
 use App\Enums\CollectionStatus;
+use App\Enums\SubmissionStatus;
 use App\Enums\WasteReportStatus;
 use App\Models\CollectionStatusHistory;
+use App\Models\RecyclingSubmissionHistory;
 use App\Models\Reward;
 use App\Models\User;
 use App\Models\WasteReportStatusHistory;
@@ -22,7 +24,7 @@ class ActivityService
     /** Newest entries looked at per source; the timeline covers at most this much history. */
     private const PER_SOURCE = 300;
 
-    public const TYPES = ['pickup', 'report', 'reward'];
+    public const TYPES = ['pickup', 'report', 'reward', 'recycling'];
 
     public function paginate(User $user, ?string $type = null, int $perPage = 20, int $page = 1): LengthAwarePaginator
     {
@@ -30,6 +32,7 @@ class ActivityService
             ->when(! $type || $type === 'pickup', fn (Collection $c) => $c->concat($this->pickups($user)))
             ->when(! $type || $type === 'report', fn (Collection $c) => $c->concat($this->reports($user)))
             ->when(! $type || $type === 'reward', fn (Collection $c) => $c->concat($this->rewards($user)))
+            ->when(! $type || $type === 'recycling', fn (Collection $c) => $c->concat($this->recycling($user)))
             ->sortByDesc('at')->values();
 
         return new LengthAwarePaginator($items->forPage($page, $perPage)->values(), $items->count(), $perPage, $page);
@@ -84,6 +87,27 @@ class ActivityService
                     'at' => $h->created_at?->toIso8601String(),
                 ];
             })->values();
+    }
+
+    /** STEP 18: the resident's recycling submissions, step by step. @return Collection<int, array<string, mixed>> */
+    private function recycling(User $user): Collection
+    {
+        return RecyclingSubmissionHistory::query()
+            ->join('recycling_submissions', 'recycling_submissions.id', '=', 'recycling_submission_histories.recycling_submission_id')
+            ->where('recycling_submissions.user_id', $user->id)
+            // Status changes only (notes such as "pickup moved" keep the same status).
+            ->whereRaw("recycling_submission_histories.new_status <> COALESCE(recycling_submission_histories.old_status, '')")
+            ->orderByDesc('recycling_submission_histories.created_at')->limit(self::PER_SOURCE)
+            ->get(['recycling_submission_histories.id', 'recycling_submission_histories.recycling_submission_id', 'recycling_submission_histories.new_status', 'recycling_submission_histories.created_at', 'recycling_submissions.submission_code'])
+            ->map(fn ($h) => [
+                'id' => 'recycling-'.$h->id,
+                'type' => 'recycling',
+                'title' => 'Recycling: '.($h->new_status instanceof SubmissionStatus ? $h->new_status->label() : (SubmissionStatus::tryFrom((string) $h->new_status)?->label() ?? (string) $h->new_status)),
+                'detail' => $h->submission_code,
+                'status' => $h->new_status instanceof SubmissionStatus ? $h->new_status->value : (string) $h->new_status,
+                'path' => '/dashboard/recycling/'.$h->recycling_submission_id,
+                'at' => $h->created_at?->toIso8601String(),
+            ])->values();
     }
 
     /** @return Collection<int, array<string, mixed>> */

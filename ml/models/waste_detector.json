@@ -36,8 +36,8 @@
     "general_trash": "general-waste"
   },
   "imgsz": 640,
-  "test_map50": 0.7879,
-  "test_map50_95": 0.6979,
-  "test_precision": 0.7832,
-  "test_recall": 0.7709
+  "test_map50": 0.8092,
+  "test_map50_95": 0.694,
+  "test_precision": 0.7981,
+  "test_recall": 0.7908
 }

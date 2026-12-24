@@ -13,6 +13,7 @@ RUN apt-get update \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install pdo_mysql zip intl bcmath opcache gd exif pcntl \
     && printf '%s\n' 'memory_limit=256M' \
+        'upload_max_filesize=12M' 'post_max_size=48M' 'max_file_uploads=20' \
         'opcache.enable_cli=1' 'opcache.validate_timestamps=1' 'opcache.revalidate_freq=1' \
         'opcache.memory_consumption=192' 'opcache.max_accelerated_files=20000' \
         'realpath_cache_ttl=600' > /usr/local/etc/php/conf.d/ecocycle.ini \

@@ -957,6 +957,43 @@ resident eligible), `rating` (CHECK 1–5), `comment`, `status` (published | hid
 Append-only history of each record: `recycling_transaction_id`, `old_status`, `new_status`, `recycled_weight`,
 `rejected_weight`, `note`, `changed_by`, `created_at`. The model refuses updates and deletes.
 
+#### `recycling_submissions` (STEP 18)
+
+`submission_code` unique · `user_id` · `recycling_center_id` · `method` (drop_off | pickup) ·
+`collection_request_id` nullable UNIQUE (one normal pickup) · `address_id`, `pickup_time_slot_id` (pickups) ·
+`planned_date` · `status` (draft, submitted, accepted, received, completed, rejected, cancelled, expired; not
+mass assignable) · `notes`, `reason` · `submitted_at`, `accepted_at`, `decided_by`, `received_by`,
+`received_at`, `completed_at`, `cancelled_at`, `expired_at` · `reminded_for`. Indexes `rs_user_status_index`,
+`rs_center_status_date_index`, `rs_status_date_index`.
+
+#### `recycling_submission_items` (STEP 18)
+
+`recycling_submission_id` (cascade) · `position` · `waste_category_id`, `waste_item_id` ·
+`estimated_quantity` DECIMAL(10,2) + `estimated_unit` (the resident's estimate, never a final weight) ·
+`original_waste_category_id`, `original_waste_item_id` (what the resident entered when staff changed it) ·
+`added_by_center` · `received_weight_kg`, `accepted_weight_kg`, `rejected_weight_kg` DECIMAL(10,2)
+(accepted + rejected = received) · `grade` (A | B | C | rejected), `grade_reason`, `grade_reason_text`,
+`graded_by`, `graded_at` · `note` · AI record: `ai_suggestion_shown`, `ai_shown_before_choice`,
+`ai_suggested_grade`, `ai_confidence`, `ai_model`, `ai_agreed` (never the grade itself).
+
+#### `recycling_item_photos` and `recycling_item_photo_analyses` (STEP 18)
+
+Photos: `recycling_submission_item_id`, `taken_by` (resident | center), `path` (private disk),
+`size_bytes`, `uploaded_by`. Analyses (one per photo, UNIQUE): `status` (pending, completed, failed),
+`predicted_category`, `confidence`, `top_predictions`, `detections`, `classifier_model`, `check_result`
+(ok, different_material, mixed, unclear), `check_message`, and only from a trained grader:
+`suggested_grade`, `grade_confidence`, `grade_probabilities`, `grader_model`, `grade_note`; `error`,
+`attempts`, `analysed_at`.
+
+#### `recycling_submission_histories` and `material_grading_guides` (STEP 18)
+
+Histories: `recycling_submission_id`, `old_status`, `new_status`, `changed_by`, `note`, `created_at`;
+never edited or deleted. Guides: `waste_category_id`, `waste_item_id`, `item_key`, `grade`,
+`description`, `example_photo_path`, `active`, `updated_by`; UNIQUE (category, item_key, grade) `mgg_unique`.
+
+STEP 18 also adds `recycling_submission_item_id` (nullable, UNIQUE) to `recycling_transactions` (with
+`grade`) and to `waste_transactions`: one processing record and one ledger row per submitted material.
+
 #### `recycling_transactions`
 
 | Column | Type | Null | Default | Key / reference |

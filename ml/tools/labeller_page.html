@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plastic grading · EcoCycle (local)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#F4F2EA;--panel:#F0F2E8;--card:#FBFAF5;--line:rgba(28,42,32,.09);--ink:#1C2A20;--mute:rgba(28,42,32,.6);--leaf:#22A045;--forest:#1F4A2E;
+        --sage:#E8ECDD;--A:#22A045;--B:#D99A1B;--C:#C8462F;--skip:#7D8A80;--r:16px;--shadow:0 1px 2px rgba(28,42,32,.04),0 8px 24px -12px rgba(28,42,32,.18)}
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0;font:14px/1.5 Inter,system-ui,sans-serif;background:var(--bg) radial-gradient(rgba(28,42,32,.035) 1px,transparent 1px) 0 0/4px 4px;color:var(--ink);display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr);height:100vh;overflow:hidden}
+  .top{grid-column:1/-1}
+  /* stage */
+  #stage{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;min-width:0;min-height:0;padding:0 0 16px 18px}
+  .top{display:flex;align-items:center;gap:12px;padding:12px 18px}
+  .brand{font:22px "DM Serif Display",Georgia,serif;color:var(--forest)}.brand span{color:var(--leaf)}.brand small{font:600 13px Inter,sans-serif;color:var(--mute);margin-left:6px}
+  .pill{padding:3px 11px;border-radius:99px;font-size:12px;font-weight:600;background:var(--sage);color:var(--forest)}
+  .pill.live{background:rgba(34,160,69,.12);color:var(--leaf)} .pill.live::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--leaf);animation:pulse 1.4s infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  .grow{flex:1}
+  .caption{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:var(--card);border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--shadow)}
+  .cfile{font:18px "DM Serif Display",Georgia,serif;color:var(--forest);margin-right:4px}
+  .cchip{padding:3px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--ink)}
+  #msg:not(:empty){padding:3px 10px;border-radius:99px;background:rgba(200,70,47,.1);font-size:12px}
+  #view{position:relative;overflow:hidden;cursor:zoom-in;min-height:0;padding:10px;border-radius:20px;background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line)}
+  #view.zoom{cursor:zoom-out}
+  #img{display:block;width:100%;height:100%;object-fit:contain;border-radius:12px;transition:transform .12s ease;user-select:none}
+  #badge{position:absolute;top:16px;left:16px;padding:6px 14px;border-radius:99px;font-weight:800;font-size:15px;box-shadow:var(--shadow);color:#fff;display:none}
+  #flash{position:absolute;inset:auto 0 22px;margin:auto;width:max-content;padding:8px 18px;border-radius:99px;background:var(--forest);color:#fff;font-weight:700;box-shadow:var(--shadow);opacity:0;transform:translateY(8px);transition:.18s}
+  #flash.on{opacity:1;transform:none}
+  #samebar{position:absolute;top:16px;right:16px;padding:6px 12px;border-radius:10px;background:var(--forest);color:#fff;font-weight:700;display:none}
+  .strip{display:flex;gap:8px;padding:10px 14px;overflow:hidden;align-items:center;background:var(--card);border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--shadow);height:78px}
+  .strip .lbl{color:var(--mute);font-size:12px;margin-right:4px;white-space:nowrap}
+  .th{position:relative;width:54px;height:54px;border-radius:9px;overflow:hidden;flex:none;border:2px solid transparent;cursor:pointer}
+  .th img{width:100%;height:100%;object-fit:cover} .th b{position:absolute;right:2px;bottom:2px;font-size:10px;padding:0 5px;border-radius:6px;color:#fff}
+  /* side */
+  aside{min-height:0;overflow:auto;padding:0 18px 16px 12px;display:flex;flex-direction:column;gap:12px}
+  aside .card.fill{flex:1}
+  .card{background:var(--card);border-radius:var(--r);padding:12px 14px;border:1px solid var(--line);box-shadow:var(--shadow)}
+  .h{font:17px "DM Serif Display",Georgia,serif;color:var(--forest);margin:0 0 6px}
+  .ringwrap{display:flex;align-items:center;gap:14px}
+  .ring{--p:0;width:86px;height:86px;border-radius:50%;background:conic-gradient(var(--leaf) calc(var(--p)*1%),var(--sage) 0);display:grid;place-items:center;flex:none}
+  .ring div{width:68px;height:68px;border-radius:50%;background:var(--card);display:grid;place-items:center;font:20px "DM Serif Display",Georgia,serif;color:var(--forest)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px} .kv dt{color:var(--mute)} .kv dd{margin:0;font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:8px}
+  .stat{border-radius:12px;padding:8px;text-align:center;background:var(--panel);border:1px solid var(--line)}
+  .stat .n{font-size:20px;font-weight:800} .stat .t{font-size:11px;color:var(--mute);white-space:nowrap} .stat i{display:block;height:4px;border-radius:3px;margin-top:6px;background:var(--sage);overflow:hidden} .stat i u{display:block;height:100%}
+  .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .key{border:0;border-radius:12px;padding:10px 4px;font-weight:800;font-size:15px;cursor:pointer;color:#fff;box-shadow:var(--shadow);transition:transform .08s,filter .15s}
+  .key small{display:block;font-weight:600;font-size:10.5px;opacity:.8} .key:hover{filter:brightness(1.1)} .key:active{transform:scale(.96)}
+  .row2{display:flex;gap:8px;margin-top:8px} .ghost{flex:1;border:1px solid rgba(31,74,46,.25);background:transparent;color:var(--forest);border-radius:10px;padding:7px;cursor:pointer;font-weight:600}
+  .ghost.on{background:var(--forest);color:#fff;border-color:var(--forest)}
+  .rules div{display:grid;grid-template-columns:30px 1fr;gap:8px;margin:4px 0;align-items:start;font-size:12.5px;line-height:1.35}
+  .chip{display:inline-grid;place-items:center;width:26px;height:22px;border-radius:7px;font-weight:800;font-size:12px;color:#fff}
+  .note{font-size:12px;color:var(--mute);border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
+  #msg{color:var(--C);font-weight:600;min-height:0} kbd{font:11px ui-monospace,monospace;padding:1px 5px;border-radius:5px;background:var(--sage);border:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px} td{padding:5px 4px;border-bottom:1px solid var(--line)}
+  td button{border:0;border-radius:6px;padding:2px 7px;margin:1px;font-weight:700;cursor:pointer;color:#fff}
+  .big{font:30px "DM Serif Display",Georgia,serif} .cta{width:100%;border:0;border-radius:99px;padding:11px;font-weight:700;cursor:pointer;background:var(--forest);color:#fff;margin-top:8px;box-shadow:var(--shadow)}
+  @media (max-width:900px){body{grid-template-columns:1fr;overflow:auto} #stage{height:70vh}}
+</style>
+</head>
+<body>
+<div class="top">
+    <div class="brand">Eco<span>Cycle</span><small>plastic grading</small></div>
+    <span class="pill live" id="live">saved live</span>
+    <span class="pill" id="mode">grading</span>
+    <span class="grow"></span>
+    <span class="pill" id="clock"></span>
+  </div>
+<section id="stage">
+  <div class="caption">
+    <span class="cfile" id="fname">–</span>
+    <span class="cchip" id="pos">–</span>
+    <span class="cchip" id="dims">–</span>
+    <span class="cchip" id="saved">not graded yet</span>
+    <span class="cchip" id="item">–</span>
+    <span class="cchip" id="zoomv">100%</span>
+    <span id="msg"></span>
+  </div>
+
+  <div id="view"><img id="img" alt="photo to grade"><div id="badge"></div><div id="samebar">S · same item as previous photo</div><div id="flash"></div></div>
+  <div class="strip" id="strip"></div>
+</section>
+
+<aside>
+  <div class="card">
+    <p class="h">Progress</p>
+    <div class="ringwrap">
+      <div class="ring" id="ring"><div id="pct">0%</div></div>
+      <dl class="kv" style="flex:1">
+        <dt>Graded</dt><dd id="graded">0</dd>
+        <dt>Left</dt><dd id="left">0</dd>
+        <dt>Speed</dt><dd id="speed">–</dd>
+        <dt>Time left</dt><dd id="eta">–</dd>
+      </dl>
+    </div>
+    <div class="stats" style="margin-top:12px" id="stats"></div>
+  </div>
+
+  </div>
+
+  <div class="card">
+    <p class="h">Grade (keys or click)</p>
+    <div class="keys">
+      <button class="key" style="background:var(--A)" data-g="A">A<small>clean</small></button>
+      <button class="key" style="background:var(--B)" data-g="B">B<small>a little dirt</small></button>
+      <button class="key" style="background:var(--C)" data-g="C">C<small>clearly dirty</small></button>
+      <button class="key" style="background:var(--skip)" data-g="skip">X<small>skip</small></button>
+    </div>
+    <div class="row2">
+      <button class="ghost" id="sameBtn"><kbd>S</kbd> same item</button>
+      <button class="ghost" id="backBtn"><kbd>⌫</kbd> back</button>
+    </div>
+  </div>
+
+  <div class="card rules fill">
+    <p class="h">Rules</p>
+    <div><span class="chip" style="background:var(--A)">A</span><span><b>Clean.</b> No visible food or dirt, tiny dust is fine.</span></div>
+    <div><span class="chip" style="background:var(--B)">B</span><span><b>A little dirt.</b> A few spots or a small stain, most of the item is clean.</span></div>
+    <div><span class="chip" style="background:var(--C)">C</span><span><b>Clearly dirty.</b> Food left inside, or dirt over a large part.</span></div>
+    <div><span class="chip" style="background:var(--skip)">X</span><span><b>Skip.</b> Not plastic, unclear photo, or I cannot decide.</span></div>
+    <p class="note">Look at the <b>item only</b>. Ignore stains on the table behind it. Click or scroll the photo to zoom.</p>
+  </div>
+
+  <div class="card" id="end" style="display:none"></div>
+</aside>
+
+<script>
+const COLORS={A:'var(--A)',B:'var(--B)',C:'var(--C)',skip:'var(--skip)'}, NAMES={A:'A · clean',B:'B · a little dirt',C:'C · clearly dirty',skip:'skipped'};
+let S=null,i=0,same=false,zoom=1,mode='grade',ri=0;
+const session={start:Date.now(),n:0};
+const $=id=>document.getElementById(id);
+async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+const img=f=>'/img/'+encodeURIComponent(f);
+function flash(t,c){const f=$('flash');f.textContent=t;f.style.background=c||'#000a';f.classList.add('on');clearTimeout(flash.t);flash.t=setTimeout(()=>f.classList.remove('on'),650)}
+function setZoom(z,e){zoom=z;const im=$('img');if(e){const b=im.getBoundingClientRect();im.style.transformOrigin=`${(e.clientX-b.left)/b.width*100}% ${(e.clientY-b.top)/b.height*100}%`}im.style.transform=`scale(${z})`;$('view').classList.toggle('zoom',z>1);$('zoomv').textContent='zoom '+Math.round(z*100)+'%'}
+$('view').onclick=e=>setZoom(zoom>1?1:2.5,e);
+$('view').onwheel=e=>{e.preventDefault();setZoom(Math.max(1,Math.min(6,zoom-e.deltaY*0.003)),e)};
+$('img').onload=()=>{$('dims').textContent=`${$('img').naturalWidth} × ${$('img').naturalHeight} px`};
+function fmt(ms){const m=Math.round(ms/60000);return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`}
+function progress(){
+  const c=S.counts,total=S.files.length,done=S.graded,p=total?Math.round(100*done/total):0;
+  $('ring').style.setProperty('--p',p);$('pct').textContent=p+'%';$('graded').textContent=`${done} / ${total}`;$('left').textContent=S.left;
+  const mins=(Date.now()-session.start)/60000, rate=session.n/Math.max(mins,0.5);
+  $('speed').textContent=session.n?`${rate.toFixed(1)} photos/min`:'–';
+  $('eta').textContent=session.n>=3&&rate>0?fmt(S.left/rate*60000):'–';
+  $('stats').innerHTML=['A','B','C','skip'].map(g=>{const n=c[g]||0,q=done?Math.round(100*n/done):0;return `<div class="stat"><div class="n" style="color:${COLORS[g]}">${n}</div><div class="t">${g==='skip'?'X':g} · ${q}%</div><i><u style="width:${q}%;background:${COLORS[g]}"></u></i></div>`}).join('');
+}
+function strip(){
+  const recent=S.files.slice(Math.max(0,i-8),i).reverse(); const nxt=S.files[i+1];
+  let h=`<span class="lbl">Previous</span>`+recent.map((f,k)=>{const L=S.labels[f];return `<div class="th" title="${f}" style="border-color:${L?COLORS[L.grade]:'transparent'}" onclick="go(${i-1-k})"><img src="${img(f)}" loading="lazy">${L?`<b style="background:${COLORS[L.grade]}">${L.grade==='skip'?'X':L.grade}</b>`:''}</div>`}).join('');
+  if(nxt) h+=`<span class="grow"></span><span class="lbl">Next</span><div class="th" title="${nxt}" onclick="go(${i+1})"><img src="${img(nxt)}" loading="lazy"></div>`;
+  $('strip').innerHTML=h;
+}
+function show(){
+  progress(); setZoom(1); $('msg').textContent='';
+  if(mode==='recheck'){const f=S.recheck.files[ri];if(f===undefined){mode='grade';return end()}
+    $('mode').textContent=`recheck ${ri+1} / ${S.recheck.total}`;$('img').src=img(f);$('fname').textContent='hidden during the recheck';
+    $('pos').textContent=`${ri+1} of ${S.recheck.total}`;$('saved').textContent='hidden';$('item').textContent='–';$('badge').style.display='none';$('samebar').style.display='none';$('strip').innerHTML='<span class="lbl">Recheck: grade again without seeing your first answer.</span>';return}
+  $('mode').textContent='grading';
+  if(i>=S.files.length) return end();
+  $('end').style.display='none';
+  const f=S.files[i],L=S.labels[f];
+  $('img').src=img(f);$('fname').textContent=f;$('pos').textContent=`photo ${i+1} / ${S.files.length}`;
+  $('saved').innerHTML=L?`<span style="color:${COLORS[L.grade]}">${NAMES[L.grade]}</span>`:'not graded yet';
+  $('item').textContent=L?L.item_id:(same?'same item as previous':'new item');
+  const b=$('badge');if(L){b.style.display='block';b.style.background=COLORS[L.grade];b.style.color='#fff';b.textContent=NAMES[L.grade]}else b.style.display='none';
+  $('samebar').style.display=same?'block':'none';$('sameBtn').classList.toggle('on',same);
+  strip();
+}
+function go(k){if(mode!=='grade'||k<0||k>=S.files.length)return;i=k;same=false;show()}
+function end(){
+  $('img').removeAttribute('src');$('badge').style.display='none';$('fname').textContent='–';$('pos').textContent='all photos graded';$('strip').innerHTML='';
+  const R=S.recheck,e=$('end');e.style.display='block';let h='<p class="h">Self-check</p>';if(S.test){e.innerHTML='<p class="h">Test grading finished</p><p>All test photos have your grade. Tell Claude; it compares them with the assistant\'s grades before any training.</p>';return}
+  if(!R) h+=`<p>All photos are graded. Now grade 50 random photos again, without seeing your first answer.</p><button class="cta" onclick="startRecheck()">Start the 50-photo recheck</button>`;
+  else if(R.answered<R.total) h+=`<p>${R.answered} of ${R.total} answered.</p><button class="cta" onclick="contRecheck()">Continue the recheck</button>`;
+  else{const p=Math.round(R.agreement*100),ok=R.agreement>=R.min;
+    h+=`<div class="big" style="color:${ok?'var(--A)':'var(--C)'}">${p}% the same</div><p>${ok?'80% or more: your grades are consistent enough to train.':'Below 80%: decide the final grade of the photos below before training.'}</p>`;
+    if(R.different.length) h+=`<table>${R.different.map(d=>`<tr><td><a href="#" style="color:var(--ink)" onclick="peek('${d.file}');return false">${d.file}</a></td><td>1st <b>${d.first}</b> · 2nd <b>${d.second}</b> · final <b>${d.final}</b></td><td>${['A','B','C','skip'].map(g=>`<button style="background:${COLORS[g]}" onclick="fix('${d.file}','${g}')">${g==='skip'?'X':g}</button>`).join('')}</td></tr>`).join('')}</table><p class="note">The buttons set the FINAL grade in realwaste_labels.csv.</p>`;
+    h+=`<button class="cta" style="background:transparent;color:var(--forest);border:1px solid rgba(31,74,46,.25)" onclick="startRecheck()">Start a new recheck</button>`}
+  e.innerHTML=h;
+}
+function peek(f){$('img').src=img(f);$('fname').textContent=f}
+async function startRecheck(){S=await api('/api/recheck/start',{});mode='recheck';ri=0;$('end').style.display='none';show()}
+function contRecheck(){mode='recheck';ri=S.recheck.next;$('end').style.display='none';show()}
+async function fix(f,g){S=await api('/api/label',{file:f,grade:g,keep_item:true});flash('Final grade saved',COLORS[g]);end()}
+async function grade(g){
+  try{
+    if(mode==='recheck'){S=await api('/api/recheck/answer',{file:S.recheck.files[ri],grade:g});flash('Saved',COLORS[g]);ri++;return show()}
+    if(i>=S.files.length)return;
+    S=await api('/api/label',{file:S.files[i],grade:g,same});session.n++;flash(`Saved · ${NAMES[g]}`,COLORS[g]);same=false;i++;show();
+  }catch(err){$('msg').textContent=err.message}
+}
+function toggleSame(){if(mode!=='grade')return;if(S.test){$('msg').textContent='S is not used for the test photos.';return}if(i===0){$('msg').textContent='The first photo has no previous photo.';return}same=!same;show()}
+function back(){if(mode==='grade'&&i>0){i--;same=false;show()}}
+document.querySelectorAll('.key').forEach(b=>b.onclick=()=>grade(b.dataset.g));
+$('sameBtn').onclick=toggleSame;$('backBtn').onclick=back;
+document.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
+  if(k==='backspace'){e.preventDefault();return back()} if(k==='s'){e.preventDefault();return toggleSame()}
+  const g={a:'A',b:'B',c:'C',x:'skip'}[k];if(g){e.preventDefault();grade(g)}};
+setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});if(S)progress()},5000);
+// Live: also picks up grades saved from another tab of this page.
+setInterval(async()=>{if(document.hidden||!S)return;try{const n=await api('/api/state');if(n.graded!==S.graded){S=n;progress();if(mode==='grade')strip()}}catch{$('live').textContent='offline';$('live').classList.remove('live')}},4000);
+(async()=>{S=await api('/api/state');if(S.test){$('sameBtn').style.display='none';document.querySelector('.brand small').textContent='TEST photos · your grades are the answers';document.title='TEST grading · EcoCycle (local)'}i=S.next===null?S.files.length:S.next;$('clock').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});show()})();
+</script>
+</body>
+</html>

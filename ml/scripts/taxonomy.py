@@ -45,6 +45,22 @@ BDWASTE = {
     "wire": "e-waste",
 }
 
+# RealWaste (UCI 908, CC BY 4.0): folder -> category, as decided in Step 18 follow-up.
+REALWASTE = {
+    "cardboard": "paper", "paper": "paper", "food organics": "organic", "vegetation": "organic",
+    "glass": "glass", "metal": "metal", "plastic": "plastic",
+    "miscellaneous trash": "general-waste", "textile trash": "general-waste",
+}
+
+# ETID-v2 (Mendeley bndsgcspbx v2, CC BY 4.0; its sources are CC BY 4.0, CC0 or CDLA-Permissive-1.0).
+# Mapping approved by the owner (Step 18 follow-up): batteries and bulbs are hazardous, like the detector's items.
+ETID_HAZARDOUS = {"battery", "light bulb"}
+
+
+def etid_category(folder: str) -> str:
+    return "hazardous" if folder.lower() in ETID_HAZARDOUS else "e-waste"
+
+
 # --- detection sources: label -> item --------------------------------------------
 
 BD_EWASTE = {
@@ -63,6 +79,25 @@ CODD = {
     "foam": "construction_other", "pipes": "construction_other", "wood": "wood", "plastic": "plastic_other",
     "general_w": "general_trash",
 }
+
+# Cox's Bazar beach plastic (Mendeley bdzg4tjy63 v3, CC BY 4.0). Mapping approved by the owner (Step 18 follow-up):
+# snack packets count as general trash, like TACO's crisp packets. Unclear classes are skipped, and every
+# image that shows one is left out, so the detector is never taught that such an object is background.
+COXS_BAZAR = {
+    "bottle": "plastic_bottle", "polythene": "plastic_bag", "bag": "plastic_bag",
+    "cup": "plastic_other", "straw": "plastic_other", "spoon": "plastic_other", "bottle_cap": "plastic_other",
+    "packet": "general_trash", "rope": "general_trash", "net": "general_trash",
+}
+COXS_BAZAR_SKIP = {"toy", "sunglass", "others", "fishing_item"}
+
+# pLitterStreet (Zenodo 8288500, CC BY 4.0). Mapping approved by the owner (Step 18 follow-up). Only photos with
+# a mapped class and NO "litter" (no material), "pile" or "trash bin" box are used, so nothing unmapped is ever
+# taught as background.
+PLITTER = {
+    "bottle": "plastic_bottle", "plastic bag": "plastic_bag", "straw": "plastic_other", "cup": "plastic_other",
+    "sachet": "general_trash", "rope": "general_trash", "face mask": "general_trash",
+}
+PLITTER_SKIP = {"litter", "pile", "trash bin"}
 
 
 def taco_item(name: str, supercategory: str) -> str | None:

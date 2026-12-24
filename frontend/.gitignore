@@ -2,3 +2,5 @@ node_modules
 dist
 .env
 .env.local
+# Browser tests: screenshots, traces and reports stay out of git
+e2e-output/

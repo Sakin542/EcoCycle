@@ -36,7 +36,14 @@ def main():
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--name", default="waste")
+    ap.add_argument("--data", default="det", help="dataset folder under data/")
+    ap.add_argument("--out", default=None, help="candidate folder: model, metrics and runs go there, models/ is left alone")
     args = ap.parse_args()
+    global DATA, RUNS, MODELS
+    DATA = ML / "data" / args.data / "data.yaml"
+    if args.out:
+        MODELS = Path(args.out).resolve()
+        RUNS = MODELS / "runs" / "det"
 
     assert torch.cuda.is_available(), "CUDA GPU not available"
     MODELS.mkdir(parents=True, exist_ok=True)

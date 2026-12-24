@@ -20,6 +20,7 @@ use App\Models\Collection as CollectionRun;
 use App\Models\RecyclingCenter;
 use App\Models\RecyclingCenterReview;
 use App\Models\RecyclingCenterSpecialHour;
+use App\Models\RecyclingSubmission;
 use App\Models\RecyclingTransaction;
 use App\Services\RecyclingCenters\CenterCapacityService;
 use App\Services\RecyclingCenters\CenterHoursService;
@@ -147,6 +148,8 @@ class ManagerRecyclingCenterController extends Controller
         $rows = CollectionRun::query()->with(['collectionRequest.category', 'collector.user'])
             ->whereIn('collection_status', [CollectionStatus::Collected->value, CollectionStatus::PartiallyCollected->value, CollectionStatus::Delivered->value])
             ->whereDoesntHave('recyclingTransactions')
+            // STEP 18: pickups booked through a recycling submission are received under Submissions.
+            ->whereNotIn('collection_request_id', RecyclingSubmission::query()->whereNotNull('collection_request_id')->select('collection_request_id'))
             ->orderByDesc('completed_at')->limit(100)->get();
 
         return ApiResponse::success($rows->map(fn (CollectionRun $r) => [

@@ -23,6 +23,6 @@
   ],
   "resize": 255,
   "model": "efficientnet_b0",
-  "test_accuracy": 0.859,
-  "test_macro_f1": 0.8787
+  "test_accuracy": 0.9402,
+  "test_macro_f1": 0.9478
 }

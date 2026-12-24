@@ -72,6 +72,12 @@ reporters.
 2. `docker compose restart vision` to load them.
 3. Optionally `php artisan vision:analyze --all`.
 
+Safer (Step 18 follow-up): train into `ml/candidates/`, compare with `ml/scripts/compare_models.py` on the same
+test photos, and replace only after the owner agrees; keep the old files in `ml/backup/`. In December 2026 the
+detector (new data: Cox's Bazar) and the classifier (new data: RealWaste, ETID-v2) were replaced this way;
+results and known limits (plastic bottles: 25 of 68 found at confidence 0.30) are in [ML.md](ML.md). To switch
+back: copy `ml/backup/pre-step19-20261224/models/*` to `ml/models/` and `docker compose restart vision`.
+
 ## Tests
 
 `tests/Feature/Api/WasteReportVisionTest.php` (vision service faked with `Http::fake`):
@@ -102,3 +108,17 @@ report's analysed photos. The model's own answer is kept beside it. Each change 
 `audit_logs`. `php artisan vision:export-training-data` labels corrected photos with the
 correction, even before the report is confirmed; `--corrections-only` exports just those.
 Retrain with that export to improve the model where it was wrong.
+
+## Recycling photos and grading (STEP 18)
+
+The same service checks recycling photos (`AnalyzeRecyclingPhoto`, same queue, same cleaning in
+`App\Support\VisionResult`). It knows the **material**, not quality: the result is `ok`,
+`different_material`, `mixed` or `unclear`, a hint for center staff only. Grade suggestions (A, B, C)
+come only from an optional trained model: `POST /grade` (multipart `image` + `material`) answers
+`grade: null` with a reason when no `waste_grader.onnx` is installed or the material is not
+supported. `GET /health` shows `grader`, `grader_version` and `grader_materials`. Without the model
+the service starts and works exactly as before. Details, and the steps to train and switch on
+grading: [recycling-management.md](recycling-management.md#what-the-ai-can-and-cannot-do).
+
+After changing `ml/service/app.py`, rebuild the container: `docker compose up -d --build vision`.
+Service tests (no training, a tiny test model in a temp folder): `cd ml && .venv/Scripts/python -m unittest service/test_app.py -v`.

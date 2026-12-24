@@ -14,6 +14,7 @@ use App\Http\Controllers\API\Admin\CollectorController;
 use App\Http\Controllers\API\Admin\MissedPickupManagementController;
 use App\Http\Controllers\API\Admin\PickupTimeSlotController as AdminPickupTimeSlotController;
 use App\Http\Controllers\API\Admin\RecyclingCenterController as AdminRecyclingCenterController;
+use App\Http\Controllers\API\Admin\RecyclingController as AdminRecyclingController;
 use App\Http\Controllers\API\Admin\RouteTemplateController;
 use App\Http\Controllers\API\Admin\SmartBinController;
 use App\Http\Controllers\API\Admin\SmartBinRecordsController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\API\Admin\WasteReportManagementController;
 use App\Http\Controllers\API\Admin\WasteReportVerificationController;
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\CenterReviewController;
+use App\Http\Controllers\API\CenterSubmissionController;
 use App\Http\Controllers\API\CleanupAssignmentController;
 use App\Http\Controllers\API\CleanupEvidenceController;
 use App\Http\Controllers\API\CollectionHistoryController;
@@ -57,6 +59,7 @@ use App\Http\Controllers\API\RecurringPickupController;
 use App\Http\Controllers\API\RecyclingCenterController;
 use App\Http\Controllers\API\RecyclingMapController;
 use App\Http\Controllers\API\RecyclingRecordController;
+use App\Http\Controllers\API\RecyclingSubmissionController;
 use App\Http\Controllers\API\ResidentBinController;
 use App\Http\Controllers\API\RewardController;
 use App\Http\Controllers\API\RoleController;
@@ -588,8 +591,38 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::get('/recycling-records', [RecyclingRecordController::class, 'index'])
             ->middleware('permission:recycling-records.view|reports.view')->name('recycling-records.index');
 
+        // --- Recycling submissions (STEP 18) -----------------------------------------
+        // Residents (recycling.submit): their own submissions only; others answer 404.
+        Route::prefix('recycling')->name('recycling.')->middleware('permission:recycling.submit')->group(function () {
+            Route::get('/materials', [RecyclingSubmissionController::class, 'materials'])->name('materials');
+            Route::post('/center-suggestions', [RecyclingSubmissionController::class, 'suggestCenters'])->middleware('throttle:recycling-submissions')->name('center-suggestions');
+            Route::get('/statistics', [RecyclingSubmissionController::class, 'statistics'])->name('statistics');
+            Route::get('/export', [RecyclingSubmissionController::class, 'export'])->middleware('throttle:recycling-exports')->name('export');
+            Route::get('/submissions', [RecyclingSubmissionController::class, 'index'])->name('submissions.index');
+            Route::post('/submissions', [RecyclingSubmissionController::class, 'store'])->middleware('throttle:recycling-submissions')->name('submissions.store');
+            Route::get('/submissions/{submission}', [RecyclingSubmissionController::class, 'show'])->whereNumber('submission')->name('submissions.show');
+            Route::put('/submissions/{submission}', [RecyclingSubmissionController::class, 'update'])->whereNumber('submission')->middleware('throttle:recycling-submissions')->name('submissions.update');
+            Route::post('/submissions/{submission}/submit', [RecyclingSubmissionController::class, 'submit'])->whereNumber('submission')->name('submissions.submit');
+            Route::post('/submissions/{submission}/cancel', [RecyclingSubmissionController::class, 'cancel'])->whereNumber('submission')->name('submissions.cancel');
+            Route::post('/submissions/{submission}/items/{item}/photos', [RecyclingSubmissionController::class, 'addPhoto'])->whereNumber(['submission', 'item'])->middleware('throttle:recycling-photos')->name('submissions.photos.store');
+            Route::delete('/submissions/{submission}/photos/{photo}', [RecyclingSubmissionController::class, 'deletePhoto'])->whereNumber(['submission', 'photo'])->name('submissions.photos.destroy');
+        });
+
         // Managers: only their own centers (another center answers 404).
         Route::prefix('recycling-center')->name('recycling-center.')->middleware('permission:recycling-center.manage-own')->group(function () {
+            // STEP 18: submissions to the manager's own centers (fixed paths before {submission}).
+            Route::get('/submissions', [CenterSubmissionController::class, 'index'])->middleware('permission:incoming-waste.view')->name('submissions.index');
+            Route::get('/submissions/find', [CenterSubmissionController::class, 'find'])->middleware(['permission:incoming-waste.view', 'throttle:recycling-code-search'])->name('submissions.find');
+            Route::get('/submissions/statistics', [CenterSubmissionController::class, 'statistics'])->middleware(['permission:recycling-records.view', 'throttle:recycling-exports'])->name('submissions.statistics');
+            Route::get('/submissions/{submission}', [CenterSubmissionController::class, 'show'])->whereNumber('submission')->middleware('permission:incoming-waste.view')->name('submissions.show');
+            Route::get('/submissions/{submission}/guides', [CenterSubmissionController::class, 'guides'])->whereNumber('submission')->middleware('permission:incoming-waste.view')->name('submissions.guides');
+            Route::post('/submissions/{submission}/accept', [CenterSubmissionController::class, 'accept'])->whereNumber('submission')->middleware('permission:recycling.record')->name('submissions.accept');
+            Route::post('/submissions/{submission}/reject', [CenterSubmissionController::class, 'reject'])->whereNumber('submission')->middleware('permission:recycling.record')->name('submissions.reject');
+            Route::post('/submissions/{submission}/receive', [CenterSubmissionController::class, 'receive'])->whereNumber('submission')->middleware('permission:recycling.record')->name('submissions.receive');
+            Route::put('/submissions/{submission}/items', [CenterSubmissionController::class, 'items'])->whereNumber('submission')->middleware('permission:recycling.record')->name('submissions.items');
+            Route::post('/submissions/{submission}/items/{item}/photos', [CenterSubmissionController::class, 'addPhoto'])->whereNumber(['submission', 'item'])->middleware(['permission:recycling.record', 'throttle:recycling-photos'])->name('submissions.photos.store');
+            Route::post('/submissions/{submission}/complete', [CenterSubmissionController::class, 'complete'])->whereNumber('submission')->middleware(['permission:recycling.record', 'permission:processing.update-status'])->name('submissions.complete');
+
             Route::get('/', [ManagerRecyclingCenterController::class, 'index'])->name('index');
             Route::post('/', [ManagerRecyclingCenterController::class, 'store'])->middleware('throttle:smart-bin-uploads')->name('apply');
             Route::get('/{center}', [ManagerRecyclingCenterController::class, 'show'])->whereNumber('center')->name('show');
@@ -629,6 +662,15 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::patch('/recycling-centers/{center}/archive', [AdminRecyclingCenterController::class, 'archive'])->whereNumber('center')->name('recycling-centers.archive');
             Route::patch('/recycling-centers/{center}/restore', [AdminRecyclingCenterController::class, 'restore'])->whereNumber('center')->name('recycling-centers.restore');
             Route::patch('/recycling-records/{record}/correct', [AdminRecyclingCenterController::class, 'correct'])->whereNumber('record')->name('recycling-records.correct');
+            // STEP 18: recycling submissions (fixed paths before {submission}).
+            Route::get('/recycling/submissions', [AdminRecyclingController::class, 'index'])->name('recycling.submissions.index');
+            Route::get('/recycling/statistics', [AdminRecyclingController::class, 'statistics'])->middleware('throttle:recycling-exports')->name('recycling.statistics');
+            Route::get('/recycling/accuracy', [AdminRecyclingController::class, 'accuracy'])->name('recycling.accuracy');
+            Route::get('/recycling/grading-guides', [AdminRecyclingController::class, 'guides'])->name('recycling.guides.index');
+            Route::post('/recycling/grading-guides', [AdminRecyclingController::class, 'storeGuide'])->middleware('throttle:recycling-photos')->name('recycling.guides.store');
+            Route::delete('/recycling/grading-guides/{guide}', [AdminRecyclingController::class, 'destroyGuide'])->whereNumber('guide')->name('recycling.guides.destroy');
+            Route::get('/recycling/submissions/{submission}', [AdminRecyclingController::class, 'show'])->whereNumber('submission')->name('recycling.submissions.show');
+            Route::patch('/recycling/items/{item}/correct', [AdminRecyclingController::class, 'correct'])->whereNumber('item')->name('recycling.items.correct');
         });
         Route::get('/feedback', [FeedbackController::class, 'index'])
             ->middleware('permission:feedback.create|reports.view')->name('feedback.index');

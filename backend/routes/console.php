@@ -63,3 +63,9 @@ Schedule::command('ecocycle:check-recycling-licenses')
     ->dailyAt('08:30')
     ->timezone(config('ecocycle.recycling_centers.timezone'))
     ->withoutOverlapping();
+
+// STEP 18: drop-offs that did not arrive expire (7 days after the planned date); reminders the day before.
+Schedule::command('ecocycle:recycling-submissions')
+    ->dailyAt('07:00')
+    ->timezone(config('ecocycle.recycling.timezone'))
+    ->withoutOverlapping();

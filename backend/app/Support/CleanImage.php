@@ -10,6 +10,9 @@ use Illuminate\Validation\ValidationException;
  * the real type is read from the bytes, the image must decode, EXIF (GPS position, device
  * details) and anything appended are dropped, phone rotation is kept and large photos are
  * scaled down. Returns the clean bytes and the file extension.
+ *
+ * The colour profile (ICC) is kept: phones shoot in Display P3, and GD drops the profile, which
+ * made photos look faded (washed-out colours). Only the profile is copied, never EXIF or GPS.
  */
 final class CleanImage
 {
@@ -39,12 +42,43 @@ final class CleanImage
                 imagepng($image, null, 6);
             })(),
             'image/webp' => imagewebp($image, null, 82),
-            default => imagejpeg($image, null, 85),
+            default => imagejpeg($image, null, 92),
         };
-        $clean = (string) ob_get_clean();
+        $clean = self::withProfile((string) ob_get_clean(), $bytes, $mime);
         imagedestroy($image);
 
         return [$clean, self::TYPES[$mime]];
+    }
+
+    /** Copies the original's ICC colour profile (and nothing else) into the re-encoded image. */
+    private static function withProfile(string $clean, string $original, string $mime): string
+    {
+        if ($mime === 'image/jpeg') {
+            $segments = '';
+            $pos = 2; // after SOI
+            $len = strlen($original);
+            while ($pos + 4 <= $len && $original[$pos] === "\xFF") {
+                $marker = ord($original[$pos + 1]);
+                if ($marker === 0xDA || $marker === 0xD9) {
+                    break; // image data starts: no more headers
+                }
+                $size = unpack('n', substr($original, $pos + 2, 2))[1];
+                if ($marker === 0xE2 && substr($original, $pos + 4, 12) === "ICC_PROFILE\0") {
+                    $segments .= substr($original, $pos, $size + 2);
+                }
+                $pos += $size + 2;
+            }
+
+            return $segments !== '' && str_starts_with($clean, "\xFF\xD8") ? "\xFF\xD8".$segments.substr($clean, 2) : $clean;
+        }
+        if ($mime === 'image/png' && ($at = strpos($original, 'iCCP')) !== false && $at >= 4) {
+            $chunk = substr($original, $at - 4, unpack('N', substr($original, $at - 4, 4))[1] + 12);
+            $ihdrEnd = 8 + 8 + 13 + 4; // signature + IHDR chunk
+
+            return substr($clean, 0, $ihdrEnd).$chunk.substr($clean, $ihdrEnd);
+        }
+
+        return $clean;
     }
 
     private static function orient(\GdImage $image, string $mime, string $path): \GdImage

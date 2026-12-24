@@ -22,6 +22,8 @@ class SeederTest extends TestCase
         // STEP 17
         'recycling_center_materials', 'recycling_center_hours', 'recycling_center_special_hours',
         'recycling_center_reviews', 'recycling_processing_logs',
+        // STEP 18
+        'recycling_submissions', 'recycling_submission_items', 'recycling_submission_histories', 'material_grading_guides',
     ];
 
     /** @return array<string, int> */

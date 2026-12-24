@@ -15,6 +15,10 @@ use App\Models\RecyclingCenterHour;
 use App\Models\RecyclingCenterMaterial;
 use App\Models\RecyclingCenterReview;
 use App\Models\RecyclingCenterSpecialHour;
+use App\Models\RecyclingItemPhoto;
+use App\Models\RecyclingItemPhotoAnalysis;
+use App\Models\RecyclingSubmission;
+use App\Models\RecyclingSubmissionItem;
 use App\Models\RecyclingTransaction;
 use App\Models\WasteReport;
 use App\Models\WasteReportImage;
@@ -43,6 +47,9 @@ class LiveRecords
         // role (profile.manage). The manager hears about their centers on users.{id}.
         'recycling-centers' => [PermissionSlug::RecyclingCentersManage],
         'centers' => [PermissionSlug::ProfileManage],
+        // STEP 18: recycling submissions. Admin pages; the resident and the center manager hear
+        // about their own on users.{id}.
+        'recycling-submissions' => [PermissionSlug::RecyclingCentersManage],
     ];
 
     /** @var array<string, array{topic: string, id: int, users: array<int, true>}> */
@@ -84,6 +91,26 @@ class LiveRecords
             RecyclingCenterReview::$on(fn (RecyclingCenterReview $r) => $center((int) $r->recycling_center_id, [$r->user_id]));
         }
         RecyclingCenter::restored(fn (RecyclingCenter $c) => $center($c->id));
+        // STEP 18: a submission, its materials, photos and photo checks.
+        $submission = function (?int $id) use ($live) {
+            if (! $id) {
+                return;
+            }
+            $row = RecyclingSubmission::query()->whereKey($id)->first(['id', 'user_id', 'recycling_center_id']);
+            if (! $row) {
+                return;
+            }
+            $manager = RecyclingCenter::withTrashed()->whereKey($row->recycling_center_id)->value('manager_id');
+            $live()->touched('recycling-submissions', $row->id, [$row->user_id, $manager]);
+        };
+        $itemSubmission = fn (?int $itemId) => $itemId ? RecyclingSubmissionItem::query()->whereKey($itemId)->value('recycling_submission_id') : null;
+        RecyclingSubmission::saved(fn (RecyclingSubmission $s) => $submission($s->id));
+        foreach (['saved', 'deleted'] as $on) {
+            RecyclingSubmissionItem::$on(fn (RecyclingSubmissionItem $i) => $submission((int) $i->recycling_submission_id));
+            RecyclingItemPhoto::$on(fn (RecyclingItemPhoto $p) => $submission($itemSubmission((int) $p->recycling_submission_item_id)));
+        }
+        RecyclingItemPhotoAnalysis::saved(fn (RecyclingItemPhotoAnalysis $a) => $submission($itemSubmission(RecyclingItemPhoto::query()->whereKey($a->recycling_item_photo_id)->value('recycling_submission_item_id'))));
+
         // A pickup that was just collected shows up in every manager's "Incoming waste" at once.
         CollectionRun::saved(function (CollectionRun $c) use ($live) {
             if (! $c->wasChanged('collection_status') && ! $c->wasRecentlyCreated) {

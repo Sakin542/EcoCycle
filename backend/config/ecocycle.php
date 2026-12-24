@@ -254,6 +254,36 @@ return [
         ],
     ],
 
+    // STEP 18: recycling management (submissions, receiving, grading). Weights are kg.
+    'recycling' => [
+        'timezone' => 'Asia/Dhaka',
+        'max_items' => 10,
+        'max_photos_per_item' => 3,
+        'max_photo_kb' => 5120,
+        // A drop-off that did not arrive expires this many days after its planned date.
+        'expire_after_days' => (int) env('RECYCLING_EXPIRE_AFTER_DAYS', 7),
+        // At most this many open (draft, submitted, accepted, received) submissions per resident.
+        'max_open_per_resident' => (int) env('RECYCLING_MAX_OPEN_SUBMISSIONS', 5),
+        'max_days_ahead' => 30,
+        // Received weight differs from the resident's kg estimate by more than this: staff confirm.
+        'weight_difference_confirm_percent' => 50,
+        // Nearest-center suggestions.
+        'suggestion_radius_km' => 25,
+        'suggestion_limit' => 5,
+        // Photo check: a detected item of another category at or above this confidence = "mixed".
+        'mixed_min_confidence' => 0.5,
+        // Categories residents cannot submit here yet (Steps 24 and 25).
+        'blocked_category_slugs' => ['hazardous', 'e-waste'],
+        // Show the AI grade suggestion only after staff chose a grade (avoids influencing them).
+        'suggestion_after_choice' => (bool) env('RECYCLING_SUGGESTION_AFTER_CHOICE', true),
+        // Grading model training starts to make sense from about this many centre photos per grade
+        // and material (a starting point, not a promise of quality).
+        'grading_min_photos_per_grade' => 200,
+        // Step 18 follow-up: the target per material AND grade before a grader is trained: photos, lots (one bag,
+        // bale or submission each) and different places. Progress is shown on the admin accuracy page.
+        'grading_target' => ['photos' => 200, 'lots' => 50, 'places' => 3],
+    ],
+
     // STEP 17: recycling center management.
     'recycling_centers' => [
         'timezone' => 'Asia/Dhaka',

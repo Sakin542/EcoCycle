@@ -51,25 +51,32 @@ const categories = [
     color: 'bg-rose-100 text-rose-700',
     icon: <path d="M8 3l4 2 4-2 5 4-3 4-2-1v11H8V10l-2 1-3-4z" />,
   },
+  {
+    name: 'Construction',
+    hint: 'Rubble, wood & tiles',
+    color: 'bg-orange-100 text-orange-700',
+    icon: <path d="M3 20h18M5 20v-5h6v5M13 20v-9h6v9M5 15l3-3 3 3M13 11l3-3 3 3M8 7V4M16 4V2" />,
+  },
 ]
 
 export default function Categories() {
   return (
     <section id="collect" aria-labelledby="collect-heading" className="border-y border-ink/5 bg-white/40">
-      <div className="container-x flex flex-col gap-5 py-6 lg:flex-row lg:items-center lg:gap-10">
+      <div className="container-x flex flex-col gap-5 py-6">
         <div className="reveal shrink-0">
           <p className="eyebrow">What we collect</p>
           <h2 id="collect-heading" className="mt-1 font-serif text-2xl text-forest">
-            <SplitWords text="7 waste streams, one pickup" />
+            <SplitWords text="8 waste streams, one pickup" />
           </h2>
         </div>
 
-        {/* scrolls sideways on small screens, one row on desktop */}
-        <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:flex-1 lg:grid-cols-7">
+        {/* heading above, cards in even rows with room for their text (no sideways scrolling):
+            2 per row on phones, 4 on tablets and small laptops, all 8 from 1280 px */}
+        <ul className="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
           {categories.map(({ name, hint, color, icon }, i) => (
             <li
               key={name}
-              className="reveal group min-w-[132px] snap-start rounded-xl bg-cream p-3 ring-1 ring-ink/5 transition duration-300 hover:-translate-y-1 hover:shadow-card hover:ring-forest/20"
+              className="reveal group min-w-0 rounded-xl bg-cream p-3 ring-1 ring-ink/5 transition duration-300 hover:-translate-y-1 hover:shadow-card hover:ring-forest/20"
               style={{ transitionDelay: `${i * 50}ms` }}
             >
               <span className={`grid h-10 w-10 place-items-center rounded-lg transition-transform duration-300 group-hover:rotate-[-8deg] group-hover:scale-110 ${color}`}>

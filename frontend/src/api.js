@@ -760,3 +760,44 @@ export const downloadAdminCenterStatistics = (params) => downloadCsv(`/admin/rec
 export const adminCorrectRecord = (recordId, fields) => request('PATCH', `/admin/recycling-records/${recordId}/correct`, fields)
 /** Records across centers (admins and report viewers all, managers their own). */
 export const recyclingRecords = (params) => request('GET', `/recycling-records${query(params)}`, undefined, { withMeta: true })
+
+// --- Recycling submissions (STEP 18) ------------------------------------------
+
+// Residents (recycling.submit): their own submissions only.
+export const recyclingMaterials = () => request('GET', '/recycling/materials')
+export const suggestRecyclingCenters = (fields) => request('POST', '/recycling/center-suggestions', fields)
+export const mySubmissions = (params) => request('GET', `/recycling/submissions${query(params)}`, undefined, { withMeta: true })
+export const mySubmission = (id) => request('GET', `/recycling/submissions/${id}`)
+export const createSubmission = (fields) => request('POST', '/recycling/submissions', fields)
+export const updateSubmission = (id, fields) => request('PUT', `/recycling/submissions/${id}`, fields)
+export const sendSubmission = (id) => request('POST', `/recycling/submissions/${id}/submit`)
+export const cancelSubmission = (id, reason) => request('POST', `/recycling/submissions/${id}/cancel`, { reason: reason || null })
+export const addSubmissionPhoto = (id, itemId, photo) => withFiles('POST', `/recycling/submissions/${id}/items/${itemId}/photos`, {}, { photo })
+export const deleteSubmissionPhoto = (id, photoId) => request('DELETE', `/recycling/submissions/${id}/photos/${photoId}`)
+export const myRecyclingStats = (params) => request('GET', `/recycling/statistics${query(params)}`)
+export const downloadMyRecycling = (params) => downloadCsv(`/recycling/export${query(params)}`, 'my-recycling.csv')
+
+// Center managers: submissions to their own centers.
+export const centerSubmissions = (params) => request('GET', `/recycling-center/submissions${query(params)}`, undefined, { withMeta: true })
+export const findSubmission = (code) => request('GET', `/recycling-center/submissions/find${query({ code })}`)
+export const centerSubmission = (id) => request('GET', `/recycling-center/submissions/${id}`)
+export const centerSubmissionGuides = (id) => request('GET', `/recycling-center/submissions/${id}/guides`)
+export const acceptSubmission = (id) => request('POST', `/recycling-center/submissions/${id}/accept`)
+export const rejectSubmission = (id, reason) => request('POST', `/recycling-center/submissions/${id}/reject`, { reason })
+export const receiveSubmission = (id) => request('POST', `/recycling-center/submissions/${id}/receive`)
+export const saveSubmissionItems = (id, items, confirm = false) => request('PUT', `/recycling-center/submissions/${id}/items`, { items, confirm })
+export const addCenterPhoto = (id, itemId, photo) => withFiles('POST', `/recycling-center/submissions/${id}/items/${itemId}/photos`, {}, { photo })
+export const completeSubmission = (id, items, confirm = false) => request('POST', `/recycling-center/submissions/${id}/complete`, { items, confirm })
+export const centerSubmissionStats = (params) => request('GET', `/recycling-center/submissions/statistics${query(params)}`)
+export const downloadCenterSubmissions = (params) => downloadCsv(`/recycling-center/submissions/statistics${query({ ...params, format: 'csv' })}`, 'center-submissions.csv')
+
+// Admins.
+export const adminSubmissions = (params) => request('GET', `/admin/recycling/submissions${query(params)}`, undefined, { withMeta: true })
+export const adminSubmission = (id) => request('GET', `/admin/recycling/submissions/${id}`)
+export const adminCorrectItem = (itemId, fields) => request('PATCH', `/admin/recycling/items/${itemId}/correct`, fields)
+export const adminRecyclingStats = (params) => request('GET', `/admin/recycling/statistics${query(params)}`)
+export const downloadAdminRecycling = (params) => downloadCsv(`/admin/recycling/statistics${query({ ...params, format: 'csv' })}`, 'recycling-submissions.csv')
+export const adminGradingGuides = () => request('GET', '/admin/recycling/grading-guides')
+export const adminSaveGradingGuide = (fields, photo) => withFiles('POST', '/admin/recycling/grading-guides', fields, { photo })
+export const adminDisableGradingGuide = (id) => request('DELETE', `/admin/recycling/grading-guides/${id}`)
+export const adminGradingAccuracy = () => request('GET', '/admin/recycling/accuracy')

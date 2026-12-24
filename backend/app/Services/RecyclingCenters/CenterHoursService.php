@@ -146,6 +146,22 @@ class CenterHoursService
     // ---------------------------------------------------------------- helpers
 
     /** The open periods that START on $day. @return list<array{0: Carbon, 1: Carbon}> */
+    /**
+     * STEP 18: the periods a center is open on one date (special date first, then weekly hours),
+     * ignoring the operating status. Empty = closed that day.
+     *
+     * @return list<array{0: Carbon, 1: Carbon}>
+     */
+    public function periodsOn(RecyclingCenter $center, Carbon|string $date): array
+    {
+        $day = Carbon::parse($date instanceof Carbon ? $date->toDateString() : $date, $this->tz())->startOfDay();
+        $weekly = $center->relationLoaded('hours') ? $center->hours : $center->hours()->get();
+        $special = ($center->relationLoaded('specialHours') ? $center->specialHours : $center->specialHours()->get())
+            ->keyBy(fn ($s) => $s->date->toDateString());
+
+        return $this->periods($day, $weekly, $special);
+    }
+
     private function periods(Carbon $day, Collection $weekly, Collection $special): array
     {
         $date = $day->toDateString();

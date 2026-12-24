@@ -124,6 +124,7 @@ then fetch again through the API, so every permission and privacy rule still app
 | `live.public-bins` | `smart-bins.report` | `record.changed` (no level) | Residents' bin map (STEP 15) |
 | `smart-bins` (parts `alert`, `task`) | `smart-bins.manage` or `smart-bins.update-level` | `smart-bin.changed` | Bin alerts, bin tasks, the sidebar alert count, bin stops, collectors' bin tasks (STEP 16) |
 | `vehicles` | `vehicles.view` | `vehicle.changed` | Vehicles |
+| `live.recycling-submissions` | `recycling-centers.manage` | `record.changed` | Admin recycling (STEP 18) |
 | `users.{id}` | that user | `record.changed` for their own pickups, reports, bin reports (STEP 15) and assigned cleanups; `route.changed` for a collector's own route; `pickup.tracking` for a resident's tracking card | Residents' and collectors' own pages |
 
 `App\Services\LiveRecords` (pickups, reports, cleanups, collectors), `RouteBroadcaster` and
@@ -161,3 +162,12 @@ The tests cover:
 - read events for one notification and for all, with nothing sent when nothing changed;
 - channel sign-in for the owner (`200`), another user (`403`), a guest (`401`) and a suspended account (`403`);
 - a down Reverb server not breaking the request.
+
+## Recycling submissions (STEP 18)
+
+A submission, its materials, photos and **AI photo checks** push `record.changed`
+(`recycling-submissions`, id) after commit: to the resident and the center manager on their own
+`users.{id}` channel and to admins on `live.recycling-submissions`. When the vision job finishes a
+photo, the counter screen shows the check and any grade suggestion without a reload. When a pickup is
+collected, managers' Incoming lists update too. In-app messages (accepted, rejected, received,
+completed, expired, and the reminder the day before a drop-off) are sent once each.

@@ -35,7 +35,7 @@ MODELS = ML / "models"
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 
 
-def loaders(size: int, batch: int, workers: int):
+def loaders(size: int, batch: int, workers: int, DATA: Path = DATA):
     train_tf = transforms.Compose([
         transforms.RandomResizedCrop(size, scale=(0.6, 1.0)),
         transforms.RandomHorizontalFlip(),
@@ -110,7 +110,13 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--patience", type=int, default=6)
+    ap.add_argument("--data", default="cls", help="dataset folder under data/")
+    ap.add_argument("--out", default=None, help="candidate folder: model, metrics and runs go there, models/ is left alone")
     args = ap.parse_args()
+    global RUNS, MODELS
+    if args.out:
+        MODELS = Path(args.out).resolve()
+        RUNS = MODELS / "runs" / "cls"
 
     assert torch.cuda.is_available(), "CUDA GPU not available"
     device = torch.device("cuda")
@@ -118,7 +124,7 @@ def main():
     RUNS.mkdir(parents=True, exist_ok=True)
     MODELS.mkdir(parents=True, exist_ok=True)
 
-    train_dl, val_dl, test_dl, classes, counts = loaders(args.size, args.batch, args.workers)
+    train_dl, val_dl, test_dl, classes, counts = loaders(args.size, args.batch, args.workers, ML / "data" / args.data)
     print("classes:", classes)
     print("train images per class:", {classes[k]: v for k, v in sorted(counts.items())})
     print("GPU:", torch.cuda.get_device_name(0))
