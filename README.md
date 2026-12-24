@@ -64,6 +64,37 @@
 <img src="docs/assets/section-footer.webp" width="100%" alt="Footer" />
 </details>
 
+<details>
+<summary><b>Feature tour</b></summary>
+<br>
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/assets/feature-recycling-centers.webp" width="100%" alt="Recycling centers list and map with open now, distance and ratings" /><br><sub><b>Recycling centers: list, map, open now</b></sub></td>
+<td align="center" width="50%"><img src="docs/assets/feature-center-detail.webp" width="100%" alt="Recycling center detail with weekly hours, special dates and map" /><br><sub><b>Center detail: hours and special dates</b></sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="docs/assets/feature-manage-center.webp" width="100%" alt="Recycling center manager overview with capacity bars and hours" /><br><sub><b>Center manager: capacity and hours</b></sub></td>
+<td align="center" width="50%"><img src="docs/assets/feature-admin-centers.webp" width="100%" alt="Admin recycling centers with verification queue and center detail" /><br><sub><b>Admin: verification and approvals</b></sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="docs/assets/feature-smart-bins.webp" width="100%" alt="Smart bins list with fill levels and conditions" /><br><sub><b>Smart bins: fill levels</b></sub></td>
+<td align="center" width="50%"><img src="docs/assets/feature-bin-alerts.webp" width="100%" alt="Smart bin alerts by severity" /><br><sub><b>Bin alerts</b></sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="docs/assets/feature-bin-monitoring.webp" width="100%" alt="Bin monitoring dashboard with attention list and map" /><br><sub><b>Bin monitoring</b></sub></td>
+<td align="center" width="50%"><img src="docs/assets/feature-report-bin.webp" width="100%" alt="Residents report a full or broken bin" /><br><sub><b>Residents: report a bin</b></sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="docs/assets/feature-collection-routes.webp" width="100%" alt="Route builder with ordered stops on a map" /><br><sub><b>Collection route builder</b></sub></td>
+<td align="center" width="50%"><img src="docs/assets/feature-collector-routes.webp" width="100%" alt="Collector route view with the next stop" /><br><sub><b>Collector: route of the day</b></sub></td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="docs/assets/feature-vehicles.webp" width="100%" alt="Vehicles with papers and status" /><br><sub><b>Vehicles and papers</b></sub></td>
+<td align="center" width="50%"><img src="docs/assets/feature-report-verification.webp" width="100%" alt="Waste report verification queue" /><br><sub><b>Waste report verification</b></sub></td>
+</tr>
+</table>
+</details>
+
 </div>
 
 ---
@@ -892,7 +923,7 @@ ecocycle/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
-└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, vehicle-management, collection-route-management, smart-bin-management, bin-monitoring, smart-bin-alerts, profile-address-management)
+└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, vehicle-management, collection-route-management, smart-bin-management, bin-monitoring, smart-bin-alerts, recycling-center-management, profile-address-management)
 ```
 
 </details>
@@ -1365,6 +1396,7 @@ All guides are Markdown files at the repository root, next to this README.
 | [Smart bins](smart-bin-management.md) | Bin registration and location, fill levels entered by people, overflow, maintenance, problem reports, live updates (STEP 14) |
 | [Bin monitoring](bin-monitoring.md) | Residents' "bin is full" reports, collector quick updates, fill estimates from past readings (formula and example), "no recent update", inspections, the monitoring dashboard (STEP 15) |
 | [Smart bin alerts](smart-bin-alerts.md) | Almost full, full, overflow, no recent update and damaged alerts: types, limits, who is told, reminders, daily summary, automatic collection tasks and bin stops on routes (STEP 16) |
+| [Recycling centers](recycling-center-management.md) | Registration and verification, own location, accepted materials, operating status, opening hours and open now, capacity, processing records and statistics, ratings and reviews (STEP 17) |
 | [Real-time notifications](realtime-notifications.md) | Live notifications over WebSockets with Laravel Reverb |
 | [ML models](ML.md) | Training and evaluating the waste vision models |
 | [Training datasets](DATASETS.md) | Public datasets used and their licences |
@@ -1525,6 +1557,7 @@ See [LICENSE](LICENSE) for the terms.
 | 14 | Smart bin management (software based) | ✅ Done | [Smart bins](smart-bin-management.md) |
 | 15 | Bin monitoring (reports, estimates, inspections) | ✅ Done | [Bin monitoring](bin-monitoring.md) |
 | 16 | Smart bin alerts and collection tasks | ✅ Done | [Smart bin alerts](smart-bin-alerts.md) |
+| 17 | Recycling center management | ✅ Done | [Recycling centers](recycling-center-management.md) |
 
 </div>
 

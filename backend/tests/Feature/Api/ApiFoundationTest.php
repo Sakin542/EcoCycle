@@ -72,8 +72,9 @@ class ApiFoundationTest extends TestCase
         $this->withTokenFor($this->userWithRole(RoleSlug::Admin));
 
         // collection-agents was replaced by /admin/collectors in STEP 11; rewards now returns
-        // the user's own points (read-only), see RewardsWasteActivityTest.
-        foreach (['pickup-requests', 'recycling-centers', 'recycling-records', 'feedback'] as $module) {
+        // the user's own points (read-only), see RewardsWasteActivityTest; recycling-centers and
+        // recycling-records were built in STEP 17, see RecyclingCenterTest.
+        foreach (['pickup-requests', 'feedback'] as $module) {
             $this->getJson("/api/v1/{$module}")
                 ->assertStatus(501)
                 ->assertJsonPath('success', false);

@@ -336,13 +336,12 @@ Users with `dashboard.view-system` (Admin, Super Admin) also get `data.system`:
 
 These routes exist and are permission-gated now, but answer `501 Not Implemented` until each
 module is built. All are **Verified** endpoints. (`/notifications` was built in STEP 08; see above.
-`/collection-agents` was replaced in STEP 11 by `/admin/collectors`; see below.)
+`/collection-agents` was replaced in STEP 11 by `/admin/collectors`; `/recycling-centers` and `/recycling-records` were built in
+STEP 17; see below.)
 
 | Endpoint | Who gets through (others get 403) |
 | --- | --- |
 | `GET /pickup-requests` | `pickups.create` \| `pickups.view-assigned` \| `pickups.manage` (Resident, Agent, Admin) |
-| `GET /recycling-centers` | `recycling-centers.manage` \| `recycling-center.manage-own` (Admin, Manager) |
-| `GET /recycling-records` | `recycling-records.view` \| `reports.view` (Manager, Admin) |
 | `GET /feedback` | `feedback.create` \| `reports.view` (Resident, Admin) |
 
 ```json
@@ -438,7 +437,8 @@ for your own channel, `403` for anyone else's, and `401` without a token.
 
 ## Recycling map
 
-`GET /map/points?lat=&lng=` (Token, active account): active recycling centres (`type: center`) and
+`GET /map/points?lat=&lng=` (Token, active account): verified, active recycling centres (`type: center`, with their own
+location and `operating_status`; STEP 17) and
 working smart bins (`type: bin`, with `fill_percentage`, `status` and `updated_at`). With `lat` and
 `lng` every place gets `distance_km` and the list is sorted nearest first.
 
@@ -695,6 +695,61 @@ An alert:
 
 **Live:** `smart-bin.changed` on `smart-bins` with parts `alert` and `task` (the snapshot has `open_alerts_count`); in-app
 messages on `users.{id}`.
+
+## Recycling centers (STEP 17)
+
+Full guide: [recycling-center-management.md](recycling-center-management.md). Times are Asia/Dhaka. "Open now" is computed on
+every request and never stored.
+
+**Signed in** (any role; verified, active centers, public fields only, otherwise `404`):
+`GET /recycling-centers` (`search`, `area`, `waste_category_id`, `open_now`, `min_rating`, `latitude` + `longitude` +
+`radius_km` (default 25, max 100): distance in metres on the server, nearest first), `GET /recycling-centers/map` (same filters,
+map fields only), `GET /recycling-centers/{id}` (adds `week` with `today`, `special_hours`, `materials`, `my_review`,
+`can_review { allowed, reason }`), `GET /recycling-centers/{id}/reviews` (published only, first names only, paginated).
+
+**Residents** (`collections.view-own`, rate limited 5/min and 30/day): `POST /recycling-centers/{id}/reviews` (`rating` 1–5,
+`comment` ≤ 1000, plain text). Answers `403` until the center has received the resident's waste and `409` for a second review.
+`PUT` and `DELETE /recycling-centers/{id}/reviews/{review}` work on the resident's own review only (others: `404`).
+
+**Managers** (`recycling-center.manage-own`; only their centers, others `404`), under `/recycling-center`:
+`GET /` (their centers), `POST /` (apply, multipart: center fields, `photo`, `license_file`; `pending`), `GET` and `PUT /{center}`.
+On a verified center, a change to the name, registration number, license or location goes to `pending_changes`; the message names
+the fields. `PUT /{center}/hours` (`periods[]`: `weekday` 1–7, `opens_at`, `closes_at` `HH:MM`; overlaps `422`),
+`POST /{center}/special-hours` (`date`, `is_closed`, times, `reason`), `DELETE /{center}/special-hours/{special}`,
+`PUT /{center}/materials` (`materials[]`: `waste_category_id`, `waste_item_id`, `is_excluded`, `min_kg`, `max_kg`,
+`daily_limit_kg`, `condition_note`, `active`), `PATCH /{center}/status` (`operating_status`, `status_note`, `reopens_on`),
+`GET /{center}/capacity`, `GET /{center}/incoming` (`incoming-waste.view`), `GET /{center}/records`
+(`recycling-records.view`; `status`, `from`, `to`), `POST /{center}/records` (`recycling.record`: `source` = collection | direct |
+other, `collection_id`, `received_weight`, `waste_category_id`, `supplier_note`, `transaction_date`, `notes`, `confirm`;
+`409 requires_confirmation` when over capacity, `409` when the pickup was already received),
+`PATCH /{center}/records/{record}/status` (`processing.update-status`: `status`, `recycled_weight`, `rejected_weight`,
+`loss_note`, `note`; invalid step or weights `422`), `GET /{center}/statistics` (`from`, `to`, `format=csv`),
+`GET /{center}/reviews`, `POST /{center}/reviews/{review}/reply` (once; `409` after), `POST /{center}/reviews/{review}/report`.
+
+**Admins** (`recycling-centers.manage`), under `/admin/recycling-centers`: `GET /` (`queue` = verification | changes |
+materials | license, `verification_status`, `search`, `archived` = with | only; `meta.queues`), `POST /` (verified at once,
+optional `manager_id`), `GET` and `PUT /{center}`, `PATCH /{center}/verify`, `PATCH /{center}/reject` (`reason`),
+`PATCH /{center}/manager` (`manager_id`, Recycling Center Manager role only), `PATCH /{center}/changes` (`approve`, `note`),
+`PATCH /{center}/materials/{material}` (`approve`), `PATCH /{center}/archive` (`409` while waste is in processing),
+`PATCH /{center}/restore`, `GET /managers`, `GET /reviews` (`status` = published | hidden | reported),
+`PATCH /reviews/{review}/hide` (`reason`), `PATCH /reviews/{review}/unhide`, `GET /statistics` (`recycling_center_id`, `from`,
+`to`, `format=csv`), and `PATCH /admin/recycling-records/{record}/correct` (final records only: `reason`, `status`, weights,
+`loss_note`).
+
+`GET /recycling-records` (`recycling-records.view` | `reports.view`): admins and report viewers see all centers, managers their own.
+
+A public center:
+
+```json
+{ "id": 1, "center_code": "RC-0001", "name": "Tejgaon Green Recycling Centre", "location_text": "Plot 18, Tejgaon I/A, Tejgaon I/A, Dhaka",
+  "latitude": 23.7639, "longitude": 90.3925, "operating_status": "open", "operating_status_label": "Open",
+  "open": { "state": "open", "is_open": true, "label": "Open now · closes 6:00 PM", "closes_at": "…", "next_open_at": null },
+  "rating": { "average": 4.5, "count": 2, "label": "4.5 from 2 reviews" }, "distance_m": 1840,
+  "materials": [{ "category": { "id": 2, "name": "Plastic", "slug": "plastic" }, "scope": "category", "excluded_items": ["…"], "condition_note": "Washed and dry" }] }
+```
+
+**Live:** `record.changed` `{ topic, id }` on `live.recycling-centers` (admins), `live.centers` (every signed-in role) and the
+manager's `users.{id}`.
 
 ## Address map lookup
 

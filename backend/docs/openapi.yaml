@@ -21,6 +21,8 @@ tags:
     description: 'Bin monitoring (STEP 15): resident reports, quick updates, fill estimates (never readings), freshness, inspections, dashboard. Guide in bin-monitoring.md.'
   - name: Bin alerts
     description: 'Smart bin alerts, notifications and bin collection tasks (STEP 16). Guide in smart-bin-alerts.md.'
+  - name: Recycling centers
+    description: 'Recycling centers (STEP 17): verification, own location, materials, hours and open now, capacity, processing records, reviews. Guide in recycling-center-management.md.'
   - name: Routes
     description: Collection routes and live pickup tracking (STEP 13). Distances and times are estimates. Guide in collection-route-management.md.
 security:
@@ -842,6 +844,231 @@ paths:
       tags: [Bin alerts]
       summary: 'Not done: a reason; the alert stays open and staff plan it again'
       responses: { '200': { description: Failed } }
+  /recycling-centers:
+    get:
+      tags: [Recycling centers]
+      summary: 'Verified, active centers (public fields only); distance in metres on the server, nearest first'
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: area, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: waste_category_id, in: query, schema: { type: integer } }
+        - { name: open_now, in: query, schema: { type: boolean } }
+        - { name: min_rating, in: query, schema: { type: number, minimum: 1, maximum: 5 } }
+        - { name: latitude, in: query, schema: { type: number } }
+        - { name: longitude, in: query, schema: { type: number } }
+        - { name: radius_km, in: query, schema: { type: number, minimum: 0.5, maximum: 100, default: 25 } }
+      responses: { '200': { description: Centers } }
+  /recycling-centers/map:
+    get:
+      tags: [Recycling centers]
+      summary: 'Same filters, map fields only'
+      responses: { '200': { description: Map points } }
+  /recycling-centers/{center}:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Recycling centers]
+      summary: 'Detail: week with today, special dates, materials, rating, my_review, can_review'
+      responses: { '200': { description: Center }, '404': { description: 'Not verified, archived or inactive' } }
+  /recycling-centers/{center}/reviews:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Recycling centers]
+      summary: 'Published reviews, first names only'
+      responses: { '200': { description: Paginated reviews } }
+    post:
+      tags: [Recycling centers]
+      summary: 'Resident review (collections.view-own): only after the center received their waste; one per center'
+      requestBody: { content: { application/json: { schema: { type: object, required: [rating], properties: { rating: { type: integer, minimum: 1, maximum: 5 }, comment: { type: string, maxLength: 1000 } } } } } }
+      responses: { '201': { description: Review }, '403': { description: Not eligible }, '409': { description: Already reviewed } }
+  /recycling-centers/{center}/reviews/{review}:
+    parameters:
+      - { name: center, in: path, required: true, schema: { type: integer } }
+      - { name: review, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Recycling centers]
+      summary: Edit my review
+      responses: { '200': { description: Review }, '404': { description: Not my review } }
+    delete:
+      tags: [Recycling centers]
+      summary: Delete my review
+      responses: { '200': { description: Deleted } }
+  /recycling-records:
+    get:
+      tags: [Recycling centers]
+      summary: 'Processing records (recycling-records.view or reports.view): admins all centers, managers their own'
+      responses: { '200': { description: Paginated records } }
+  /recycling-center:
+    get:
+      tags: [Recycling centers]
+      summary: 'My centers (recycling-center.manage-own)'
+      responses: { '200': { description: Centers } }
+    post:
+      tags: [Recycling centers]
+      summary: 'Apply for a center: pending and hidden until an admin verifies it'
+      requestBody: { content: { multipart/form-data: { schema: { $ref: '#/components/schemas/CenterInput' } } } }
+      responses: { '201': { description: Center }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /recycling-center/{center}:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Recycling centers]
+      summary: 'My center (another center answers 404)'
+      responses: { '200': { description: Center }, '404': { description: Not my center } }
+    put:
+      tags: [Recycling centers]
+      summary: 'Update: on a verified center, name, registration, license and location wait for an admin (pending_changes)'
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/CenterInput' } } } }
+      responses: { '200': { description: Center } }
+  /recycling-center/{center}/hours:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    put:
+      tags: [Recycling centers]
+      summary: 'Replace weekly hours; closing earlier than opening runs past midnight; overlaps are refused'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [periods]
+              properties:
+                periods:
+                  type: array
+                  items: { type: object, required: [weekday, opens_at, closes_at], properties: { weekday: { type: integer, minimum: 1, maximum: 7 }, opens_at: { type: string, example: '08:00' }, closes_at: { type: string, example: '18:00' } } }
+      responses: { '200': { description: Center }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /recycling-center/{center}/special-hours:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Recycling centers]
+      summary: 'A special date (closed, or its own hours)'
+      responses: { '200': { description: Center } }
+  /recycling-center/{center}/materials:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    put:
+      tags: [Recycling centers]
+      summary: 'Replace accepted materials; hazardous, e-waste and medical wait for an admin'
+      responses: { '200': { description: Center } }
+  /recycling-center/{center}/status:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Recycling centers]
+      summary: 'Operating status, note and reopening date'
+      requestBody: { content: { application/json: { schema: { type: object, required: [operating_status], properties: { operating_status: { type: string, enum: [open, temporarily_closed, full, permanently_closed] }, status_note: { type: string }, reopens_on: { type: string, format: date } } } } } }
+      responses: { '200': { description: Center } }
+  /recycling-center/{center}/capacity:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Recycling centers]
+      summary: "Today's use and storage in kg and %; suggest_full at 100 % storage"
+      responses: { '200': { description: Capacity } }
+  /recycling-center/{center}/incoming:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Recycling centers]
+      summary: 'Collected pickups not received by any center (incoming-waste.view)'
+      responses: { '200': { description: Pickups } }
+  /recycling-center/{center}/records:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Recycling centers]
+      summary: 'Records (recycling-records.view)'
+      responses: { '200': { description: Paginated records } }
+    post:
+      tags: [Recycling centers]
+      summary: 'Receive waste (recycling.record): a pickup once, or a direct / other delivery; over capacity needs confirm = true'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source: { type: string, enum: [collection, direct, other] }
+                collection_id: { type: integer }
+                received_weight: { type: number }
+                waste_category_id: { type: integer }
+                supplier_note: { type: string }
+                confirm: { type: boolean }
+      responses: { '201': { description: Record and capacity }, '409': { description: 'Already received, or requires_confirmation (over capacity)' }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /recycling-center/{center}/records/{record}/status:
+    parameters:
+      - { name: center, in: path, required: true, schema: { type: integer } }
+      - { name: record, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Recycling centers]
+      summary: 'Next step only (processing.update-status); recycled + rejected never more than received; completed needs both, equal to received unless a loss note'
+      requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [sorting, processing, completed, rejected] }, recycled_weight: { type: number }, rejected_weight: { type: number }, loss_note: { type: string }, note: { type: string } } } } } }
+      responses: { '200': { description: Record }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /recycling-center/{center}/statistics:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Recycling centers]
+      summary: 'Totals, by material, by month; format=csv (formula-safe)'
+      responses: { '200': { description: Statistics or CSV } }
+  /recycling-center/{center}/reviews/{review}/reply:
+    parameters:
+      - { name: center, in: path, required: true, schema: { type: integer } }
+      - { name: review, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Recycling centers]
+      summary: Reply once
+      responses: { '200': { description: Review }, '409': { description: Already replied } }
+  /recycling-center/{center}/reviews/{review}/report:
+    parameters:
+      - { name: center, in: path, required: true, schema: { type: integer } }
+      - { name: review, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Recycling centers]
+      summary: 'Report to the admins (managers cannot hide reviews)'
+      responses: { '201': { description: Reported } }
+  /admin/recycling-centers:
+    get:
+      tags: [Recycling centers]
+      summary: 'All centers (recycling-centers.manage); meta.queues'
+      parameters:
+        - { name: queue, in: query, schema: { type: string, enum: [verification, changes, materials, license] } }
+        - { name: archived, in: query, schema: { type: string, enum: [with, only] } }
+        - { name: search, in: query, schema: { type: string } }
+      responses: { '200': { description: Paginated centers } }
+    post:
+      tags: [Recycling centers]
+      summary: 'Create a center (verified at once)'
+      requestBody: { content: { multipart/form-data: { schema: { $ref: '#/components/schemas/CenterInput' } } } }
+      responses: { '201': { description: Center }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/recycling-centers/{center}/verify:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Recycling centers]
+      summary: Verify (residents can see it)
+      responses: { '200': { description: Center } }
+  /admin/recycling-centers/{center}/reject:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Recycling centers]
+      summary: Reject with a reason
+      requestBody: { content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, maxLength: 255 } } } } } }
+      responses: { '200': { description: Center } }
+  /admin/recycling-centers/{center}/changes:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Recycling centers]
+      summary: "Approve or reject a manager's pending changes"
+      responses: { '200': { description: Center } }
+  /admin/recycling-centers/{center}/archive:
+    parameters: [{ name: center, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Recycling centers]
+      summary: 'Archive (refused while waste is in processing)'
+      responses: { '200': { description: Center }, '409': { description: Waste still in processing } }
+  /admin/recycling-centers/reviews/{review}/hide:
+    parameters: [{ name: review, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Recycling centers]
+      summary: 'Hide with a reason (leaves the average)'
+      responses: { '200': { description: Review } }
+  /admin/recycling-records/{record}/correct:
+    parameters: [{ name: record, in: path, required: true, schema: { type: integer } }]
+    patch:
+      tags: [Recycling centers]
+      summary: 'Correct a completed or rejected record, with a reason'
+      responses: { '200': { description: Record }, '409': { description: Not final yet } }
   /geocode/search:
     get:
       tags: [Health]
@@ -861,6 +1088,26 @@ components:
       description: Sanctum personal access token, e.g. `1|Xb3...`
 
   schemas:
+    CenterInput:
+      type: object
+      required: [name, registration_number, phone, division, district, street_address, latitude, longitude]
+      properties:
+        name: { type: string, maxLength: 150 }
+        registration_number: { type: string, maxLength: 60 }
+        license_number: { type: string }
+        license_expires_on: { type: string, format: date }
+        phone: { type: string }
+        division: { type: string }
+        district: { type: string }
+        upazila: { type: string }
+        area: { type: string }
+        street_address: { type: string }
+        latitude: { type: number, description: Inside Bangladesh }
+        longitude: { type: number }
+        processing_capacity: { type: number, description: kg per day }
+        storage_capacity_kg: { type: number }
+        photo: { type: string, format: binary }
+        license_file: { type: string, format: binary, description: 'PDF or image; private' }
     Envelope:
       type: object
       required: [success, message, data, meta]

@@ -87,7 +87,11 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 | `collection_route_stops.stop_type` | RouteStopType | pickup, bin (STEP 16) |
 | `smart_bin_inspections.status` / `result` | InspectionStatus / InspectionResult | due, completed, skipped (overdue = due after its date) / good, needs_cleaning, needs_repair |
 | `smart_bin_maintenance_records.type` / `status` | BinMaintenanceType / MaintenanceStatus | cleaning, repair, relocation, replacement, inspection, other / scheduled, in_progress, completed, cancelled |
-| `recycling_transactions.processing_status` | ProcessingStatus | received, sorting, processing, completed, rejected |
+| `recycling_transactions.processing_status` | ProcessingStatus | received, sorting, processing, completed, rejected (next steps only; completed and rejected are final) |
+| `recycling_transactions.source` | RecyclingSource | collection, direct, other (STEP 17) |
+| `recycling_centers.operating_status` / `verification_status` | CenterOperatingStatus / CenterVerificationStatus | open, temporarily_closed, full, permanently_closed / pending, verified, rejected |
+| `recycling_center_materials.approval_status` | MaterialApproval | approved, pending, rejected |
+| `recycling_center_reviews.status` / review report `status` | ReviewStatus / ReviewReportStatus | published, hidden / open, dismissed, actioned |
 | centres, organisations, waste banks `status` | RecordStatus | active, inactive, suspended |
 | `waste_bank_transactions.transaction_type` | BankTransactionType | deposit, withdrawal, adjustment, reversal |
 | `direction`, `rewards.transaction_type` | LedgerDirection | credit, debit |
@@ -913,12 +917,45 @@ Indexes: unique (active_bin_id), (smart_bin_id,status), (status,scheduled_for)
 | `latitude` | decimal(10,7) | yes | | |
 | `longitude` | decimal(10,7) | yes | | |
 | `processing_capacity` | decimal(12,2) | no | `0.00` | kg per day |
-| `status` | varchar(20) | no | `active` | |
+| `status` | varchar(20) | no | `active` | account status (RecordStatus) |
 | `created_at` | timestamp | yes | | |
 | `updated_at` | timestamp | yes | | |
 | `deleted_at` | timestamp | yes | | |
 
-Indexes: (latitude,longitude), (status), unique (registration_number)
+STEP 17 (`2027_01_08_000001_add_recycling_center_management`) adds: `center_code` varchar(20) unique · `description` text ·
+`website` · `license_number` · `license_expires_on` date · `license_file_path` (private disk) · `license_warned_for` date ·
+the center's **own location** `division`, `district`, `upazila`, `area`, `street_address` (copied from `address_id`, which is
+kept as a legacy link) · `storage_capacity_kg` decimal(12,2) · `operating_status` (default `open`) · `status_note` ·
+`reopens_on` date · `photo_path` (private disk) · `verification_status` (default `pending`; existing centers were set to
+`verified`) · `verified_at` · `verified_by` FK → users · `rejection_reason` · `pending_changes` json (manager changes waiting for
+an admin) · `pending_changes_at` · `created_by` FK → users. Status, verification, manager, code and files are not mass assignable.
+
+Indexes: (latitude,longitude), (status), unique (registration_number), unique (center_code), (verification_status,status),
+(district,area), (operating_status), (license_expires_on)
+
+#### `recycling_center_materials` (STEP 17)
+
+`recycling_center_id` FK (cascade) · `waste_category_id` FK (restrict) · `waste_item_id` FK nullable (null = the whole category) ·
+`item_key` (= item id or 0, for the unique key) · `is_excluded` · `min_kg`, `max_kg`, `daily_limit_kg` · `condition_note` ·
+`active` · `approval_status` (approved | pending | rejected; hazardous, e-waste and medical start pending) · `approved_by`,
+`approved_at`. Unique (recycling_center_id, waste_category_id, item_key).
+
+#### `recycling_center_hours` and `recycling_center_special_hours` (STEP 17)
+
+Hours: `recycling_center_id`, `weekday` (ISO 1–7), `opens_at`, `closes_at` (earlier than `opens_at` = after midnight). Special
+hours: `recycling_center_id`, `date` (unique per center), `is_closed`, `opens_at`, `closes_at`, `reason`. "Open now" is computed
+in Asia/Dhaka and never stored.
+
+#### `recycling_center_reviews` and `recycling_center_review_reports` (STEP 17)
+
+Reviews: `recycling_center_id`, `user_id` (unique together), `recycling_transaction_id` and `collection_id` (what made the
+resident eligible), `rating` (CHECK 1–5), `comment`, `status` (published | hidden), `reply`, `replied_by`, `replied_at`,
+`hidden_reason`, `hidden_by`, `hidden_at`. Reports: `review_id`, `reported_by` (unique together), `reason`, `status`.
+
+#### `recycling_processing_logs` (STEP 17)
+
+Append-only history of each record: `recycling_transaction_id`, `old_status`, `new_status`, `recycled_weight`,
+`rejected_weight`, `note`, `changed_by`, `created_at`. The model refuses updates and deletes.
 
 #### `recycling_transactions`
 
@@ -936,7 +973,12 @@ Indexes: (latitude,longitude), (status), unique (registration_number)
 | `created_at` | timestamp | yes | | |
 | `updated_at` | timestamp | yes | | |
 
-Indexes: (processing_status,transaction_date), (recycling_center_id,transaction_date)
+STEP 17 adds: `source` (collection | direct | other) · `supplier_note` · `received_by` FK → users · `notes` · `loss_note` (why
+recycled + rejected is less than received) · `completed_at` · `corrected_at`, `corrected_by`, `correction_reason` (admin
+corrections of final records). Records are never deleted.
+
+Indexes: (processing_status,transaction_date), (recycling_center_id,transaction_date), unique (collection_id) (a pickup is
+received once), `recycling_tx_center_status_index` (recycling_center_id,processing_status)
 
 #### `waste_banks`
 

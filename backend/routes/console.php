@@ -53,3 +53,13 @@ Schedule::command('ecocycle:send-bin-alert-summary')
     ->timezone(config('ecocycle.collection.timezone'))
     ->withoutOverlapping()
     ->onOneServer();
+
+// STEP 17: recycling centers reopen on their date; license expiry warnings (30 days ahead).
+Schedule::command('ecocycle:reopen-recycling-centers')
+    ->dailyAt('00:05')
+    ->timezone(config('ecocycle.recycling_centers.timezone'))
+    ->withoutOverlapping();
+Schedule::command('ecocycle:check-recycling-licenses')
+    ->dailyAt('08:30')
+    ->timezone(config('ecocycle.recycling_centers.timezone'))
+    ->withoutOverlapping();
