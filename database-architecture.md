@@ -52,6 +52,7 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 11. **Recycling centres have an optional `manager_id`**, linking the Recycling Center Manager account to the centre they run (not in the brief; needed for that role's permissions).
 12. **Routes group existing pickups (STEP 13).** `collection_route_stops` point at `collection_requests` and, once assigned, their `collections` run; a route never creates runs itself. `active_request_id` (UNIQUE, NULL once the route ends) keeps a pickup on one active route at most. `route_live_positions` keeps only the latest position per route (no history, not audited). See [collection-route-management.md](collection-route-management.md).
 13. **Smart bins are filled in by people (STEP 14).** Every reading is kept (append-only) with who, when and its source; a late reading stays in history only; the bin row is locked while a reading is written. "Only one" rules use UNIQUE keys that are NULL when closed: `open_bin_id` (one open overflow per bin), `active_bin_id` (one maintenance job in progress), `open_key` (one open report per bin and problem). A bin has its own location; `address_id` is not used. See [smart-bin-management.md](smart-bin-management.md).
+14. **Estimates are not readings (STEP 15).** Residents' reports join the STEP 14 problem reports (one group per open problem, one row per resident in `smart_bin_problem_reporters`, UNIQUE per resident) and never set a level. Fill estimates live in `smart_bin_fill_estimates` (one row per bin, never in `smart_bin_readings`) and are compared with the next real reading in `smart_bin_estimate_checks`. "No recent update" is worked out from `last_reading_at`, not stored. A reading's `client_key` (UNIQUE) makes retries safe. Inspections: one schedule per bin, `UNIQUE (schedule_id, due_on)` and UNIQUE `open_schedule_id` (one due at a time). See [bin-monitoring.md](bin-monitoring.md).
 
 ## Status values
 
@@ -77,7 +78,10 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 | `smart_bins.status` / `bin_type` | SmartBinStatus / BinType | active, full, maintenance, inactive / street, household, community, commercial, underground, recycling_station |
 | `smart_bin_readings.source` | BinReadingSource | manual, emptied |
 | `smart_bin_overflow_events.cause` | OverflowCause | level, reported |
-| `smart_bin_problem_reports.type` / `status` | BinProblemType / BinProblemStatus | damaged, blocked, lid_broken, overflowing, other / open, in_progress, resolved, rejected |
+| `smart_bin_problem_reports.type` / `status` | BinProblemType / BinProblemStatus | damaged, blocked, lid_broken, overflowing, other, full (STEP 15) / open, in_progress, resolved, rejected |
+| `smart_bin_problem_reports.source` / `review_result` | BinProblemSource / BinReportReview | staff, resident / confirmed, rejected (NULL = not checked yet) |
+| `smart_bin_fill_estimates.state` / `confidence` | FillEstimateState / EstimateConfidence | estimated, not_enough_data, not_applicable / low, medium, high |
+| `smart_bin_inspections.status` / `result` | InspectionStatus / InspectionResult | due, completed, skipped (overdue = due after its date) / good, needs_cleaning, needs_repair |
 | `smart_bin_maintenance_records.type` / `status` | BinMaintenanceType / MaintenanceStatus | cleaning, repair, relocation, replacement, inspection, other / scheduled, in_progress, completed, cancelled |
 | `recycling_transactions.processing_status` | ProcessingStatus | received, sorting, processing, completed, rejected |
 | centres, organisations, waste banks `status` | RecordStatus | active, inactive, suspended |
@@ -618,6 +622,7 @@ Indexes: unique (collection_route_id), (recorded_at)
 | `status` | varchar(20) | no | `active` | active, full, maintenance, inactive |
 | `last_reading_at` | datetime | yes |  | time of the latest reading |
 | `last_emptied_at` | datetime | yes |  |  |
+| `update_limit_hours` | smallint unsigned | yes |  | STEP 15: "no recent update" limit; NULL = 48 h |
 | `photo_path` | varchar(255) | yes |  | private disk |
 | `notes` | text | yes |  |  |
 | `created_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
@@ -638,9 +643,10 @@ Append-only: the model refuses updates and deletes.
 | `recorded_by` | bigint unsigned | yes |  | FK → `users` (on delete set null); NULL = system |
 | `source` | varchar(10) | no | `manual` | manual, emptied |
 | `note` | varchar(255) | yes |  |  |
+| `client_key` | varchar(64) | yes |  | unique; STEP 15 retry key sent by the app |
 | `created_at` | timestamp | yes |  |  |
 
-Indexes: (smart_bin_id,recorded_at), (smart_bin_id,source)
+Indexes: (smart_bin_id,recorded_at), (smart_bin_id,source), unique (client_key)
 
 #### `smart_bin_overflow_events` (STEP 14)
 
@@ -666,17 +672,124 @@ Indexes: unique (open_bin_id), (smart_bin_id,started_at), (resolved_at)
 | `id` | bigint unsigned | no |  | PK |
 | `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
 | `reported_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
-| `type` | varchar(15) | no |  | damaged, blocked, lid_broken, overflowing, other |
+| `source` | varchar(10) | no | `staff` | STEP 15: staff, resident |
+| `reporter_count` / `far_reporter_count` | int unsigned | no | `0` | STEP 15: residents in the group / more than 200 m away |
+| `type` | varchar(15) | no |  | damaged, blocked, lid_broken, overflowing, other, full |
 | `description` | text | yes |  |  |
 | `photo_path` | varchar(255) | yes |  | private disk |
 | `status` | varchar(15) | no | `open` | open, in_progress, resolved, rejected |
+| `review_result` | varchar(10) | yes |  | STEP 15: confirmed, rejected |
+| `reviewed_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `reviewed_at` | datetime | yes |  |  |
+| `review_note` | varchar(255) | yes |  |  |
+| `confirmed_level` | tinyint unsigned | yes |  | the real level found |
+| `confirmed_reading_id` | bigint unsigned | yes |  | FK → `smart_bin_readings` (on delete set null) |
 | `open_key` | varchar(40) | yes |  | unique; "bin:type" while open |
 | `resolved_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
 | `resolved_at` | datetime | yes |  |  |
 | `resolution_note` | varchar(255) | yes |  |  |
 | `created_at` / `updated_at` | timestamp | yes |  |  |
 
-Indexes: unique (open_key), (smart_bin_id,status), (status,created_at)
+Indexes: unique (open_key), (smart_bin_id,status), (status,created_at), (source,status,review_result)
+
+#### `smart_bin_problem_reporters` (STEP 15)
+
+Each resident in a grouped report.
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `problem_report_id` | bigint unsigned | no |  | FK → `smart_bin_problem_reports` (on delete cascade) |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `user_id` | bigint unsigned | no |  | FK → `users` (on delete cascade) |
+| `type` | varchar(15) | no |  | as the report |
+| `note` | text | yes |  |  |
+| `photo_path` | varchar(255) | yes |  | private disk, location data removed |
+| `latitude` / `longitude` | decimal(10,7) | yes |  | the phone, only if shared |
+| `distance_m` | int unsigned | yes |  | from the bin |
+| `far_from_bin` | boolean | no | `false` | more than 200 m |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (problem_report_id,user_id), (user_id,created_at)
+
+#### `smart_bin_fill_estimates` (STEP 15)
+
+The latest estimate per bin. Never a reading.
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | unique; FK → `smart_bins` (on delete cascade) |
+| `state` | varchar(20) | no |  | estimated, not_enough_data, not_applicable |
+| `reason` | varchar(255) | yes |  | why there is no estimate |
+| `estimated_level` | tinyint unsigned | yes |  | as of `calculated_at` |
+| `rate_per_hour` | decimal(8,4) | yes |  | percent per hour (median) |
+| `based_on_level` / `based_on_reading_at` | tinyint unsigned / datetime | yes |  | the last real reading |
+| `almost_full_at` / `full_at` | datetime | yes |  | 80 % / 100 % |
+| `confidence` / `confidence_reason` | varchar(10) / varchar(255) | yes |  | low, medium, high |
+| `periods_used` / `readings_used` | smallint unsigned | no | `0` |  |
+| `method` | varchar(40) | no |  | e.g. median-rate-v1 |
+| `calculated_at` | datetime | no |  |  |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (smart_bin_id), (state,full_at)
+
+#### `smart_bin_estimate_checks` (STEP 15)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `reading_id` | bigint unsigned | no |  | unique; FK → `smart_bin_readings` (on delete cascade) |
+| `estimated_level` / `actual_level` | tinyint unsigned | no |  |  |
+| `error` | smallint | no |  | actual − estimated |
+| `hours_ahead` | decimal(8,2) | no |  | hours after the last real reading |
+| `confidence` / `method` | varchar | yes / no |  |  |
+| `estimate_calculated_at` | datetime | no |  |  |
+| `created_at` | timestamp | yes |  |  |
+
+Indexes: unique (reading_id), (smart_bin_id,created_at), (created_at)
+
+#### `smart_bin_inspection_schedules` (STEP 15)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | unique; FK → `smart_bins` (on delete cascade) |
+| `every_days` | smallint unsigned | no |  |  |
+| `next_due_on` | date | no |  | Dhaka day |
+| `collector_id` | bigint unsigned | yes |  | FK → `collectors` (on delete set null); NULL = any collector |
+| `active` | boolean | no | `true` |  |
+| `created_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (smart_bin_id), (active,next_due_on)
+
+#### `smart_bin_inspections` (STEP 15)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `schedule_id` | bigint unsigned | yes |  | FK → `smart_bin_inspection_schedules` (on delete set null) |
+| `open_schedule_id` | bigint unsigned | yes |  | unique; = schedule while due |
+| `due_on` | date | no |  |  |
+| `status` | varchar(10) | no | `due` | due, completed, skipped |
+| `overdue_at` | datetime | yes |  | marked by the daily command |
+| `inspected_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `inspected_at` | datetime | yes |  |  |
+| `fill_percentage` | tinyint unsigned | yes |  |  |
+| `reading_id` | bigint unsigned | yes |  | FK → `smart_bin_readings` (on delete set null) |
+| `checklist` | json | yes |  | body, lid, lock, cleanliness, access, label: ok / problem |
+| `result` | varchar(15) | yes |  | good, needs_cleaning, needs_repair |
+| `notes` | text | yes |  |  |
+| `photo_path` | varchar(255) | yes |  | private disk |
+| `problem_report_id` | bigint unsigned | yes |  | FK → `smart_bin_problem_reports` (on delete set null) |
+| `cleaning_suggested` | boolean | no | `false` |  |
+| `maintenance_record_id` | bigint unsigned | yes |  | FK → `smart_bin_maintenance_records` (on delete set null) |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (schedule_id,due_on), unique (open_schedule_id), (status,due_on), (smart_bin_id,status)
 
 #### `smart_bin_maintenance_records` (STEP 14)
 

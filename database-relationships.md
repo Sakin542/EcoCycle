@@ -61,6 +61,15 @@ erDiagram
     smart_bins ||--o{ smart_bin_maintenance_records : "maintained"
     smart_bins ||--o{ smart_bin_problem_reports : "problems"
     smart_bin_problem_reports |o--o{ smart_bin_maintenance_records : "fixed by"
+    smart_bin_problem_reports ||--o{ smart_bin_problem_reporters : "residents (STEP 15)"
+    users ||--o{ smart_bin_problem_reporters : reports
+    smart_bins ||--o| smart_bin_fill_estimates : "estimate (not a reading)"
+    smart_bins ||--o{ smart_bin_estimate_checks : "estimate vs reading"
+    smart_bin_readings ||--o| smart_bin_estimate_checks : "checks"
+    smart_bins ||--o| smart_bin_inspection_schedules : "inspected every N days"
+    smart_bin_inspection_schedules ||--o{ smart_bin_inspections : "creates"
+    collectors |o--o{ smart_bin_inspection_schedules : "assigned"
+    smart_bin_inspections |o--o| smart_bin_readings : "saves"
     users |o--o{ smart_bin_readings : records
     recycling_centers ||--o{ recycling_transactions : "receives"
     waste_banks ||--o{ waste_bank_transactions : "ledger"
@@ -246,6 +255,9 @@ erDiagram
 | **WasteTracking** | `collection()` |
 | **SmartBin** | `category()` · `creator()` · `readings()` · `overflowEvents()` · `openOverflow()` hasOne · `maintenanceRecords()` · `problemReports()` · `condition()` · scopes `needsEmptying()`, `condition()` |
 | **SmartBinReading** | `smartBin()` · `recorder()` (append-only) |
+| **SmartBin** (STEP 15) | `fillEstimate()` hasOne · `inspectionSchedule()` hasOne · `inspections()` · `dueInspections()` · `openProblems()` · `freshness()` · `inService()` · scopes `publicBins()`, `freshness()` |
+| **SmartBinProblemReport** (STEP 15) | `reporters()` · `reviewer()` · `confirmedReading()` · `awaitingReview()` · `reviewLabel()` |
+| **SmartBinProblemReporter** / **SmartBinFillEstimate** / **SmartBinEstimateCheck** / **SmartBinInspectionSchedule** / **SmartBinInspection** (STEP 15) | `smartBin()` · `problem()` / `user()` · `reading()` · `collector()` / `inspections()` · `schedule()` · `inspector()` · `problemReport()` · `maintenanceRecord()` |
 | **SmartBinOverflowEvent** / **SmartBinMaintenanceRecord** / **SmartBinProblemReport** (STEP 14) | `smartBin()` · people (`reporter()`, `resolver()`, `assignee()`, `creator()`) · `problemReport()` / `maintenance()` |
 | **RecyclingCenter** | `address()` · `manager()` (User) · `recyclingTransactions()` |
 | **RecyclingTransaction** | `recyclingCenter()` · `collection()` · `category()` |
@@ -274,7 +286,7 @@ Every unmarked relationship is `belongsTo` on the side holding the foreign key a
 | Collection | `status($enum)` |
 | Collector / Vehicle | `available()` |
 | CollectorVehicleAssignment | `current()` |
-| SmartBin | `needsEmptying($threshold = 80)`, `recordReading(...)` |
+| SmartBin | `needsEmptying($threshold = 80)`, `recordReading(...)`, `publicBins()` and `freshness(BinFreshness)` (STEP 15) |
 | RecyclingCenter / Organization | `active()` |
 | RecyclingTransaction | `between($from, $to)`, `recoveryRate()` |
 | Reward | `approved()`, `credits()`, `debits()` |

@@ -42,6 +42,8 @@ class SmartBinRequest extends FormRequest
             'serial_number' => [...$s, 'nullable', 'string', 'max:80'],
             'installed_at' => [...$s, 'nullable', 'date', 'before_or_equal:today'],
             'notes' => [...$s, 'nullable', 'string', 'max:2000'],
+            // STEP 15: "no recent update" after this many hours (empty = the default).
+            'update_limit_hours' => [...$s, 'nullable', 'integer', 'min:1', 'max:720'],
             'photo' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.(int) config('ecocycle.smart_bins.max_photo_kb')],
             'remove_photo' => ['nullable', 'boolean'],
         ];

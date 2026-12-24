@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\SmartBin;
+use App\Services\SmartBins\Estimation\FillEstimateService;
 use App\Services\SmartBins\SmartBinService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -70,6 +71,13 @@ class SmartBinResource extends JsonResource
             ] : null),
             'open_problems_count' => array_key_exists('open_problems_count', $this->resource->getAttributes()) ? (int) $this->open_problems_count : null,
             'distance_m' => $this->distance,
+            // STEP 15: from last_reading_at only (NULL when not tracked: maintenance, inactive, archived).
+            'freshness' => $this->resource->freshness()?->value,
+            'freshness_label' => $this->resource->freshness()?->label(),
+            'update_limit_hours' => $this->resource->updateLimitHours(),
+            // STEP 15: an estimate, never a reading (shown apart, with the word "Estimated").
+            'estimate' => $this->whenLoaded('fillEstimate', fn () => app(FillEstimateService::class)->present($this->resource, $this->fillEstimate)),
+            'waiting_reports_count' => $this->whenLoaded('openProblems', fn () => $this->openProblems->filter(fn ($p) => $p->awaitingReview())->sum('reporter_count')),
             $this->mergeWhen($this->staff, fn () => [
                 'manufacturer' => $this->manufacturer,
                 'model' => $this->model,

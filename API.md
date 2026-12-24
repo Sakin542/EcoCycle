@@ -599,3 +599,58 @@ that is already open answers `200` with the existing report and `created: false`
 **Live:** `smart-bin.changed` (`{ bin_id, parts, bin }`, a snapshot without serial numbers, notes or costs) on the private channel
 `smart-bins` (`smart-bins.manage` or `smart-bins.update-level`), once per bin after each saved change. Rate limits: `smart-bin-updates`
 (30 a minute) for readings and emptied, `smart-bin-uploads` (10 a minute) for registration, edits and problem reports.
+
+## Bin monitoring (STEP 15)
+
+Full guide: [bin-monitoring.md](bin-monitoring.md). People and past readings only. **An estimate is never a reading.**
+
+**Residents** (`smart-bins.report`): `GET /bins?latitude=&longitude=&radius_km=&area=` (public bins in use, never household bins;
+public fields only: code, name, type, category, location, `condition`, `distance_m`; no level or history), `GET /bins/{bin}` (with
+`report_types` and `my_open_report_types`), `POST /bins/{bin}/reports` (multipart: `type` = full | overflowing | damaged | blocked |
+lid_broken, `note`, `photo` **required for full and overflowing**, optional `latitude` + `longitude`), `GET /bin-reports` (my reports,
+paginated), `GET /bin-reports/{id}`. A report never sets the level. Answers: `201` (`people_reported`), `409` (you already reported
+this open problem), `429` (10 a day, Dhaka time). Each item has `result` = waiting | confirmed | resolved | not_confirmed and
+`result_note`; never other reporters' names.
+
+**Collectors** (`smart-bins.update-level`): `GET /collector/smart-bins/quick?latitude=&longitude=` (near me, or my service area;
+never updated first, then oldest update first; each bin has `freshness`, `estimate`, `waiting_reports_count`),
+`POST /collector/smart-bins/{bin}/readings` now takes `client_key` (8–64 of `A-Z a-z 0-9 _ -`, one per update): sending the same key
+again returns the saved reading with `duplicate: true` instead of saving twice (another bin or person: `409`).
+`GET /collector/bin-reports?latitude=&longitude=` (residents' reports waiting, nearest first, no names),
+`POST /collector/bin-reports/{report}/confirm` (`fill_percentage` required for full / overflowing, `note`, `latitude`, `longitude`:
+must be within 200 m of the bin), `POST /collector/bin-reports/{report}/reject` (`note` required, optional `fill_percentage`),
+`GET /collector/bin-inspections` (my due and overdue ones, and ones without a collector),
+`POST /collector/bin-inspections/{inspection}/complete` (multipart: `fill_percentage`, `checklist[body|lid|lock|cleanliness|access|label]`
+= ok | problem, `result` = good | needs_cleaning | needs_repair, `notes` required unless good, optional `photo`),
+`POST /collector/bin-inspections/{inspection}/skip` (`reason`).
+
+**Staff** (`smart-bins.manage`), filters `area`, `bin_type`, `waste_category_id` everywhere:
+`GET /admin/bin-monitoring` (cards, attention list, map points, `refreshed_at`, `refresh_seconds`), `GET /admin/bin-monitoring/summary`,
+`GET /admin/bin-monitoring/attention`, `GET /admin/bin-monitoring/map`,
+`GET /admin/bin-reports?status=waiting|confirmed|rejected|resolved|all&type=` (with each reporter's name, note, photo and distance),
+`GET /admin/bin-reports/{report}`, `POST /admin/bin-reports/{report}/confirm|reject` (as above, no location needed),
+`GET /admin/bin-estimates?status=estimated|not_enough_data|not_applicable`, `GET /admin/bin-estimates/accuracy` (each estimate against
+the next real reading, with `meta.summary`: `checks`, `mean_absolute_error`, `bias`, `within_10_points_percent`, `by_confidence`),
+`GET /admin/bin-inspection-schedules`, `POST /admin/bin-inspection-schedules` (`smart_bin_ids[]`, or `area` and / or `bin_type`;
+`every_days`, `next_due_on`, `collector_id`, `active`), `PATCH /admin/bin-inspection-schedules/{schedule}`,
+`GET /admin/bin-inspections?status=due|overdue|completed|skipped|all`, `POST /admin/bin-inspections/{inspection}/complete|skip`,
+`POST /admin/bin-inspections/{inspection}/cleaning` (schedules the suggested cleaning job: `scheduled_for`, `assigned_to`, `notes`).
+
+An attention item:
+
+```json
+{ "id": 12, "bin_code": "BIN-0012", "reason": "reported_full", "fill_percentage": 45, "freshness": "up_to_date",
+  "reasons": [{ "key": "reported_full", "text": "Reported full by 2 people, not confirmed" }],
+  "estimate": { "state": "estimated", "label": "Estimated", "estimated_level": 53, "full_at": "2027-01-05T02:46:00+00:00",
+    "confidence": "medium", "…": "…" } }
+```
+
+`reason` order: overflowing, confirmed_full, reported_full, damaged, no_recent_update, expected_full. An estimate without enough data is
+`{ "state": "not_enough_data", "label": "Not enough data", "estimated_level": null, "reason": "…" }`: never a made-up number.
+Bins (staff and collector resources) also carry `freshness` = up_to_date | no_recent_update | never_updated (null when not tracked)
+and `update_limit_hours` (set on the bin form; default 48).
+
+**Live:** `smart-bin.changed` on `smart-bins` (new parts `report`, `inspection`, `estimate`; the snapshot has `freshness`,
+`estimate` and `waiting_reports_count`; overdue marks and changed hourly estimates are pushed too); `record.changed`
+`{ topic: "bin-reports", id }` on `live.bin-reports` (staff) and on each reporter's `users.{id}`; `record.changed`
+`{ topic: "public-bins", id }` on `live.public-bins` (residents, no level). Rate limit `bin-reports`: 5 a minute.

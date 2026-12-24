@@ -211,4 +211,45 @@ return [
         'upload_rate_per_minute' => 10,
     ],
 
+    // STEP 15: bin monitoring. Information comes from people and past readings only.
+    'bin_monitoring' => [
+        // "No recent update": the last real reading is older than this (a bin may set its own).
+        'stale_after_hours' => (int) env('BIN_STALE_AFTER_HOURS', 48),
+        // Residents' "bin is full" reports.
+        'resident_daily_report_limit' => (int) env('BIN_RESIDENT_DAILY_REPORTS', 10),
+        'resident_far_warning_meters' => 200,
+        'resident_nearby_radius_km' => 2,
+        // A collector confirming or rejecting a resident report must be this close to the bin.
+        'collector_confirm_radius_meters' => 200,
+        // Collector "Quick update" list.
+        'quick_update_radius_km' => 3,
+        'quick_update_limit' => 50,
+        // The dashboard's "Needs attention": also bins expected full within this many hours.
+        'expected_full_within_hours' => 24,
+        'refresh_seconds' => 60,
+
+        // BinFillEstimator (see bin-monitoring.md for the formula and an example).
+        'estimate' => [
+            'method' => 'median-rate-v1',
+            'history_days' => 60,
+            'min_periods' => 3,
+            'min_readings' => 6,
+            'min_period_hours' => 1,
+            // A drop of at least this many points between two readings starts a new fill period.
+            'drop_points' => 15,
+            'max_reading_age_days' => 14,
+            // spread = (upper quartile - lower quartile) / median of the period rates.
+            'confidence' => [
+                'high' => ['periods' => 6, 'spread' => 0.35, 'max_age_hours' => 24],
+                'medium' => ['periods' => 4, 'spread' => 0.75, 'max_age_hours' => 72],
+            ],
+        ],
+
+        'inspection' => [
+            'default_every_days' => 14,
+            'max_every_days' => 365,
+            'bulk_limit' => 500,
+        ],
+    ],
+
 ];

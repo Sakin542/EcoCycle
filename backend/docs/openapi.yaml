@@ -17,6 +17,8 @@ tags:
     description: Vehicle management (STEP 12). Full list in API.md; guide in vehicle-management.md.
   - name: Smart bins
     description: 'Smart bins (STEP 14): people enter fill levels; overflow, maintenance and problem reports. Guide in smart-bin-management.md.'
+  - name: Bin monitoring
+    description: 'Bin monitoring (STEP 15): resident reports, quick updates, fill estimates (never readings), freshness, inspections, dashboard. Guide in bin-monitoring.md.'
   - name: Routes
     description: Collection routes and live pickup tracking (STEP 13). Distances and times are estimates. Guide in collection-route-management.md.
 security:
@@ -523,8 +525,10 @@ paths:
                 fill_percentage: { type: integer, minimum: 0, maximum: 100 }
                 recorded_at: { type: string, format: date-time, description: Not in the future }
                 note: { type: string }
+                client_key: { type: string, minLength: 8, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$', description: 'STEP 15: one key per update; a retry with the same key never saves twice' }
       responses:
-        '200': { description: 'bin, reading, applied (false = older than the latest; history only)' }
+        '200': { description: 'bin, reading, applied (false = older than the latest; history only), duplicate (true = this key was already saved)' }
+        '409': { description: The client_key was used for another bin or person }
         '404': { description: Archived or inactive bin }
         '422': { $ref: '#/components/responses/ValidationError' }
   /collector/smart-bins/{bin}/emptied:
@@ -545,10 +549,183 @@ paths:
               type: object
               required: [type]
               properties:
-                type: { type: string, enum: [damaged, blocked, lid_broken, overflowing, other] }
+                type: { type: string, enum: [damaged, blocked, lid_broken, overflowing, other, full] }
                 description: { type: string }
                 photo: { type: string, format: binary }
       responses: { '201': { description: 'Reported (created: true)' }, '200': { description: 'Already open (created: false)' } }
+
+  /bins:
+    get:
+      tags: [Bin monitoring]
+      summary: Public bins in use near a point or in an area (smart-bins.report). Public fields only, no level or history.
+      parameters:
+        - { name: latitude, in: query, schema: { type: number } }
+        - { name: longitude, in: query, schema: { type: number } }
+        - { name: radius_km, in: query, schema: { type: number, maximum: 10 } }
+        - { name: area, in: query, schema: { type: string } }
+      responses: { '200': { description: 'id, bin_code, name, bin_type, category, latitude, longitude, location_text, condition, distance_m' } }
+  /bins/{bin}:
+    parameters: [{ name: bin, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Bin monitoring]
+      summary: One public bin, with report_types and my_open_report_types
+      responses: { '200': { description: Public bin }, '404': { description: 'Not a public bin in use (household, inactive, maintenance, archived)' } }
+  /bins/{bin}/reports:
+    parameters: [{ name: bin, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin monitoring]
+      summary: A resident reports the bin (never sets the level). Grouped with others reporting the same open problem.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type: { type: string, enum: [full, overflowing, damaged, blocked, lid_broken] }
+                note: { type: string, maxLength: 1000 }
+                photo: { type: string, format: binary, description: 'Required for full and overflowing. JPG, PNG or WebP, 5 MB; location data is removed' }
+                latitude: { type: number, description: 'Optional (with longitude); more than 200 m away is a warning for staff, never a rejection' }
+                longitude: { type: number }
+      responses:
+        '201': { description: 'My report: result (waiting), people_reported' }
+        '409': { description: I already reported this open problem }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: '10 reports a day (Dhaka time)' }
+  /bin-reports:
+    get:
+      tags: [Bin monitoring]
+      summary: My bin reports and their result (waiting, confirmed, resolved, not_confirmed); never other reporters
+      responses: { '200': { description: Paginated } }
+  /collector/smart-bins/quick:
+    get:
+      tags: [Bin monitoring]
+      summary: Quick update list (smart-bins.update-level), near me or my service area, never updated first, then oldest update
+      parameters:
+        - { name: latitude, in: query, schema: { type: number } }
+        - { name: longitude, in: query, schema: { type: number } }
+      responses: { '200': { description: 'Bins with freshness, estimate (Estimated, never a reading) and waiting_reports_count' } }
+  /collector/bin-reports:
+    get:
+      tags: [Bin monitoring]
+      summary: Residents' reports waiting for a check, nearest first (no names)
+      responses: { '200': { description: Reports } }
+  /collector/bin-reports/{report}/confirm:
+    parameters: [{ name: report, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin monitoring]
+      summary: Confirm at the bin (within 200 m). Full / overflowing need the real level, saved as a normal reading.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [latitude, longitude]
+              properties:
+                fill_percentage: { type: integer, minimum: 0, maximum: 100 }
+                note: { type: string }
+                latitude: { type: number }
+                longitude: { type: number }
+      responses: { '200': { description: Confirmed }, '409': { description: Already checked }, '422': { description: 'Not at the bin, or the level does not match' } }
+  /collector/bin-reports/{report}/reject:
+    parameters: [{ name: report, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin monitoring]
+      summary: Not confirmed (note required; an optional level is saved as a reading)
+      responses: { '200': { description: Closed }, '409': { description: Already checked } }
+  /collector/bin-inspections:
+    get:
+      tags: [Bin monitoring]
+      summary: My due and overdue inspections (and ones without a collector)
+      responses: { '200': { description: Inspections } }
+  /collector/bin-inspections/{inspection}/complete:
+    parameters: [{ name: inspection, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin monitoring]
+      summary: Complete an inspection (saves a normal reading; next date from today)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fill_percentage, checklist, result]
+              properties:
+                fill_percentage: { type: integer, minimum: 0, maximum: 100 }
+                checklist: { type: object, description: 'body, lid, lock, cleanliness, access, label: ok | problem' }
+                result: { type: string, enum: [good, needs_cleaning, needs_repair] }
+                notes: { type: string, description: Required unless good }
+                photo: { type: string, format: binary }
+      responses: { '200': { description: Completed }, '404': { description: Not my inspection }, '409': { description: Not due any more } }
+  /admin/bin-monitoring:
+    get:
+      tags: [Bin monitoring]
+      summary: Dashboard (smart-bins.manage) - cards, needs attention, map points; a fixed number of queries
+      parameters:
+        - { name: area, in: query, schema: { type: string } }
+        - { name: bin_type, in: query, schema: { type: string } }
+        - { name: waste_category_id, in: query, schema: { type: integer } }
+      responses: { '200': { description: 'summary, attention, bins, refreshed_at, refresh_seconds' } }
+  /admin/bin-reports:
+    get:
+      tags: [Bin monitoring]
+      summary: Resident reports (status = waiting | confirmed | rejected | resolved | all), with reporters' names, photos and distances
+      responses: { '200': { description: Paginated } }
+  /admin/bin-reports/{report}/confirm:
+    parameters: [{ name: report, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin monitoring]
+      summary: Confirm (full / overflowing need fill_percentage; a reported overflow opens when the level did not)
+      responses: { '200': { description: Confirmed }, '409': { description: Already checked } }
+  /admin/bin-reports/{report}/reject:
+    parameters: [{ name: report, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin monitoring]
+      summary: Not confirmed (note required)
+      responses: { '200': { description: Closed } }
+  /admin/bin-estimates:
+    get:
+      tags: [Bin monitoring]
+      summary: Current fill estimates (status = estimated | not_enough_data | not_applicable). Estimates are never readings.
+      responses: { '200': { description: Paginated } }
+  /admin/bin-estimates/accuracy:
+    get:
+      tags: [Bin monitoring]
+      summary: Each estimate against the next real reading, with meta.summary (checks, mean_absolute_error, bias, within_10_points_percent)
+      responses: { '200': { description: Paginated } }
+  /admin/bin-inspection-schedules:
+    get:
+      tags: [Bin monitoring]
+      summary: Inspection schedules
+      responses: { '200': { description: Paginated } }
+    post:
+      tags: [Bin monitoring]
+      summary: Set one schedule for chosen bins, or for every bin in an area and / or of a type (up to 500)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [every_days, next_due_on]
+              properties:
+                smart_bin_ids: { type: array, items: { type: integer } }
+                area: { type: string }
+                bin_type: { type: string }
+                every_days: { type: integer, minimum: 1, maximum: 365 }
+                next_due_on: { type: string, format: date }
+                collector_id: { type: integer, nullable: true }
+                active: { type: boolean }
+      responses: { '200': { description: '{ bins: n }' }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/bin-inspections:
+    get:
+      tags: [Bin monitoring]
+      summary: Inspections (status = due | overdue | completed | skipped | all)
+      responses: { '200': { description: Paginated } }
+  /admin/bin-inspections/{inspection}/cleaning:
+    parameters: [{ name: inspection, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Bin monitoring]
+      summary: Schedule the cleaning job an inspection suggested (STEP 14 maintenance)
+      responses: { '200': { description: Scheduled }, '409': { description: 'Not suggested, or already scheduled' } }
 
 components:
   securitySchemes:

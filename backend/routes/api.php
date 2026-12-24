@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\API\ActivityController;
 use App\Http\Controllers\API\AddressController;
+use App\Http\Controllers\API\Admin\BinMonitoringController;
 use App\Http\Controllers\API\Admin\CleanupAssignmentController as AdminCleanupAssignmentController;
 use App\Http\Controllers\API\Admin\CleanupCompletionController;
 use App\Http\Controllers\API\Admin\CollectionAssignmentController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\API\CleanupEvidenceController;
 use App\Http\Controllers\API\CollectionHistoryController;
 use App\Http\Controllers\API\CollectionRequestController;
 use App\Http\Controllers\API\CollectionTrackingController;
+use App\Http\Controllers\API\CollectorBinWorkController;
 use App\Http\Controllers\API\CollectorCollectionController;
 use App\Http\Controllers\API\CollectorProfileController;
 use App\Http\Controllers\API\CollectorRouteController;
@@ -49,6 +51,7 @@ use App\Http\Controllers\API\RecurringPickupController;
 use App\Http\Controllers\API\RecyclingCenterController;
 use App\Http\Controllers\API\RecyclingMapController;
 use App\Http\Controllers\API\RecyclingRecordController;
+use App\Http\Controllers\API\ResidentBinController;
 use App\Http\Controllers\API\RewardController;
 use App\Http\Controllers\API\RoleController;
 use App\Http\Controllers\API\TokenController;
@@ -483,10 +486,52 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::prefix('collector/smart-bins')->name('collector.smart-bins.')->middleware('permission:smart-bins.update-level')->group(function () {
             Route::get('/', [CollectorSmartBinController::class, 'index'])->name('index');
             Route::get('/nearby', [CollectorSmartBinController::class, 'nearby'])->name('nearby');
+            Route::get('/quick', [CollectorBinWorkController::class, 'quick'])->name('quick');
             Route::get('/{smart_bin}', [CollectorSmartBinController::class, 'show'])->whereNumber('smart_bin')->name('show');
             Route::post('/{smart_bin}/readings', [CollectorSmartBinController::class, 'reading'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-updates')->name('readings.store');
             Route::post('/{smart_bin}/emptied', [CollectorSmartBinController::class, 'emptied'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-updates')->name('emptied');
             Route::post('/{smart_bin}/problem-reports', [CollectorSmartBinController::class, 'problem'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-uploads')->name('problem-reports.store');
+        });
+
+        // --- Bin monitoring (STEP 15) --------------------------------------------
+        // Collectors: check residents' reports at the bin, and their inspections.
+        Route::prefix('collector')->name('collector.')->middleware('permission:smart-bins.update-level')->group(function () {
+            Route::get('/bin-reports', [CollectorBinWorkController::class, 'reports'])->name('bin-reports.index');
+            Route::post('/bin-reports/{report}/confirm', [CollectorBinWorkController::class, 'confirm'])->whereNumber('report')->middleware('throttle:smart-bin-updates')->name('bin-reports.confirm');
+            Route::post('/bin-reports/{report}/reject', [CollectorBinWorkController::class, 'reject'])->whereNumber('report')->middleware('throttle:smart-bin-updates')->name('bin-reports.reject');
+            Route::get('/bin-inspections', [CollectorBinWorkController::class, 'inspections'])->name('bin-inspections.index');
+            Route::post('/bin-inspections/{inspection}/complete', [CollectorBinWorkController::class, 'complete'])->whereNumber('inspection')->middleware('throttle:smart-bin-uploads')->name('bin-inspections.complete');
+            Route::post('/bin-inspections/{inspection}/skip', [CollectorBinWorkController::class, 'skip'])->whereNumber('inspection')->name('bin-inspections.skip');
+        });
+
+        // Staff: the monitoring dashboard, report review, estimates, schedules and inspections.
+        Route::prefix('admin')->name('admin.')->middleware('permission:smart-bins.manage')->group(function () {
+            Route::get('/bin-monitoring', [BinMonitoringController::class, 'overview'])->name('bin-monitoring.overview');
+            Route::get('/bin-monitoring/summary', [BinMonitoringController::class, 'summary'])->name('bin-monitoring.summary');
+            Route::get('/bin-monitoring/attention', [BinMonitoringController::class, 'attention'])->name('bin-monitoring.attention');
+            Route::get('/bin-monitoring/map', [BinMonitoringController::class, 'map'])->name('bin-monitoring.map');
+            Route::get('/bin-reports', [BinMonitoringController::class, 'reports'])->name('bin-reports.index');
+            Route::get('/bin-reports/{report}', [BinMonitoringController::class, 'report'])->whereNumber('report')->name('bin-reports.show');
+            Route::post('/bin-reports/{report}/confirm', [BinMonitoringController::class, 'confirm'])->whereNumber('report')->name('bin-reports.confirm');
+            Route::post('/bin-reports/{report}/reject', [BinMonitoringController::class, 'reject'])->whereNumber('report')->name('bin-reports.reject');
+            Route::get('/bin-estimates', [BinMonitoringController::class, 'estimates'])->name('bin-estimates.index');
+            Route::get('/bin-estimates/accuracy', [BinMonitoringController::class, 'accuracy'])->name('bin-estimates.accuracy');
+            Route::get('/bin-inspection-schedules', [BinMonitoringController::class, 'schedules'])->name('bin-inspection-schedules.index');
+            Route::post('/bin-inspection-schedules', [BinMonitoringController::class, 'storeSchedules'])->name('bin-inspection-schedules.store');
+            Route::patch('/bin-inspection-schedules/{schedule}', [BinMonitoringController::class, 'updateSchedule'])->whereNumber('schedule')->name('bin-inspection-schedules.update');
+            Route::get('/bin-inspections', [BinMonitoringController::class, 'inspectionList'])->name('bin-inspections.index');
+            Route::post('/bin-inspections/{inspection}/complete', [BinMonitoringController::class, 'completeInspection'])->whereNumber('inspection')->name('bin-inspections.complete');
+            Route::post('/bin-inspections/{inspection}/skip', [BinMonitoringController::class, 'skipInspection'])->whereNumber('inspection')->name('bin-inspections.skip');
+            Route::post('/bin-inspections/{inspection}/cleaning', [BinMonitoringController::class, 'scheduleCleaning'])->whereNumber('inspection')->name('bin-inspections.cleaning');
+        });
+
+        // Residents: public bins near them and their own "bin is full" reports.
+        Route::middleware('permission:smart-bins.report')->group(function () {
+            Route::get('/bins', [ResidentBinController::class, 'index'])->name('bins.index');
+            Route::get('/bins/{smart_bin}', [ResidentBinController::class, 'show'])->whereNumber('smart_bin')->name('bins.show');
+            Route::post('/bins/{smart_bin}/reports', [ResidentBinController::class, 'store'])->whereNumber('smart_bin')->middleware('throttle:bin-reports')->name('bins.reports.store');
+            Route::get('/bin-reports', [ResidentBinController::class, 'mine'])->name('bin-reports.index');
+            Route::get('/bin-reports/{entry}', [ResidentBinController::class, 'showMine'])->whereNumber('entry')->name('bin-reports.show');
         });
 
         // Planned modules: gated by role permissions now, answer 501 until built.

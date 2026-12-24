@@ -29,6 +29,10 @@ class LiveRecords
         'waste-reports' => [PermissionSlug::WasteReportsManage, PermissionSlug::WasteReportsVerify],
         'cleanups' => [PermissionSlug::CleanupsManage],
         'collectors' => [PermissionSlug::PickupsManage],
+        // STEP 15: resident bin reports (staff review page); residents hear theirs on users.{id}.
+        'bin-reports' => [PermissionSlug::SmartBinsManage],
+        // STEP 15: the residents' public bin map (only { topic, id }: no levels).
+        'public-bins' => [PermissionSlug::SmartBinsReport],
     ];
 
     /** @var array<string, array{topic: string, id: int, users: array<int, true>}> */

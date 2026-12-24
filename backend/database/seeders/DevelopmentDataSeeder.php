@@ -4,8 +4,10 @@ namespace Database\Seeders;
 
 use App\Enums\AddressType;
 use App\Enums\BinMaintenanceType;
+use App\Enums\BinProblemSource;
 use App\Enums\BinProblemStatus;
 use App\Enums\BinProblemType;
+use App\Enums\BinReadingSource;
 use App\Enums\BinType;
 use App\Enums\CleanupEventStatus;
 use App\Enums\CollectionRequestStatus;
@@ -13,6 +15,8 @@ use App\Enums\CollectionStatus;
 use App\Enums\CollectorAvailability;
 use App\Enums\ComplaintPriority;
 use App\Enums\ComplaintStatus;
+use App\Enums\InspectionResult;
+use App\Enums\InspectionStatus;
 use App\Enums\MaintenanceStatus;
 use App\Enums\MaintenanceType;
 use App\Enums\NotificationType;
@@ -53,9 +57,12 @@ use App\Models\RecyclingTransaction;
 use App\Models\Reward;
 use App\Models\RouteTemplate;
 use App\Models\SmartBin;
+use App\Models\SmartBinInspection;
+use App\Models\SmartBinInspectionSchedule;
 use App\Models\SmartBinMaintenanceRecord;
 use App\Models\SmartBinOverflowEvent;
 use App\Models\SmartBinProblemReport;
+use App\Models\SmartBinProblemReporter;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleDocument;
@@ -69,6 +76,7 @@ use App\Models\WasteTransaction;
 use App\Services\CollectionAgentService;
 use App\Services\RewardService;
 use App\Services\Routing\RouteTimingService;
+use App\Services\SmartBins\Estimation\FillEstimateService;
 use App\Services\SmartBins\SmartBinReadingService;
 use App\Services\VehicleLogService;
 use App\Services\WasteBankService;
@@ -76,6 +84,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * LOCAL ONLY: a realistic slice of EcoCycle built around the development
@@ -115,6 +124,7 @@ class DevelopmentDataSeeder extends Seeder
             $this->vehicleRecords($users['admin@ecocycle.test']);
             $centers = $this->recyclingCenters($users['manager@ecocycle.test']);
             $this->smartBins($categories, $users['admin@ecocycle.test'], $users['agent@ecocycle.test']);
+            $this->binMonitoring($categories, $users);
             $this->collections($users, $addresses, $collectors, $centers, $categories);
             $this->routes($users, $collectors, $centers, $categories);
             $this->community($users);
@@ -381,6 +391,152 @@ class DevelopmentDataSeeder extends Seeder
                 'open_key' => SmartBinProblemReport::where('open_key', SmartBinProblemReport::openKey($b2->id, BinProblemType::LidBroken))->exists() ? null : SmartBinProblemReport::openKey($b2->id, BinProblemType::LidBroken),
             ]);
         }
+    }
+
+    /**
+     * STEP 15 sample bins, one per monitoring state, added once (firstOrCreate; readings and
+     * reports only when the bin has none). The seeder runs on every container start.
+     *  BIN-0009 steady filler (an estimate, expected full within a day) · BIN-0010 no recent update
+     *  BIN-0011 never updated · BIN-0012 reported full by two residents (not confirmed)
+     *  BIN-0013 reported damaged by a resident · BIN-0014 a household bin (never public)
+     * Inspections: BIN-0001 due today, BIN-0005 overdue, BIN-0003 done with "needs cleaning".
+     */
+    private function binMonitoring($categories, $users): void
+    {
+        $admin = $users['admin@ecocycle.test'];
+        $agent = $users['agent@ecocycle.test'];
+        $readings = app(SmartBinReadingService::class);
+        $rows = [
+            ['BIN-0009', 'plastic', 23.7440, 90.3725, 'Satmasjid Road bin', BinType::Street, 'Dhanmondi', 'Satmasjid Road, near the bank'],
+            ['BIN-0010', 'paper', 23.7489, 90.3702, 'Road 9A corner bin', BinType::Street, 'Dhanmondi', 'Road 9A and Satmasjid Road corner'],
+            ['BIN-0011', 'general-waste', 23.7395, 90.3830, 'New Market gate bin', BinType::Community, 'Dhanmondi', 'New Market, gate 2 (installed this week)'],
+            ['BIN-0012', 'general-waste', 23.7478, 90.3795, 'Road 15 school bin', BinType::Street, 'Dhanmondi', 'Opposite the school gate'],
+            ['BIN-0013', 'organic', 23.8065, 90.3668, 'Mirpur 10 bazaar bin', BinType::Community, 'Mirpur Section 10', 'Bazaar back lane'],
+            ['BIN-0014', 'plastic', 23.7520, 90.3772, 'House 12 household bin', BinType::Household, 'Dhanmondi', 'House 12, Road 6 (private)'],
+        ];
+        $bins = [];
+        foreach ($rows as [$code, $slug, $lat, $lng, $name, $type, $area, $note]) {
+            $bin = SmartBin::withTrashed()->firstOrCreate(['bin_code' => $code], [
+                'waste_category_id' => $categories[$slug] ?? null, 'latitude' => $lat, 'longitude' => $lng, 'capacity' => 240,
+                'status' => SmartBinStatus::Active, 'current_fill_percentage' => 0, 'name' => $name, 'bin_type' => $type,
+                'division' => 'Dhaka', 'district' => 'Dhaka', 'area' => $area, 'location_note' => $note,
+                'installed_at' => today()->subMonths(3)->toDateString(), 'created_by' => $admin->id,
+            ]);
+            if ($bin->wasRecentlyCreated && $code === 'BIN-0011') {
+                // Added five days ago and never updated: past its first 48 hours.
+                $bin->forceFill(['created_at' => now()->subDays(5), 'installed_at' => today()->subDays(5)->toDateString()])->saveQuietly();
+            }
+            $bins[$code] = $bin;
+        }
+
+        $empty = fn (SmartBin $b) => ! $b->trashed() && $b->status->inService() && ! $b->readings()->exists();
+        // BIN-0009: seven days of fill periods (emptied each morning, about 4 %/h), last reading 6 h ago.
+        if ($empty($b = $bins['BIN-0009'])) {
+            $start = now()->subHours(6 + 24 * 7);
+            for ($d = 0; $d < 7; $d++) {
+                $t = $start->copy()->addHours(24 * $d);
+                $readings->record($b, $agent, 0, $t, 'Emptied', BinReadingSource::Emptied);
+                $readings->record($b, $agent, 30, $t->copy()->addHours(8));
+                $readings->record($b, $agent, 60, $t->copy()->addHours(16));
+                $readings->record($b, $agent, 85, $t->copy()->addHours(22));
+            }
+            $readings->record($b, $agent, 0, now()->subHours(14), 'Emptied', BinReadingSource::Emptied);
+            $readings->record($b, $agent, 30, now()->subHours(6), 'Morning round.');
+        }
+        // BIN-0010: the last real reading is four days old.
+        if ($empty($b = $bins['BIN-0010'])) {
+            $readings->record($b, $agent, 10, now()->subDays(5));
+            $readings->record($b, $agent, 35, now()->subDays(4), 'Last visit before the road works.');
+        }
+        foreach (['BIN-0012' => 45, 'BIN-0013' => 20, 'BIN-0014' => 15] as $code => $level) {
+            if ($empty($b = $bins[$code])) {
+                $readings->record($b, $agent, $level, now()->subHours(5));
+            }
+        }
+
+        // Resident reports (grouped): BIN-0012 full (two residents), BIN-0013 damaged (one).
+        $photo = $this->samplePhoto();
+        foreach ([
+            ['BIN-0012', BinProblemType::Full, ['resident@ecocycle.test' => 'Bags on the pavement since morning.', 'resident2@ecocycle.test' => null]],
+            ['BIN-0013', BinProblemType::Damaged, ['resident3@ecocycle.test' => 'The side is cracked and leaking.']],
+        ] as [$code, $type, $people]) {
+            $b = $bins[$code];
+            if (SmartBinProblemReporter::where('smart_bin_id', $b->id)->exists()) {
+                continue;
+            }
+            $key = SmartBinProblemReport::openKey($b->id, $type);
+            if (SmartBinProblemReport::where('open_key', $key)->exists()) {
+                continue;
+            }
+            $first = $users[array_key_first($people)] ?? null;
+            $report = SmartBinProblemReport::create([
+                'smart_bin_id' => $b->id, 'reported_by' => $first?->id, 'source' => BinProblemSource::Resident, 'type' => $type,
+                'description' => reset($people), 'photo_path' => $photo, 'status' => BinProblemStatus::Open, 'open_key' => $key,
+                'reporter_count' => 0, 'far_reporter_count' => 0,
+            ]);
+            $n = 0;
+            foreach ($people as $email => $text) {
+                if (! ($user = $users[$email] ?? null)) {
+                    continue;
+                }
+                SmartBinProblemReporter::create([
+                    'problem_report_id' => $report->id, 'smart_bin_id' => $b->id, 'user_id' => $user->id, 'type' => $type,
+                    'note' => $text, 'photo_path' => $photo, 'latitude' => $b->latitude, 'longitude' => $b->longitude, 'distance_m' => 12 + 30 * $n,
+                ]);
+                $n++;
+            }
+            $report->forceFill(['reporter_count' => $n])->save();
+        }
+
+        // Inspection schedules and inspections.
+        $collectorId = Collector::where('user_id', $agent->id)->value('id');
+        $today = today(config('ecocycle.collection.timezone'));
+        $byCode = SmartBin::whereIn('bin_code', ['BIN-0001', 'BIN-0003', 'BIN-0005'])->get()->keyBy('bin_code');
+        foreach ([['BIN-0001', 7, 0], ['BIN-0005', 14, -3], ['BIN-0003', 14, -1]] as [$code, $every, $days]) {
+            if (! ($b = $byCode[$code] ?? null)) {
+                continue;
+            }
+            $schedule = SmartBinInspectionSchedule::firstOrCreate(['smart_bin_id' => $b->id], [
+                'every_days' => $every, 'next_due_on' => $today->copy()->addDays($days)->toDateString(),
+                'collector_id' => $collectorId, 'active' => true, 'created_by' => $admin->id,
+            ]);
+            if ($schedule->wasRecentlyCreated && $code !== 'BIN-0003') {
+                SmartBinInspection::firstOrCreate(['schedule_id' => $schedule->id, 'due_on' => $schedule->next_due_on->toDateString()], [
+                    'smart_bin_id' => $b->id, 'open_schedule_id' => $schedule->id, 'status' => InspectionStatus::Due,
+                    'overdue_at' => $days < 0 ? now() : null,
+                ]);
+            }
+            if ($schedule->wasRecentlyCreated && $code === 'BIN-0003') {
+                // Done yesterday: "needs cleaning", so staff see the suggestion.
+                $reading = $readings->record($b, $agent, 70, now()->subDay(), 'Inspection')['reading'];
+                SmartBinInspection::firstOrCreate(['schedule_id' => $schedule->id, 'due_on' => $schedule->next_due_on->toDateString()], [
+                    'smart_bin_id' => $b->id, 'status' => InspectionStatus::Completed, 'inspected_by' => $agent->id, 'inspected_at' => now()->subDay(),
+                    'fill_percentage' => 70, 'reading_id' => $reading->id, 'result' => InspectionResult::NeedsCleaning, 'cleaning_suggested' => true,
+                    'checklist' => ['body' => 'ok', 'lid' => 'ok', 'lock' => 'ok', 'cleanliness' => 'problem', 'access' => 'ok', 'label' => 'ok'],
+                    'notes' => 'Sample: sticky residue inside, smells.',
+                ]);
+                $schedule->forceFill(['next_due_on' => $today->copy()->addDays($every - 1)->toDateString()])->save();
+            }
+        }
+
+        // Estimates for every bin (they are never readings).
+        app(FillEstimateService::class)->refreshAll();
+    }
+
+    /** A small grey JPEG on the private disk for the sample resident reports (made once). */
+    private function samplePhoto(): string
+    {
+        $path = 'smart-bins/samples/resident-report.jpg';
+        if (! Storage::disk('local')->exists($path)) {
+            $img = imagecreatetruecolor(320, 240);
+            imagefill($img, 0, 0, imagecolorallocate($img, 120, 130, 120));
+            ob_start();
+            imagejpeg($img, null, 80);
+            Storage::disk('local')->put($path, (string) ob_get_clean());
+            imagedestroy($img);
+        }
+
+        return $path;
     }
 
     private function collections($users, array $addresses, array $collectors, array $centers, $categories): void

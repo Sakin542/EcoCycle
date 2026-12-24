@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { collectorNearbyBins, collectorSmartBin, collectorSmartBins, isDemoMode, markBinEmptied, recordBinLevel, reportBinProblem } from '../api'
 import { useAuth } from '../auth'
 import { FormError, inputClass } from '../components/AuthLayout'
 import { BinStatusBadge, ConditionBadge, LastUpdated, LevelBar, PROBLEM_TYPES, fmtWhen, patchBins, useBinLive } from '../components/bins/binKit'
+import { QuickUpdate, ReportChecks } from '../components/bins/CollectorBinTools'
 import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
@@ -192,11 +194,14 @@ function BinPanel({ id, onBack }) {
   )
 }
 
-/** /collector/smart-bins (STEP 14): bins near the collector or by search; record levels, emptied, problems. */
+/**
+ * /collector/smart-bins (STEP 14): bins near the collector or by search; record levels, emptied, problems.
+ * STEP 15 adds two tabs: Quick update (oldest update first, one tap per bin) and residents' reports to check.
+ */
 export default function CollectorSmartBins() {
   const { user } = useAuth()
   const canWork = hasPermission(user, 'smart-bins.update-level')
-  const [mode, setMode] = useState('nearby') // nearby | all
+  const [mode, setMode] = useState('nearby') // nearby | all | quick | reports
   const [here, setHere] = useState(undefined) // undefined = asking, null = no location
   const [search, setSearch] = useState('')
   const [term, setTerm] = useState('')
@@ -210,11 +215,11 @@ export default function CollectorSmartBins() {
     return () => clearTimeout(t)
   }, [search])
   useEffect(() => {
-    if (mode === 'nearby' && here === undefined) position().then((p) => (setHere(p), p || setMode('all')))
+    if (mode !== 'all' && here === undefined) position().then((p) => (setHere(p), p || mode !== 'nearby' || setMode('all')))
   }, [mode, here])
 
   const load = useCallback(() => {
-    if (isDemoMode || !canWork) return
+    if (isDemoMode || !canWork || mode === 'quick' || mode === 'reports') return
     if (mode === 'nearby' && !here) return
     setError('')
     const req = mode === 'nearby' ? collectorNearbyBins({ ...here, radius_km: 3 }) : collectorSmartBins({ search: term, needs_emptying: needs ? 1 : undefined, per_page: 50 }).then((r) => r.data)
@@ -241,13 +246,18 @@ export default function CollectorSmartBins() {
           <div>
             <h1 className="font-serif text-3xl text-forest">Smart bins</h1>
             <p className="text-sm text-ink/70">Tap a bin, then tap how full it is. Changes show up for everyone straight away.</p>
+            <Link to="/collector/bin-inspections" className="mt-1 inline-block text-xs font-semibold text-forest underline">
+              My bin inspections →
+            </Link>
           </div>
           <div className="flex gap-1 rounded-full bg-ink/[0.04] p-1" role="tablist" aria-label="Which bins">
             {[
               ['nearby', 'Near me'],
               ['all', 'Search'],
+              ['quick', 'Quick update'],
+              ['reports', 'Reports'],
             ].map(([v, l]) => (
-              <button key={v} type="button" role="tab" aria-selected={mode === v} onClick={() => setMode(v)} className={`flex-1 rounded-full py-2 text-sm font-semibold ${mode === v ? 'bg-forest text-white shadow' : 'text-ink/70'}`}>
+              <button key={v} type="button" role="tab" aria-selected={mode === v} onClick={() => setMode(v)} className={`flex-1 whitespace-nowrap rounded-full px-1 py-2 text-xs font-semibold sm:text-sm ${mode === v ? 'bg-forest text-white shadow' : 'text-ink/70'}`}>
                 {l}
               </button>
             ))}
@@ -261,7 +271,16 @@ export default function CollectorSmartBins() {
             </div>
           )}
           {mode === 'nearby' && here === null && <p className="text-xs text-ink/60">Location is off, so here is the full list. Turn on location to see the nearest bins first.</p>}
-          {error ? (
+          {(mode === 'quick' || mode === 'reports') && here === null && <p className="text-xs text-ink/60">Location is off: {mode === 'quick' ? 'showing bins in your service area' : 'turn it on to confirm reports at the bin'}.</p>}
+          {mode === 'quick' || mode === 'reports' ? (
+            here === undefined ? (
+              <div className={`${panel} h-[300px] animate-pulse`} aria-busy="true" />
+            ) : mode === 'quick' ? (
+              <QuickUpdate here={here} />
+            ) : (
+              <ReportChecks here={here} />
+            )
+          ) : error ? (
             <FormError message={error} />
           ) : (mode === 'nearby' && here === undefined) || !bins ? (
             <div className={`${panel} h-[300px] animate-pulse`} aria-busy="true" />

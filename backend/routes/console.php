@@ -32,3 +32,13 @@ Schedule::command('ecocycle:send-vehicle-document-reminders')
 Schedule::command('ecocycle:prune-route-positions')
     ->everyFifteenMinutes()
     ->withoutOverlapping();
+
+// STEP 15: bin monitoring. Fill estimates every hour (never saved as readings); due inspections daily.
+Schedule::command('ecocycle:estimate-bin-fill')
+    ->hourly()
+    ->withoutOverlapping();
+Schedule::command('ecocycle:create-bin-inspections')
+    ->dailyAt('00:30')
+    ->timezone(config('ecocycle.collection.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();
