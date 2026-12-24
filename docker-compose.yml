@@ -88,6 +88,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./backend:/var/www/html
+      - backend-vendor:/var/www/html/vendor   # Composer packages on the container's fast disk
     depends_on:
       mysql:
         condition: service_healthy
@@ -122,6 +123,7 @@ services:
       REVERB_SCHEME: http
     volumes:
       - ./backend:/var/www/html
+      - backend-vendor:/var/www/html/vendor   # Composer packages on the container's fast disk
     depends_on:
       backend:
         condition: service_healthy   # migrations have run
@@ -150,6 +152,7 @@ services:
       REVERB_SCHEME: http
     volumes:
       - ./backend:/var/www/html
+      - backend-vendor:/var/www/html/vendor   # Composer packages on the container's fast disk
     depends_on:
       backend:
         condition: service_healthy
@@ -174,6 +177,7 @@ services:
       REVERB_SCHEME: http
     volumes:
       - ./backend:/var/www/html
+      - backend-vendor:/var/www/html/vendor   # Composer packages on the container's fast disk
     depends_on:
       backend:
         condition: service_healthy
@@ -197,6 +201,7 @@ services:
       - "127.0.0.1:8085:8080"
     volumes:
       - ./backend:/var/www/html
+      - backend-vendor:/var/www/html/vendor   # Composer packages on the container's fast disk
     depends_on:
       backend:
         condition: service_healthy   # vendor/ and .env are in place
@@ -227,6 +232,9 @@ services:
     networks: [ecocycle]
 
 volumes:
+  # vendor/ lives here, not in the Windows bind mount: PHP checks ~1,000 framework files
+  # per request, ~12x faster on this disk. Filled by `composer install` on first start.
+  backend-vendor:
   mysql-data:
   mailpit-data:
 

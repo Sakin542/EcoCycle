@@ -5,7 +5,10 @@ namespace App\Providers;
 use App\Contracts\ImageSimilarity;
 use App\Contracts\RouteDistanceCalculator;
 use App\Services\ImageSimilarity\NullImageSimilarity;
+use App\Services\LiveRecords;
+use App\Services\Routing\RouteBroadcaster;
 use App\Services\Routing\StraightLineDistanceCalculator;
+use App\Services\SmartBins\SmartBinBroadcaster;
 use App\Services\VehicleBroadcaster;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +24,12 @@ class AppServiceProvider extends ServiceProvider
     {
         // One per request/job: collects vehicle changes and pushes them after commit (STEP 12).
         $this->app->scoped(VehicleBroadcaster::class);
+        // The same for smart bins (STEP 14).
+        $this->app->scoped(SmartBinBroadcaster::class);
+        // And for collection routes (live map, collector page, resident tracking).
+        $this->app->scoped(RouteBroadcaster::class);
+        // And for pickups, waste reports, cleanups and collectors (live pages).
+        $this->app->scoped(LiveRecords::class);
         // Duplicate detection's photo comparison (STEP 09). Swap for a pHash / embedding implementation later.
         $this->app->bind(ImageSimilarity::class, NullImageSimilarity::class);
         // Route distances and times (STEP 13): a straight-line estimate. Swap for a road-network calculator later (STEP 39).
@@ -37,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
             : Password::min(8)->mixedCase()->numbers());
 
         $this->configureRateLimiting();
+        LiveRecords::register();
     }
 
     private function configureRateLimiting(): void
@@ -88,6 +98,16 @@ class AppServiceProvider extends ServiceProvider
         // route pages poll every 20–30 s. Both have their own per-user limits instead of `api`.
         RateLimiter::for('route-positions', fn (Request $request) => Limit::perMinute((int) config('ecocycle.routes.position_rate_per_minute'))->by('rp|'.($request->user()?->id ?: $request->ip())));
         RateLimiter::for('route-live', fn (Request $request) => Limit::perMinute((int) config('ecocycle.routes.live_rate_per_minute'))->by('rl|'.($request->user()?->id ?: $request->ip())));
+
+        // Smart bins (STEP 14): fill levels / emptied, and registrations / problem photos, per user.
+        RateLimiter::for('smart-bin-updates', fn (Request $request) => [
+            Limit::perMinute((int) config('ecocycle.smart_bins.update_rate_per_minute'))->by('sbu-min|'.($request->user()?->id ?: $request->ip())),
+            Limit::perHour(600)->by('sbu-hour|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        RateLimiter::for('smart-bin-uploads', fn (Request $request) => [
+            Limit::perMinute((int) config('ecocycle.smart_bins.upload_rate_per_minute'))->by('sbp-min|'.($request->user()?->id ?: $request->ip())),
+            Limit::perHour(100)->by('sbp-hour|'.($request->user()?->id ?: $request->ip())),
+        ]);
 
         // Forgot/reset password, per email+IP. The password broker also allows
         // only one reset email per address every 60 seconds (config/auth.php).

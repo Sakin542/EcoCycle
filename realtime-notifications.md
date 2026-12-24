@@ -107,6 +107,29 @@ The same WebSocket connection also drives the dashboard's recycling map (the sma
 - If location is blocked, the map still shows every place and asks for location access to show distances.
 - "Get Directions" opens OpenStreetMap directions from your position.
 
+## Live pages
+
+The same connection keeps other pages up to date without a reload. Pages only get a signal and
+then fetch again through the API, so every permission and privacy rule still applies.
+
+| Channel | Who can join | Event | Used by |
+| --- | --- | --- | --- |
+| `live.pickups` | `pickups.manage` | `record.changed` `{ topic, id }` | Pickup assignments, scheduling, collection records, collectors |
+| `live.waste-reports` | `waste-reports.manage` or `waste-reports.verify` | `record.changed` | Review reports, verify reports (also when the AI analysis finishes) |
+| `live.cleanups` | `cleanups.manage` | `record.changed` | Cleanup assignments |
+| `live.collectors` | `pickups.manage` | `record.changed` | Collectors |
+| `collection-routes` | `routes.manage` | `route.changed` (progress, stops, live position) | Routes list and route page |
+| `smart-bins` | `smart-bins.manage` or `smart-bins.update-level` | `smart-bin.changed` (small snapshot) | Smart bins (admin and collector) |
+| `vehicles` | `vehicles.view` | `vehicle.changed` | Vehicles |
+| `users.{id}` | that user | `record.changed` for their own pickups, reports and assigned cleanups; `route.changed` for a collector's own route; `pickup.tracking` for a resident's tracking card | Residents' and collectors' own pages |
+
+`App\Services\LiveRecords` (pickups, reports, cleanups, collectors), `RouteBroadcaster` and
+`SmartBinBroadcaster` collect the changes of one request and push once per record after the
+transaction commits, never for a rolled-back change. If the WebSocket server is down, nothing
+fails: pages update on reload (and the route pages fall back to polling every 25 s). In the
+frontend, `useLiveVersion(topics)` in `src/live.js` gives pages a number to put in their fetch's
+dependencies.
+
 ## Code
 
 | File | Role |
@@ -114,7 +137,7 @@ The same WebSocket connection also drives the dashboard's recycling map (the sma
 | `backend/app/Events/NotificationCreated.php`, `NotificationsRead.php` | The broadcast events |
 | `backend/app/Services/NotificationBroadcaster.php` | Sends after commit and never throws |
 | `backend/app/Models/Notification.php` | `created` hook, `present()` shape |
-| `backend/routes/channels.php` | Who may join `users.{id}` |
+| `backend/routes/channels.php` | Who may join `users.{id}` and the live channels |
 | `backend/bootstrap/app.php` | `POST /api/v1/broadcasting/auth` with `auth:sanctum` and `active` |
 | `backend/config/broadcasting.php`, `config/reverb.php` | Connection, timeouts, allowed origins |
 | `frontend/src/realtime.js` | Echo connection with token-signed private channels |

@@ -43,16 +43,17 @@ class RecyclingMapController extends Controller
                 'longitude' => (float) $c->longitude,
             ]);
 
-        $bins = SmartBin::query()->with(['category', 'address'])
+        $bins = SmartBin::query()->with('category')
             ->whereIn('status', [SmartBinStatus::Active->value, SmartBinStatus::Full->value])
             ->get()
             ->map(fn (SmartBin $b) => [
                 'id' => 'bin-'.$b->id,
                 'type' => 'bin',
-                'name' => trim(($b->category?->name ?? 'Mixed').' bin '.$b->bin_code),
-                'address' => $b->address?->formatted,
+                'name' => $b->name ?: trim(($b->category?->name ?? 'Mixed').' bin '.$b->bin_code),
+                // The bin's own location (STEP 14); never an address that belongs to a person.
+                'address' => $b->locationText() ?: null,
                 'category' => $b->category?->name,
-                'fill_percentage' => $b->current_fill_percentage,
+                'fill_percentage' => $b->last_reading_at ? $b->current_fill_percentage : null,
                 'status' => $b->status?->value,
                 'updated_at' => $b->last_reading_at?->toIso8601String(),
                 'latitude' => (float) $b->latitude,

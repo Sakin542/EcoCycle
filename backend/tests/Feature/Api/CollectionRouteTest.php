@@ -6,6 +6,8 @@ use App\Enums\CollectionRequestStatus;
 use App\Enums\CollectionStatus;
 use App\Enums\RoleSlug;
 use App\Enums\RouteStatus;
+use App\Events\PickupTrackingChanged;
+use App\Events\RouteChanged;
 use App\Models\Address;
 use App\Models\Collection;
 use App\Models\CollectionRequest;
@@ -21,10 +23,13 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\CollectionFixtures;
 use Tests\TestCase;
 
@@ -539,5 +544,56 @@ class CollectionRouteTest extends TestCase
         $p = $this->pickup();
         $this->as($this->admin)->patchJson("/api/v1/admin/collections/{$p->id}/assign", ['collector_id' => $this->collector->id])->assertOk();
         $this->assertSame($this->vehicle->id, Collection::where('collection_request_id', $p->id)->value('vehicle_id'));
+    }
+
+    public function test_routes_are_pushed_live_to_staff_and_the_collector_and_residents_only_get_a_refresh(): void
+    {
+        $neighbour = $this->userWithRole(RoleSlug::Resident);
+        $mine = $this->pickup(23.7461, 90.3742);
+        $theirs = $this->pickup(23.7500, 90.3800, [], $neighbour);
+        $route = $this->assignedRoute([$mine, $theirs]);
+        $this->pickupDay('08:00');
+        $this->as($this->collector->user)->patchJson("/api/v1/collector/routes/{$route->id}/start")->assertOk();
+
+        Event::fake([RouteChanged::class, PickupTrackingChanged::class]);
+        $this->position($route, ['latitude' => 23.7450, 'longitude' => 90.3730])->assertOk();
+
+        // One push for the route, to staff and the route's collector, with the position.
+        Event::assertDispatchedTimes(RouteChanged::class, 1);
+        Event::assertDispatched(RouteChanged::class, function (RouteChanged $e) use ($route) {
+            $channels = array_map(fn ($c) => $c->name, $e->broadcastOn());
+
+            return $e->routeId === $route->id && $e->parts === ['route', 'position']
+                && $channels === ['private-collection-routes', 'private-users.'.$this->collector->user_id]
+                && abs($e->broadcastWith()['live_position']['latitude'] - 23.745) < 1e-6
+                && $e->broadcastAs() === 'route.changed';
+        });
+        // Each resident: only "refresh my tracking", with no coordinates or route.
+        Event::assertDispatched(PickupTrackingChanged::class, fn (PickupTrackingChanged $e) => $e->residentUserId === $this->resident->id && $e->collectionRequestId === $mine->id);
+        Event::assertDispatched(PickupTrackingChanged::class, fn (PickupTrackingChanged $e) => $e->residentUserId === $neighbour->id
+            && $e->broadcastWith() === ['collection_request_id' => $theirs->id] && $e->broadcastOn()->name === 'private-users.'.$neighbour->id);
+
+        // A rejected position pushes nothing.
+        Event::fake([RouteChanged::class, PickupTrackingChanged::class]);
+        $this->position($route, ['latitude' => 28.6, 'longitude' => 77.2])->assertUnprocessable();
+        Event::assertNotDispatched(RouteChanged::class);
+    }
+
+    public function test_only_route_managers_can_join_the_live_routes_channel(): void
+    {
+        config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.key' => 'k', 'broadcasting.connections.reverb.secret' => 's',
+            'broadcasting.connections.reverb.app_id' => '1', 'broadcasting.connections.reverb.options.host' => '127.0.0.1', 'broadcasting.connections.reverb.options.port' => 1,
+            'broadcasting.connections.reverb.options.scheme' => 'http', 'broadcasting.connections.reverb.options.useTLS' => false]);
+        Broadcast::forgetDrivers();
+        require base_path('routes/channels.php');
+        $body = ['socket_id' => '1234.5678', 'channel_name' => 'private-collection-routes'];
+
+        Sanctum::actingAs($this->admin);
+        $this->postJson('/api/v1/broadcasting/auth', $body)->assertOk();
+        foreach ([$this->collector->user, $this->resident] as $user) {
+            $this->forgetAuthenticatedUser();
+            Sanctum::actingAs($user);
+            $this->postJson('/api/v1/broadcasting/auth', $body)->assertForbidden();
+        }
     }
 }

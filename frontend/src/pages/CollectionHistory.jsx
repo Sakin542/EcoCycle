@@ -7,6 +7,7 @@ import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import DIcon from '../components/dashboard/DashIcons'
 import { formatDate } from '../components/reports/reportKit'
 import { Pager } from './WasteCategories'
+import { useLiveVersion } from '../live'
 
 const EMPTY = { status: '', request_type: '', waste_category_id: '', from: '', to: '', area: '' }
 
@@ -30,6 +31,8 @@ export default function CollectionHistory() {
     if (!isDemoMode) listWasteCategories({ per_page: 50 }).then(({ data }) => setCategories(data)).catch(() => {})
   }, [])
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['pickups'])
   const load = useCallback(async () => {
     try {
       setResult(await listCollectionHistory({ search: term, ...filters, page, per_page: 15 }))
@@ -37,7 +40,7 @@ export default function CollectionHistory() {
     } catch (err) {
       setError(err.message)
     }
-  }, [term, filters, page])
+  }, [term, filters, page, liveV])
   useEffect(() => {
     if (!isDemoMode) load()
   }, [load])

@@ -56,7 +56,12 @@ erDiagram
     collections |o--o{ waste_bank_transactions : "credits"
     collections |o--o{ waste_transactions : "records"
 
-    smart_bins ||--o{ smart_bin_readings : "reports"
+    smart_bins ||--o{ smart_bin_readings : "fill levels"
+    smart_bins ||--o{ smart_bin_overflow_events : overflows
+    smart_bins ||--o{ smart_bin_maintenance_records : "maintained"
+    smart_bins ||--o{ smart_bin_problem_reports : "problems"
+    smart_bin_problem_reports |o--o{ smart_bin_maintenance_records : "fixed by"
+    users |o--o{ smart_bin_readings : records
     recycling_centers ||--o{ recycling_transactions : "receives"
     waste_banks ||--o{ waste_bank_transactions : "ledger"
     rewards |o--o| reward_redemptions : "pays for"
@@ -239,8 +244,9 @@ erDiagram
 | **RouteTemplate** | `areas()` · `routes()` · `timeSlot()` · `preferredCollector()` · `preferredVehicle()` |
 | **RouteTemplateArea** / **RouteLivePosition** | `template()` / `route()` |
 | **WasteTracking** | `collection()` |
-| **SmartBin** | `category()` · `address()` · `readings()` |
-| **SmartBinReading** | `smartBin()` |
+| **SmartBin** | `category()` · `creator()` · `readings()` · `overflowEvents()` · `openOverflow()` hasOne · `maintenanceRecords()` · `problemReports()` · `condition()` · scopes `needsEmptying()`, `condition()` |
+| **SmartBinReading** | `smartBin()` · `recorder()` (append-only) |
+| **SmartBinOverflowEvent** / **SmartBinMaintenanceRecord** / **SmartBinProblemReport** (STEP 14) | `smartBin()` · people (`reporter()`, `resolver()`, `assignee()`, `creator()`) · `problemReport()` / `maintenance()` |
 | **RecyclingCenter** | `address()` · `manager()` (User) · `recyclingTransactions()` |
 | **RecyclingTransaction** | `recyclingCenter()` · `collection()` · `category()` |
 | **WasteBank** | `user()` · `transactions()` (newest first) |

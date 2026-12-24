@@ -14,6 +14,7 @@ import { FormError, inputClass } from '../AuthLayout'
 import { formatDate } from '../reports/reportKit'
 import { useToast } from '../ui/Toast'
 import { Badge, CollectionTimeline, errorText, SlotPicker } from './collectionKit'
+import { useLiveVersion } from '../../live'
 
 function Block({ title, children }) {
   return (
@@ -218,6 +219,13 @@ export default function CollectionDrawer({ requestId, onClose, onChanged }) {
       .catch((e) => setError(e.message))
     closeRef.current?.focus()
   }, [requestId])
+
+  // Live: someone else changed this pickup. Refresh quietly (keeps focus and the form fields).
+  const liveV = useLiveVersion(['pickups'], { staff: true, id: requestId })
+  useEffect(() => {
+    if (!requestId || !liveV) return
+    adminCollectionRequest(requestId).then(setR).catch(() => {})
+  }, [liveV, requestId])
 
   useEffect(() => {
     if (!requestId) return

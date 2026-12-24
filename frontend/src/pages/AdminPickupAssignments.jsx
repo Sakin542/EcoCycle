@@ -9,6 +9,7 @@ import DIcon from '../components/dashboard/DashIcons'
 import { formatDate } from '../components/reports/reportKit'
 import { hasPermission } from '../components/waste/catalogue'
 import { Pager } from './WasteCategories'
+import { useLiveVersion } from '../live'
 
 // Each tab is a filter on the Step 10 staff list of collection requests.
 const TABS = [
@@ -32,6 +33,8 @@ export default function AdminPickupAssignments() {
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState(null)
   const [tick, setTick] = useState(0)
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['pickups'], { staff: true })
 
   useEffect(() => {
     const t = setTimeout(() => setTerm(search.trim()), 300)
@@ -52,7 +55,7 @@ export default function AdminPickupAssignments() {
     return () => {
       live = false
     }
-  }, [tab, term, page, tick, canManage])
+  }, [tab, term, page, tick, canManage, liveV])
 
   if (!canManage) {
     return (

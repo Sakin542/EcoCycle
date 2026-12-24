@@ -3,6 +3,10 @@
 namespace Database\Seeders;
 
 use App\Enums\AddressType;
+use App\Enums\BinMaintenanceType;
+use App\Enums\BinProblemStatus;
+use App\Enums\BinProblemType;
+use App\Enums\BinType;
 use App\Enums\CleanupEventStatus;
 use App\Enums\CollectionRequestStatus;
 use App\Enums\CollectionStatus;
@@ -14,6 +18,7 @@ use App\Enums\MaintenanceType;
 use App\Enums\NotificationType;
 use App\Enums\OrganizationMemberRole;
 use App\Enums\OrganizationType;
+use App\Enums\OverflowCause;
 use App\Enums\ParticipantStatus;
 use App\Enums\ProcessingStatus;
 use App\Enums\RecordStatus;
@@ -48,6 +53,9 @@ use App\Models\RecyclingTransaction;
 use App\Models\Reward;
 use App\Models\RouteTemplate;
 use App\Models\SmartBin;
+use App\Models\SmartBinMaintenanceRecord;
+use App\Models\SmartBinOverflowEvent;
+use App\Models\SmartBinProblemReport;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleDocument;
@@ -61,6 +69,7 @@ use App\Models\WasteTransaction;
 use App\Services\CollectionAgentService;
 use App\Services\RewardService;
 use App\Services\Routing\RouteTimingService;
+use App\Services\SmartBins\SmartBinReadingService;
 use App\Services\VehicleLogService;
 use App\Services\WasteBankService;
 use Illuminate\Database\Eloquent\Model;
@@ -105,7 +114,7 @@ class DevelopmentDataSeeder extends Seeder
             $collectors = $this->collectorsAndVehicles($users);
             $this->vehicleRecords($users['admin@ecocycle.test']);
             $centers = $this->recyclingCenters($users['manager@ecocycle.test']);
-            $this->smartBins($categories);
+            $this->smartBins($categories, $users['admin@ecocycle.test'], $users['agent@ecocycle.test']);
             $this->collections($users, $addresses, $collectors, $centers, $categories);
             $this->routes($users, $collectors, $centers, $categories);
             $this->community($users);
@@ -294,28 +303,83 @@ class DevelopmentDataSeeder extends Seeder
         return $centers;
     }
 
-    private function smartBins($categories): void
+    /**
+     * STEP 14 sample bins: types, their own locations (never a person's address), readings
+     * entered by people, one overflow (BIN-0004), one maintenance job (BIN-0006) and one
+     * problem report (BIN-0002). firstOrCreate everywhere: a restart never resets a bin's
+     * status or level, and readings are added only to a bin that has none.
+     */
+    private function smartBins($categories, User $admin, User $collector): void
     {
+        // code, category, lat, lng, litres, name, type, district, area, note, last level
         $bins = [
-            ['BIN-0001', 'plastic', 23.7465, 90.3760, 240], ['BIN-0002', 'paper', 23.7512, 90.3801, 240],
-            ['BIN-0003', 'organic', 23.8080, 90.3690, 660], ['BIN-0004', 'general-waste', 23.8101, 90.3712, 1100],
-            ['BIN-0005', 'glass', 23.7801, 90.4152, 120], ['BIN-0006', 'metal', 23.7934, 90.4043, 120],
-            ['BIN-0007', 'plastic', 22.3640, 91.8201, 240], ['BIN-0008', 'organic', 22.3593, 91.8150, 660],
+            ['BIN-0001', 'plastic', 23.7465, 90.3760, 240, 'Road 27 market bin', BinType::Street, 'Dhaka', 'Dhanmondi', 'Road 27 market entrance', 42],
+            ['BIN-0002', 'paper', 23.7512, 90.3801, 240, 'Dhanmondi Lake paper bin', BinType::Community, 'Dhaka', 'Dhanmondi', 'Lake gate 4, by the tea stall', 61],
+            ['BIN-0003', 'organic', 23.8080, 90.3690, 660, 'Mirpur 10 organic bin', BinType::Community, 'Dhaka', 'Mirpur Section 10', 'Behind the kitchen market', 83],
+            ['BIN-0004', 'general-waste', 23.8101, 90.3712, 1100, 'Mirpur bus stand bin', BinType::Street, 'Dhaka', 'Mirpur Section 10', 'Bus stand, north side', 100],
+            ['BIN-0005', 'glass', 23.7801, 90.4152, 120, 'Gulshan 1 glass bank', BinType::RecyclingStation, 'Dhaka', 'Gulshan 1', 'Gulshan circle 1, east corner', 20],
+            ['BIN-0006', 'metal', 23.7934, 90.4043, 120, 'Banani metal bank', BinType::RecyclingStation, 'Dhaka', 'Banani', 'Road 11, opposite the park', 35],
+            ['BIN-0007', 'plastic', 22.3640, 91.8201, 240, 'GEC circle bin', BinType::Commercial, 'Chattogram', 'Panchlaish', 'GEC circle, shopping mall side', 56],
+            ['BIN-0008', 'organic', 22.3593, 91.8150, 660, 'Panchlaish underground bin', BinType::Underground, 'Chattogram', 'Panchlaish', 'Road 2, residential block', 74],
         ];
+        $readings = app(SmartBinReadingService::class);
 
-        foreach ($bins as $n => [$code, $slug, $lat, $lng, $capacity]) {
-            $bin = SmartBin::updateOrCreate(['bin_code' => $code], [
-                'waste_category_id' => $categories[$slug] ?? null, 'latitude' => $lat, 'longitude' => $lng,
-                'capacity' => $capacity, 'status' => SmartBinStatus::Active,
+        foreach ($bins as [$code, $slug, $lat, $lng, $capacity, $name, $type, $district, $area, $note, $level]) {
+            $division = $district === 'Chattogram' ? 'Chattogram' : 'Dhaka';
+            $bin = SmartBin::withTrashed()->firstOrCreate(['bin_code' => $code], [
+                'waste_category_id' => $categories[$slug] ?? null, 'latitude' => $lat, 'longitude' => $lng, 'capacity' => $capacity,
+                'status' => SmartBinStatus::Active, 'current_fill_percentage' => 0,
+                'name' => $name, 'bin_type' => $type, 'division' => $division, 'district' => $district, 'area' => $area,
+                'location_note' => $note, 'installed_at' => today()->subMonths(8)->toDateString(), 'created_by' => $admin->id,
             ]);
+            // Bins seeded before STEP 14: fill in only the details that are still empty.
+            if ($bin->name === null) {
+                $bin->forceFill(['name' => $name, 'bin_type' => $type, 'division' => $division, 'district' => $district, 'area' => $area, 'location_note' => $note]);
+                $bin->installed_at ??= today()->subMonths(8)->toDateString();
+                $bin->save();
+            }
 
-            if (! $bin->readings()->exists()) {
-                // Six readings over the last day, filling up; bin 4 ends full.
-                $target = $n === 3 ? 100 : 20 + $n * 9;
-                foreach (range(5, 0) as $step) {
-                    $bin->recordReading((int) round($target * (6 - $step) / 6), now()->subHours($step * 4));
+            // The pre-STEP 14 seeder reset statuses to active on every start: put a bin in use back to
+            // full at 100 % (or active below). Once correct, nothing changes on later runs.
+            if ($bin->last_reading_at && $bin->status->inService()) {
+                $expected = $bin->current_fill_percentage >= 100 ? SmartBinStatus::Full : SmartBinStatus::Active;
+                if ($bin->status !== $expected) {
+                    $bin->forceFill(['status' => $expected])->save();
                 }
             }
+
+            if (! $bin->trashed() && $bin->status !== SmartBinStatus::Inactive && ! $bin->readings()->exists()) {
+                // Six readings over the last day, filling up to its last level, entered by the collector.
+                foreach (range(5, 0) as $step) {
+                    $readings->record($bin, $collector, (int) round($level * (6 - $step) / 6), now()->subHours($step * 4), $step === 0 ? 'Checked on the morning round.' : null);
+                }
+            }
+        }
+
+        $byCode = SmartBin::withTrashed()->whereIn('bin_code', ['BIN-0002', 'BIN-0004', 'BIN-0006'])->get()->keyBy('bin_code');
+
+        // One overflow: BIN-0004 (at 100 %). Its readings open it; older databases get it once.
+        if (($b4 = $byCode['BIN-0004'] ?? null) && ! SmartBinOverflowEvent::where('smart_bin_id', $b4->id)->exists()) {
+            SmartBinOverflowEvent::create([
+                'smart_bin_id' => $b4->id, 'open_bin_id' => $b4->id, 'cause' => OverflowCause::Level, 'highest_level' => 100,
+                'started_at' => now()->subHours(1), 'reported_by' => $collector->id, 'note' => 'Sample overflow.',
+            ]);
+        }
+
+        // One maintenance job: a cleaning scheduled for BIN-0006.
+        if ($b6 = $byCode['BIN-0006'] ?? null) {
+            SmartBinMaintenanceRecord::firstOrCreate(['smart_bin_id' => $b6->id, 'notes' => 'Sample: deep clean and new liner.'], [
+                'type' => BinMaintenanceType::Cleaning, 'status' => MaintenanceStatus::Scheduled, 'scheduled_for' => today()->addDays(2)->toDateString(),
+                'assigned_to' => $collector->id, 'created_by' => $admin->id,
+            ]);
+        }
+
+        // One problem report: a broken lid on BIN-0002, reported by the collector.
+        if ($b2 = $byCode['BIN-0002'] ?? null) {
+            SmartBinProblemReport::firstOrCreate(['smart_bin_id' => $b2->id, 'type' => BinProblemType::LidBroken, 'description' => 'Sample: the lid hinge is broken and the lid will not close.'], [
+                'reported_by' => $collector->id, 'status' => BinProblemStatus::Open,
+                'open_key' => SmartBinProblemReport::where('open_key', SmartBinProblemReport::openKey($b2->id, BinProblemType::LidBroken))->exists() ? null : SmartBinProblemReport::openKey($b2->id, BinProblemType::LidBroken),
+            ]);
         }
     }
 

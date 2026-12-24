@@ -10,6 +10,7 @@ import { formatDate, PRIORITIES, PriorityBadge, REPORT_TYPES } from '../componen
 import { hasPermission } from '../components/waste/catalogue'
 import { Pager } from './WasteCategories'
 import { Thumb } from './WasteReports'
+import { useLiveVersion } from '../live'
 
 // [stats key, label, filter it applies]
 const CARDS = [
@@ -49,6 +50,8 @@ export default function AdminReportVerification() {
 
   useEffect(() => setPage(1), [term, filters])
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['waste-reports'], { staff: true })
   const load = useCallback(async () => {
     try {
       setResult(await adminVerificationQueue({ search: term, ...filters, page, per_page: 15, sort: '-reported_at' }))
@@ -70,7 +73,7 @@ export default function AdminReportVerification() {
 
   useEffect(() => {
     if (!isDemoMode && canVerify) load()
-  }, [load, canVerify])
+  }, [load, canVerify, liveV])
 
   if (!canVerify) {
     return (

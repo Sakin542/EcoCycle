@@ -6,6 +6,7 @@ import { Badge, errorText, MISSED_REASONS } from '../components/collection/colle
 import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import { formatDate } from '../components/reports/reportKit'
 import { useToast } from '../components/ui/Toast'
+import { useLiveVersion } from '../live'
 
 /** /dashboard/missed-pickups: report a pickup that did not happen, and follow the outcome. */
 export default function MissedPickups() {
@@ -20,6 +21,8 @@ export default function MissedPickups() {
   const [busy, setBusy] = useState(false)
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['pickups'])
   const load = useCallback(() => {
     reportablePickups().then(setEligible).catch(() => setEligible([]))
     listMissedPickups({ per_page: 50 })
@@ -28,7 +31,7 @@ export default function MissedPickups() {
   }, [])
   useEffect(() => {
     if (!isDemoMode) load()
-  }, [load])
+  }, [load, liveV])
 
   const submit = async (e) => {
     e.preventDefault()

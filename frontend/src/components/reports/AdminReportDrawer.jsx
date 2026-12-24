@@ -5,6 +5,7 @@ import { useToast } from '../ui/Toast'
 import { AiPhotos, AiSuggestion } from './AiAnalysis'
 import ReportsMap from './ReportsMap'
 import { formatDate, PRIORITIES, PriorityBadge, StatusBadge, StatusTimeline } from './reportKit'
+import { useLiveVersion } from '../../live'
 
 const ASSIGNABLE = ['verified', 'assigned', 'in_progress']
 
@@ -313,6 +314,13 @@ export default function AdminReportDrawer({ reportId, assignees, onClose, onChan
       .then(setReport)
       .catch((e) => setError(e.message))
   }, [open, reportId])
+
+  // Live: someone else changed this report (or its AI analysis finished). Refresh quietly.
+  const liveV = useLiveVersion(['waste-reports'], { staff: true, id: reportId })
+  useEffect(() => {
+    if (!open || !liveV) return
+    adminGetReport(reportId).then(setReport).catch(() => {})
+  }, [liveV, open, reportId])
 
   const updated = (r) => {
     setReport(r)

@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Services\SmartBins;
+
+use App\Events\SmartBinChanged;
+use App\Models\SmartBin;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Real-time smart bins (STEP 14). Collects bin changes made during a request or job and pushes
+ * one `smart-bin.changed` per bin after the transaction commits (never for rolled-back
+ * changes). A WebSocket server that is down never breaks the request (rescue).
+ */
+class SmartBinBroadcaster
+{
+    /** @var array<int, array<string, true>> */
+    private array $pending = [];
+
+    private bool $scheduled = false;
+
+    public function touched(?int $binId, string $part): void
+    {
+        if (! $binId) {
+            return;
+        }
+        $this->pending[$binId][$part] = true;
+        if (! $this->scheduled) {
+            $this->scheduled = true;
+            DB::afterCommit(fn () => $this->flush());
+        }
+    }
+
+    public function flush(): void
+    {
+        $pending = $this->pending;
+        $this->pending = [];
+        $this->scheduled = false;
+        if ($pending === []) {
+            return;
+        }
+        $bins = SmartBin::withTrashed()->with('openOverflow')->withCount(['problemReports as open_problems_count' => fn ($q) => $q->whereIn('status', ['open', 'in_progress'])])
+            ->whereKey(array_keys($pending))->get()->keyBy('id');
+        foreach ($pending as $binId => $parts) {
+            $bin = $bins[$binId] ?? null;
+            rescue(fn () => event(new SmartBinChanged($binId, array_keys($parts), $bin ? $this->snapshot($bin) : null)));
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function snapshot(SmartBin $bin): array
+    {
+        $condition = $bin->condition();
+
+        return [
+            'id' => $bin->id,
+            'bin_code' => $bin->bin_code,
+            'status' => $bin->status?->value,
+            'status_label' => $bin->status?->label(),
+            'condition' => $condition->value,
+            'condition_label' => $condition->label(),
+            'fill_percentage' => $bin->last_reading_at ? $bin->current_fill_percentage : null,
+            'last_reading_at' => $bin->last_reading_at?->toIso8601String(),
+            'last_emptied_at' => $bin->last_emptied_at?->toIso8601String(),
+            'open_problems_count' => (int) $bin->open_problems_count,
+            'archived' => $bin->trashed(),
+        ];
+    }
+}

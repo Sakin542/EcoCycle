@@ -560,3 +560,42 @@ Position rules: route in progress (`409` otherwise), at most 120 s old, accuracy
 
 **Rate limits.** `route-positions` (10 a minute) for position updates and `route-live` (30 a minute) for `/live` and `/tracking`, per user;
 these endpoints are not counted in the general `api` limit. Scheduled: `ecocycle:prune-route-positions` every 15 minutes.
+
+## Smart bins (STEP 14)
+
+Full guide: [smart-bin-management.md](smart-bin-management.md). People enter every value (no sensors). Times in responses are ISO 8601;
+dates in filters are Asia/Dhaka.
+
+**Staff** (`smart-bins.manage`), under `/admin/smart-bins` (fixed paths before `/{bin}`; archived bins can be read and restored):
+`GET /` (`search`, `status`, `condition` = normal | almost_full | full | overflowing, `bin_type`, `waste_category_id`, `area`, `needs_emptying`,
+`open_problems`, `archived` = with | only, `sort`, `direction`, paginated), `GET /summary`, `GET /map` (same filters, not paginated),
+`GET /nearby-check?latitude=&longitude=&ignore_id=` (bins within 20 m: `warnings`), `POST /` (multipart with `photo`; `bin_code` empty =
+next free code; answers `meta.warnings` for a bin within 20 m), `GET /{bin}`, `PUT /{bin}` (POST + `_method=PUT` with a photo;
+`remove_photo`), `PATCH /{bin}/status` (`active` | `inactive`), `PATCH /{bin}/archive`, `PATCH /{bin}/restore`,
+`GET /{bin}/readings?from=&to=` (paginated), `GET /{bin}/readings/export?from=&to=` (CSV, formula-safe), `POST /{bin}/readings`,
+`POST /{bin}/emptied`, `GET /{bin}/overflow-events`, `PATCH /{bin}/overflow-events/{event}/resolve`, `GET /{bin}/maintenance`,
+`POST /{bin}/maintenance` (`type`, `scheduled_for`, `assigned_to`, `notes`), `PATCH /{bin}/maintenance/{job}/start|complete|cancel`
+(complete: `cost` in BDT, `notes`; cancel: `reason`), `GET /{bin}/problem-reports`, `POST /{bin}/problem-reports`,
+`GET /problem-reports` (all bins: `status`, `type`, `open`), `PATCH /problem-reports/{report}/status` (`in_progress` | `resolved` |
+`rejected`, `resolution_note` required to close), `POST /problem-reports/{report}/maintenance` (same fields as a job).
+
+**Collectors** (`smart-bins.update-level`): `GET /collector/smart-bins` (`search`, `condition`, `needs_emptying`, …),
+`GET /collector/smart-bins/nearby?latitude=&longitude=&radius_km=` (nearest first, `distance_m`), `GET /collector/smart-bins/{bin}`
+(with `recent_readings` and `open_problems`), `POST /collector/smart-bins/{bin}/readings`, `POST /collector/smart-bins/{bin}/emptied`,
+`POST /collector/smart-bins/{bin}/problem-reports` (multipart: `type`, `description`, `photo`). Archived and inactive bins: `404`.
+
+A reading: `{ "fill_percentage": 0–100, "recorded_at": "optional, not in the future", "note": "optional" }`. The answer:
+
+```json
+{ "bin": { "id": 4, "bin_code": "BIN-0004", "fill_percentage": 100, "condition": "overflowing", "condition_label": "Overflowing",
+  "status": "full", "last_reading_at": "2027-01-04T03:00:00+00:00", "…": "…" },
+  "reading": { "fill_percentage": 100, "source": "manual", "recorded_by": "Rahim", "…": "…" },
+  "applied": true }
+```
+
+`applied: false` means an older reading, kept in history only. An inactive bin answers `422`, an archived one `409`. Reporting a problem
+that is already open answers `200` with the existing report and `created: false` (a new one: `201`, `created: true`).
+
+**Live:** `smart-bin.changed` (`{ bin_id, parts, bin }`, a snapshot without serial numbers, notes or costs) on the private channel
+`smart-bins` (`smart-bins.manage` or `smart-bins.update-level`), once per bin after each saved change. Rate limits: `smart-bin-updates`
+(30 a minute) for readings and emptied, `smart-bin-uploads` (10 a minute) for registration, edits and problem reports.

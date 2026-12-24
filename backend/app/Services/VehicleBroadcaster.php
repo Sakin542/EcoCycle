@@ -44,7 +44,7 @@ class VehicleBroadcaster
             if ($current) {
                 $users[] = (int) $current;
             }
-            rescue(fn () => broadcast(new VehicleChanged($vehicleId, array_keys($info['parts']), array_values(array_unique($users)))));
+            rescue(fn () => event(new VehicleChanged($vehicleId, array_keys($info['parts']), array_values(array_unique($users)))));
         }
     }
 }

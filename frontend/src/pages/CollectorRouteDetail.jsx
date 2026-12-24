@@ -4,7 +4,7 @@ import { collectorRoute, collectorStopAction, finishCollectorRoute, isDemoMode, 
 import { FormError, inputClass } from '../components/AuthLayout'
 import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import { formatDate } from '../components/reports/reportKit'
-import { ProgressBar, RouteBadge, RouteMap, StopSummary, allErrors, fmtKm, fmtMinutes, fmtTime } from '../components/routes/routeKit'
+import { ProgressBar, RouteBadge, RouteMap, StopSummary, allErrors, fmtKm, fmtMinutes, fmtTime, useRouteLive } from '../components/routes/routeKit'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
 
@@ -320,6 +320,10 @@ export default function CollectorRouteDetail() {
   const sharing = useLocationSharing(id)
 
   const load = useCallback(() => collectorRoute(id).then((r) => (setRoute(r), setError(null))).catch(setError), [id])
+  // Live: staff reorder the route, a stop leaves it, or it is cancelled. Own position updates are skipped.
+  useRouteLive('route.changed', (e) => {
+    if (String(e.route_id) === String(id) && e.parts.some((p) => p !== 'position')) load()
+  }, { channel: 'me' })
   useEffect(() => {
     if (!isDemoMode) load()
   }, [load])

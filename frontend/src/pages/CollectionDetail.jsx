@@ -10,6 +10,7 @@ import PickupTracking from '../components/routes/PickupTracking'
 import { formatDate } from '../components/reports/reportKit'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
+import { useLiveVersion } from '../live'
 
 function Card({ title, children }) {
   return (
@@ -33,6 +34,8 @@ export default function CollectionDetail() {
   const [cancelling, setCancelling] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['pickups'], { id })
   const load = useCallback(() => {
     getCollection(id)
       .then((d) => {
@@ -43,7 +46,7 @@ export default function CollectionDetail() {
   }, [id])
   useEffect(() => {
     if (!isDemoMode) load()
-  }, [load])
+  }, [load, liveV])
 
   const move = async () => {
     setBusy(true)

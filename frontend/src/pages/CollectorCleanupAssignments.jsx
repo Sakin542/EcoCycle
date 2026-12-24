@@ -10,6 +10,7 @@ import { formatDate, PriorityBadge } from '../components/reports/reportKit'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
+import { useLiveVersion } from '../live'
 
 const STEPS = [
   ['assigned', 'Assigned'],
@@ -44,6 +45,8 @@ function Task({ id, onChanged }) {
   const [submitError, setSubmitError] = useState('')
   const [removing, setRemoving] = useState(null)
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['cleanups'], { id })
   const load = useCallback(() => {
     getCleanupAssignment(id)
       .then((j) => {
@@ -55,7 +58,7 @@ function Task({ id, onChanged }) {
   useEffect(() => {
     setJob(null)
     load()
-  }, [load])
+  }, [load, liveV])
 
   const refresh = () => {
     load()
@@ -277,6 +280,8 @@ export default function CollectorCleanupAssignments() {
   const [error, setError] = useState('')
   const openId = params.get('open')
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['cleanups'])
   const load = useCallback(() => {
     myCleanupAssignments({ per_page: 50, include_closed: history ? 1 : '' })
       .then((r) => {
@@ -288,7 +293,7 @@ export default function CollectorCleanupAssignments() {
 
   useEffect(() => {
     if (!isDemoMode && canWork) load()
-  }, [load, canWork])
+  }, [load, canWork, liveV])
 
   // Open the first task when none is chosen.
   useEffect(() => {

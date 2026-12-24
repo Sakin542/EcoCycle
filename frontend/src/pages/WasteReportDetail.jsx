@@ -10,6 +10,7 @@ import { formatDate, ImageGallery, PRIORITIES, PriorityBadge, StatusBadge, Statu
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
 import CategoryIcon, { iconTone } from '../components/waste/CategoryIcon'
+import { useLiveVersion } from '../live'
 
 /** STEP 09: our team asked for more evidence. Adds photos and information; nothing already sent is removed. */
 function EvidenceRequest({ report, onSent }) {
@@ -182,6 +183,8 @@ export default function WasteReportDetail() {
   const [withdrawing, setWithdrawing] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['waste-reports'], { id })
   const load = useCallback(() => {
     getWasteReport(id)
       .then((r) => {
@@ -193,7 +196,7 @@ export default function WasteReportDetail() {
 
   useEffect(() => {
     if (!isDemoMode) load()
-  }, [load])
+  }, [load, liveV])
 
   const uploadImages = async () => {
     setBusy(true)

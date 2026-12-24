@@ -24,6 +24,7 @@ import { formatDate } from '../components/reports/reportKit'
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
 import { Pager } from './WasteCategories'
+import { useLiveVersion } from '../live'
 
 const CARDS = [
   ['pending', 'Pending requests', { status: 'pending' }],
@@ -532,7 +533,9 @@ export default function AdminCollectionScheduling() {
   const openId = params.get('open')
   const [stats, setStats] = useState(null)
   const [preset, setPreset] = useState(null)
-  const [refresh, setRefresh] = useState(0)
+  const [refreshOwn, setRefresh] = useState(0)
+  // Live: other people's changes show up without a reload.
+  const refresh = refreshOwn + useLiveVersion(['pickups'], { staff: true })
 
   const loadStats = useCallback(() => {
     adminSchedulingStats().then(setStats).catch(() => {})

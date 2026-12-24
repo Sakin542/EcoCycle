@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\RouteStatus;
 use App\Models\Concerns\RecordsAudit;
+use App\Services\Routing\RouteBroadcaster;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -65,6 +66,8 @@ class CollectionRoute extends Model
         static::creating(function (CollectionRoute $route) {
             $route->route_code ??= static::newRouteCode($route->service_date?->format('Ymd') ?? now()->format('Ymd'));
         });
+        // Live updates: status, order, assignment, location sharing.
+        static::saved(fn (CollectionRoute $r) => app(RouteBroadcaster::class)->touched($r->id, 'route'));
     }
 
     public static function newRouteCode(string $ymd): string

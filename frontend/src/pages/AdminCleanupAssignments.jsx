@@ -11,6 +11,7 @@ import { formatDate, PRIORITIES, PriorityBadge } from '../components/reports/rep
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
 import { Pager } from './WasteCategories'
+import { useLiveVersion } from '../live'
 
 function AssignForm({ report, options, onCancel, onCreated }) {
   const toast = useToast()
@@ -141,6 +142,8 @@ export default function AdminCleanupAssignments() {
       .catch((e) => setError(e.message))
   }, [])
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['cleanups'], { staff: true })
   const load = useCallback(async () => {
     try {
       setResult(await adminCleanupAssignments({ search: term, status, awaiting_review: awaitingReview ? 1 : '', page, per_page: 15 }))
@@ -161,7 +164,7 @@ export default function AdminCleanupAssignments() {
   }, [canManage, loadOptions])
   useEffect(() => {
     if (!isDemoMode && canManage) load()
-  }, [canManage, load])
+  }, [canManage, load, liveV])
 
   // ?report=ID (from the verification page) opens the form for that report.
   const preselect = params.get('report')

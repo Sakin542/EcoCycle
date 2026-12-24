@@ -17,7 +17,7 @@ import { useAuth } from '../auth'
 import { FormError, inputClass } from '../components/AuthLayout'
 import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import { formatDate } from '../components/reports/reportKit'
-import { ProgressBar, RouteBadge, RouteMap, StopList, StopSummary, allErrors, dhakaToday, fmtKm, fmtMinutes, fmtTime, usePolling } from '../components/routes/routeKit'
+import { ProgressBar, RouteBadge, RouteMap, StopList, StopSummary, allErrors, dhakaToday, fmtKm, fmtMinutes, fmtTime, isStale, usePolling, useRouteLive, useTick } from '../components/routes/routeKit'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
@@ -305,7 +305,16 @@ function RouteDetail({ id }) {
     if (!isDemoMode) load()
   }, [load])
 
-  // Live map while the route is in progress: every 25 s, paused while the tab is hidden.
+  // Live: every change to this route arrives over the WebSocket (position, stops, status). The
+  // full route is fetched again only when a stop or the route changed, not for each position.
+  const { live: socketLive } = useRouteLive('route.changed', (e) => {
+    if (String(e.route_id) !== String(id)) return
+    setLive({ live_position: e.live_position, location_sharing: e.location_sharing })
+    if (e.parts.some((p) => p !== 'position')) load()
+  })
+  useTick(30000) // "Location not updated recently" turns on by the clock, without a request
+
+  // Fallback only while the WebSocket is down: ask every 25 s (paused while the tab is hidden).
   usePolling(
     () =>
       adminRouteLive(id)
@@ -318,7 +327,7 @@ function RouteDetail({ id }) {
         })
         .catch(() => {}),
     LIVE_POLL_MS,
-    route?.status === 'in_progress',
+    route?.status === 'in_progress' && !socketLive,
   )
 
   const options = useOptions(route?.service_date, route?.time_slot?.id)
@@ -348,7 +357,8 @@ function RouteDetail({ id }) {
   if (error) return <FormError message={error.status === 404 ? 'This route does not exist.' : error.message} />
   if (!route) return <div className={`${panel} h-[480px] animate-pulse`} aria-busy="true" />
 
-  const position = live?.live_position
+  // Stale is worked out from the clock, so it is right even when no new position arrives.
+  const position = live?.live_position ? { ...live.live_position, stale: isStale(live.live_position) } : null
   return (
     <div className="space-y-4">
       <header className={`${panel} space-y-3 p-4 sm:p-5`}>

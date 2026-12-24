@@ -9,6 +9,7 @@ import ReportsMap from '../components/reports/ReportsMap'
 import { formatDate } from '../components/reports/reportKit'
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
+import { useLiveVersion } from '../live'
 
 const ACTION_LABEL = {
   en_route: 'Start: on my way',
@@ -404,6 +405,8 @@ export default function CollectorCollections() {
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [tick, setTick] = useState(0)
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['pickups'])
 
   useEffect(() => {
     if (isDemoMode || !canWork) return
@@ -426,7 +429,7 @@ export default function CollectorCollections() {
   }, [scope])
   useEffect(() => {
     if (!isDemoMode && canWork && profile) load()
-  }, [load, canWork, profile])
+  }, [load, canWork, profile, liveV])
 
   if (!canWork) {
     return (
