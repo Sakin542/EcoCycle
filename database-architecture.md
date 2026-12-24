@@ -51,6 +51,7 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 10. **Mass assignment is locked down.** Ownership (`user_id`), statuses set by staff, codes, balances and points are not `$fillable`; they are set explicitly by services. In non-production, strict mode turns any attempt into an exception.
 11. **Recycling centres have an optional `manager_id`**, linking the Recycling Center Manager account to the centre they run (not in the brief; needed for that role's permissions).
 12. **Routes group existing pickups (STEP 13).** `collection_route_stops` point at `collection_requests` and, once assigned, their `collections` run; a route never creates runs itself. `active_request_id` (UNIQUE, NULL once the route ends) keeps a pickup on one active route at most. `route_live_positions` keeps only the latest position per route (no history, not audited). See [collection-route-management.md](collection-route-management.md).
+13. **Smart bins are filled in by people (STEP 14).** Every reading is kept (append-only) with who, when and its source; a late reading stays in history only; the bin row is locked while a reading is written. "Only one" rules use UNIQUE keys that are NULL when closed: `open_bin_id` (one open overflow per bin), `active_bin_id` (one maintenance job in progress), `open_key` (one open report per bin and problem). A bin has its own location; `address_id` is not used. See [smart-bin-management.md](smart-bin-management.md).
 
 ## Status values
 
@@ -73,7 +74,11 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 | `collection_routes.status` | RouteStatus | draft, assigned, in_progress, completed, cancelled |
 | `collection_route_stops.status` / `stop_type` | RouteStopStatus / RouteStopType | pending, arrived, done, skipped / pickup (bin in STEP 16) |
 | `waste_tracking.status` | TrackingStatus | assigned, en_route, arrived, collected, in_transit, delivered, processed |
-| `smart_bins.status` | SmartBinStatus | active, full, maintenance, inactive |
+| `smart_bins.status` / `bin_type` | SmartBinStatus / BinType | active, full, maintenance, inactive / street, household, community, commercial, underground, recycling_station |
+| `smart_bin_readings.source` | BinReadingSource | manual, emptied |
+| `smart_bin_overflow_events.cause` | OverflowCause | level, reported |
+| `smart_bin_problem_reports.type` / `status` | BinProblemType / BinProblemStatus | damaged, blocked, lid_broken, overflowing, other / open, in_progress, resolved, rejected |
+| `smart_bin_maintenance_records.type` / `status` | BinMaintenanceType / MaintenanceStatus | cleaning, repair, relocation, replacement, inspection, other / scheduled, in_progress, completed, cancelled |
 | `recycling_transactions.processing_status` | ProcessingStatus | received, sorting, processing, completed, rejected |
 | centres, organisations, waste banks `status` | RecordStatus | active, inactive, suspended |
 | `waste_bank_transactions.transaction_type` | BankTransactionType | deposit, withdrawal, adjustment, reversal |
@@ -101,7 +106,7 @@ The brief asked which supporting tables are needed. All seven are, for a correct
 | `collector_vehicle_assignments` | Who drove which vehicle, when. A single `vehicle_id` on collectors would lose history. |
 | `waste_bank_transactions` | The money ledger behind `waste_banks` balances. |
 | `reward_redemptions` | What points were spent on and its fulfilment state; linked 1:1 to its debit in `rewards`. |
-| `smart_bin_readings` | Fill-level history entered by people, for trends and predictions. |
+| `smart_bin_readings` | Fill-level history entered by people (who, when, source), for trends and predictions. |
 | `waste_tracking` | Collection journey checkpoints (also model 17 in the brief). |
 
 ## Table reference
@@ -594,33 +599,104 @@ Indexes: unique (collection_route_id), (recorded_at)
 
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no | | PK |
-| `bin_code` | varchar(30) | no | | |
-| `waste_category_id` | bigint unsigned | yes | | FK → `waste_categories` (on delete restrict) |
-| `address_id` | bigint unsigned | yes | | FK → `addresses` (on delete set null) |
-| `latitude` | decimal(10,7) | no | | |
-| `longitude` | decimal(10,7) | no | | |
-| `capacity` | decimal(8,2) | no | | litres |
-| `current_fill_percentage` | tinyint unsigned | no | `0` | |
-| `status` | varchar(20) | no | `active` | |
-| `last_reading_at` | datetime | yes | | time of the latest reading |
-| `created_at` | timestamp | yes | | |
-| `updated_at` | timestamp | yes | | |
-| `deleted_at` | timestamp | yes | | |
+| `id` | bigint unsigned | no |  | PK |
+| `bin_code` | varchar(30) | no |  | unique (archived bins too) |
+| `name` | varchar(120) | yes |  |  |
+| `bin_type` | varchar(20) | no | `street` | street, household, community, commercial, underground, recycling_station |
+| `waste_category_id` | bigint unsigned | yes |  | FK → `waste_categories` (on delete restrict) |
+| `address_id` | bigint unsigned | yes |  | legacy, not used (a bin has its own location) |
+| `latitude` | decimal(10,7) | no |  |  |
+| `longitude` | decimal(10,7) | no |  |  |
+| `division` / `district` / `upazila` | varchar(60) | yes |  |  |
+| `area` | varchar(120) | yes |  |  |
+| `location_note` | varchar(255) | yes |  |  |
+| `capacity` | decimal(8,2) | no |  | litres, CHECK > 0 |
+| `manufacturer` / `model` | varchar(80) | yes |  |  |
+| `serial_number` | varchar(80) | yes |  | unique |
+| `installed_at` | date | yes |  |  |
+| `current_fill_percentage` | tinyint unsigned | no | `0` |  |
+| `status` | varchar(20) | no | `active` | active, full, maintenance, inactive |
+| `last_reading_at` | datetime | yes |  | time of the latest reading |
+| `last_emptied_at` | datetime | yes |  |  |
+| `photo_path` | varchar(255) | yes |  | private disk |
+| `notes` | text | yes |  |  |
+| `created_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `created_at` / `updated_at` / `deleted_at` | timestamp | yes |  |  |
 
-Indexes: (latitude,longitude), (status), (status,current_fill_percentage), unique (bin_code)
+Indexes: (latitude,longitude), (status), (status,current_fill_percentage), (bin_type), (district,area), (deleted_at,status), unique (bin_code), unique (serial_number)
 
 #### `smart_bin_readings`
 
+Append-only: the model refuses updates and deletes.
+
 | Column | Type | Null | Default | Key / reference |
 | --- | --- | --- | --- | --- |
-| `id` | bigint unsigned | no | | PK |
-| `smart_bin_id` | bigint unsigned | no | | FK → `smart_bins` (on delete cascade) |
-| `fill_percentage` | tinyint unsigned | no | | |
-| `recorded_at` | datetime | no | | |
-| `created_at` | timestamp | yes | | |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `fill_percentage` | tinyint unsigned | no |  | 0–100 |
+| `recorded_at` | datetime | no |  |  |
+| `recorded_by` | bigint unsigned | yes |  | FK → `users` (on delete set null); NULL = system |
+| `source` | varchar(10) | no | `manual` | manual, emptied |
+| `note` | varchar(255) | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
 
-Indexes: (smart_bin_id,recorded_at)
+Indexes: (smart_bin_id,recorded_at), (smart_bin_id,source)
+
+#### `smart_bin_overflow_events` (STEP 14)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `open_bin_id` | bigint unsigned | yes |  | unique; = bin while open |
+| `cause` | varchar(10) | no |  | level, reported |
+| `highest_level` | tinyint unsigned | no |  |  |
+| `started_at` | datetime | no |  |  |
+| `resolved_at` | datetime | yes |  |  |
+| `reported_by` / `resolved_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `note` | varchar(255) | yes |  |  |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (open_bin_id), (smart_bin_id,started_at), (resolved_at)
+
+#### `smart_bin_problem_reports` (STEP 14)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `reported_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `type` | varchar(15) | no |  | damaged, blocked, lid_broken, overflowing, other |
+| `description` | text | yes |  |  |
+| `photo_path` | varchar(255) | yes |  | private disk |
+| `status` | varchar(15) | no | `open` | open, in_progress, resolved, rejected |
+| `open_key` | varchar(40) | yes |  | unique; "bin:type" while open |
+| `resolved_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `resolved_at` | datetime | yes |  |  |
+| `resolution_note` | varchar(255) | yes |  |  |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (open_key), (smart_bin_id,status), (status,created_at)
+
+#### `smart_bin_maintenance_records` (STEP 14)
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `smart_bin_id` | bigint unsigned | no |  | FK → `smart_bins` (on delete cascade) |
+| `problem_report_id` | bigint unsigned | yes |  | FK → `smart_bin_problem_reports` (on delete set null) |
+| `active_bin_id` | bigint unsigned | yes |  | unique; = bin while in progress |
+| `type` | varchar(15) | no |  | cleaning, repair, relocation, replacement, inspection, other |
+| `status` | varchar(15) | no | `scheduled` | scheduled, in_progress, completed, cancelled |
+| `scheduled_for` | date | yes |  |  |
+| `started_at` / `completed_at` / `cancelled_at` | datetime | yes |  |  |
+| `assigned_to` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `cost` | decimal(12,2) | yes |  | BDT |
+| `notes` | text | yes |  |  |
+| `created_by` | bigint unsigned | yes |  | FK → `users` (on delete set null) |
+| `created_at` / `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique (active_bin_id), (smart_bin_id,status), (status,scheduled_for)
 
 ### Recycling, waste bank and rewards
 

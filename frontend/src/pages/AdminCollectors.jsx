@@ -18,6 +18,7 @@ import { formatDate } from '../components/reports/reportKit'
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
 import { Pager } from './WasteCategories'
+import { useLiveVersion } from '../live'
 
 const AVAILABILITY = [
   ['available', 'Available'],
@@ -373,6 +374,8 @@ export default function AdminCollectors() {
     return () => clearTimeout(t)
   }, [search])
   useEffect(() => setPage(1), [term, filters])
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['collectors', 'pickups'], { staff: true })
   const load = useCallback(() => {
     adminCollectors({ search: term, ...filters, page, per_page: 15 })
       .then((r) => (setResult(r), setError('')))
@@ -380,7 +383,7 @@ export default function AdminCollectors() {
   }, [term, filters, page])
   useEffect(() => {
     if (!isDemoMode && canManage) load()
-  }, [load, canManage, tick])
+  }, [load, canManage, tick, liveV])
 
   if (!canManage) {
     return (

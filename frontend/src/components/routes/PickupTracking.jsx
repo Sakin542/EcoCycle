@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getPickupTracking } from '../../api'
 import { panel } from '../dashboard/DashboardShell'
-import { fmtTime, usePolling } from './routeKit'
+import { fmtTime, isStale, usePolling, useRouteLive, useTick } from './routeKit'
 
 const POLL_MS = 25000
 const LIVE_STATUSES = ['assigned', 'in_progress']
@@ -9,8 +9,8 @@ const LIVE_STATUSES = ['assigned', 'in_progress']
 /**
  * The resident's tracking card (STEP 13): "On the way", stops before theirs, an arrival window
  * and the last update time. It never shows the collector's position, the route or other
- * addresses (the API does not send them). Polls every 25 s while the pickup is live and the
- * tab is visible.
+ * addresses (the API does not send them). Live over the WebSocket; it polls every 25 s only
+ * while the connection is down.
  */
 export default function PickupTracking({ requestId, status }) {
   const [t, setT] = useState(null)
@@ -20,7 +20,21 @@ export default function PickupTracking({ requestId, status }) {
       .then(setT)
       .catch(() => {})
   }, [requestId])
-  usePolling(load, POLL_MS, live)
+  // Live: the server says "refresh" on the resident's own channel; it never sends a position.
+  const { live: socketLive } = useRouteLive('pickup.tracking', (e) => {
+    if (String(e.collection_request_id) === String(requestId)) load()
+  }, { channel: 'me' })
+  useEffect(() => {
+    if (live) load()
+  }, [live, load])
+  // Fallback only while the WebSocket is down.
+  usePolling(load, POLL_MS, live && !socketLive)
+  // When no new position comes for 3 minutes, switch to the plan without waiting for anything.
+  useTick(30000)
+  const goneStale = t?.status === 'on_the_way' && !t.location_stale && t.last_update_at && isStale({ recorded_at: t.last_update_at })
+  useEffect(() => {
+    if (goneStale) load()
+  }, [goneStale, load])
 
   if (!live || !t?.on_route || t.status === 'not_on_route') return null
   const eta = t.eta_from && t.eta_to ? `${fmtTime(t.eta_from)}–${fmtTime(t.eta_to)}` : null

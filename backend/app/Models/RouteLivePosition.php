@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Routing\RouteBroadcaster;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,6 +15,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class RouteLivePosition extends Model
 {
     protected $fillable = ['latitude', 'longitude', 'accuracy_m', 'recorded_at'];
+
+    protected static function booted(): void
+    {
+        // Live updates: the collector's position (staff and the collector only).
+        static::saved(fn (RouteLivePosition $p) => app(RouteBroadcaster::class)->touched($p->collection_route_id, 'position'));
+        static::deleted(fn (RouteLivePosition $p) => app(RouteBroadcaster::class)->touched($p->collection_route_id, 'position'));
+    }
 
     protected function casts(): array
     {

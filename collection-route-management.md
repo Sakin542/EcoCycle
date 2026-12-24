@@ -174,7 +174,17 @@ or older than it, is ignored (`stored: false`).
 **Deleted** when the collector presses Stop, when the route is completed or cancelled, and by
 `ecocycle:prune-route-positions` when older than 2 hours.
 
-**Staff** see the position on the route map (polled every 25 s, paused while the tab is hidden).
+**Live, over WebSockets.** `RouteBroadcaster` sends one push per route after each saved change
+(position, stop status, order, start / finish / cancel); never for a rolled-back change.
+
+- **Staff** (private `collection-routes`, needs `routes.manage`) get `route.changed` with the
+  progress, stop statuses and the live position, so the route map and list move at once.
+- **The collector** gets the same `route.changed` on their own `users.{id}`, so a reorder or a
+  removed stop shows on their phone straight away.
+- **Residents** get only `pickup.tracking` (`{ collection_request_id }`) on their own `users.{id}`;
+  their card then asks `GET /collection-requests/{id}/tracking`. No position is ever pushed to them.
+- "Location not updated recently" turns on by the browser clock after 3 minutes, without a request.
+- Polling every 25 s is used only as a fallback while the WebSocket connection is down.
 
 **Residents** see, on their own pickup page: "On the way", how many stops come before theirs,
 an arrival window (e.g. 10:35–10:55), and the last update time. Never the position, the route
@@ -189,8 +199,8 @@ are about 15 minutes away (estimated from the live position).
 when the screen is off. Location needs HTTPS, except on `localhost`.
 
 **Rate limits.** The general API allows `API_RATE_LIMIT` requests a minute. Position updates
-(`route-positions`, 10 a minute) and the polling endpoints (`route-live`, 30 a minute: staff
-live map and resident tracking) have their own per-user limits instead.
+(`route-positions`, 10 a minute) and the live-status endpoints (`route-live`, 30 a minute: the
+fallback polling and the resident's tracking refresh) have their own per-user limits instead.
 
 ## Progress and statistics
 

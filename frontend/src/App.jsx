@@ -1,58 +1,73 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import Splash from './components/Splash'
 import SketchBackground from './components/SketchBackground'
 import Home from './pages/Home'
-import Login from './pages/Login'
-import Register from './pages/Register'
-import ForgotPassword from './pages/ForgotPassword'
-import ResetPassword from './pages/ResetPassword'
-import VerifyEmail from './pages/VerifyEmail'
-import Dashboard from './pages/Dashboard'
-import Profile from './pages/Profile'
-import Addresses from './pages/Addresses'
-import WasteCategories from './pages/WasteCategories'
-import WasteCategoryDetail from './pages/WasteCategoryDetail'
-import AdminWasteCategories from './pages/AdminWasteCategories'
-import WasteReports from './pages/WasteReports'
-import CreateWasteReport from './pages/CreateWasteReport'
-import WasteReportDetail from './pages/WasteReportDetail'
-import AdminWasteReports from './pages/AdminWasteReports'
-import AdminReportVerification from './pages/AdminReportVerification'
-import AdminReportVerificationDetail from './pages/AdminReportVerificationDetail'
-import AdminDuplicateReview from './pages/AdminDuplicateReview'
-import AdminCleanupAssignments from './pages/AdminCleanupAssignments'
-import CollectorCleanupAssignments from './pages/CollectorCleanupAssignments'
-import RequestCollection from './pages/RequestCollection'
-import RecurringPickups from './pages/RecurringPickups'
-import CollectionHistory from './pages/CollectionHistory'
-import CollectionDetail from './pages/CollectionDetail'
-import MissedPickups from './pages/MissedPickups'
-import AdminCollectionScheduling from './pages/AdminCollectionScheduling'
-import AdminCollectionHistory from './pages/AdminCollectionHistory'
-import CollectorCollections from './pages/CollectorCollections'
-import AdminCollectors from './pages/AdminCollectors'
-import AdminPickupAssignments from './pages/AdminPickupAssignments'
 import { ToastProvider } from './components/ui/Toast'
 import { AuthProvider, RequireAuth } from './auth'
 import { NotificationsProvider } from './notifications'
-import Notifications from './pages/Notifications'
-import RecyclingMapPage from './pages/RecyclingMapPage'
-import Rewards from './pages/Rewards'
-import MyWaste from './pages/MyWaste'
-import History from './pages/History'
-import Impact from './pages/Impact'
-import AdminVehicles from './pages/AdminVehicles'
-import AdminVehicleDetail from './pages/AdminVehicleDetail'
-import AdminVehicleCostReport from './pages/AdminVehicleCostReport'
-import CollectorVehicle from './pages/CollectorVehicle'
-import AdminCollectionRoutes from './pages/AdminCollectionRoutes'
-import AdminRouteBuilder from './pages/AdminRouteBuilder'
-import AdminRouteStatistics from './pages/AdminRouteStatistics'
-import AdminRouteTemplates from './pages/AdminRouteTemplates'
-import CollectorRoutes from './pages/CollectorRoutes'
-import CollectorRouteDetail from './pages/CollectorRouteDetail'
+
+// Pages load on demand: the first visit downloads only the page you open (and Home), not all 50.
+const Login = lazy(() => import('./pages/Login'))
+const Register = lazy(() => import('./pages/Register'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword'))
+const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Addresses = lazy(() => import('./pages/Addresses'))
+const WasteCategories = lazy(() => import('./pages/WasteCategories'))
+const WasteCategoryDetail = lazy(() => import('./pages/WasteCategoryDetail'))
+const AdminWasteCategories = lazy(() => import('./pages/AdminWasteCategories'))
+const WasteReports = lazy(() => import('./pages/WasteReports'))
+const CreateWasteReport = lazy(() => import('./pages/CreateWasteReport'))
+const WasteReportDetail = lazy(() => import('./pages/WasteReportDetail'))
+const AdminWasteReports = lazy(() => import('./pages/AdminWasteReports'))
+const AdminReportVerification = lazy(() => import('./pages/AdminReportVerification'))
+const AdminReportVerificationDetail = lazy(() => import('./pages/AdminReportVerificationDetail'))
+const AdminDuplicateReview = lazy(() => import('./pages/AdminDuplicateReview'))
+const AdminCleanupAssignments = lazy(() => import('./pages/AdminCleanupAssignments'))
+const CollectorCleanupAssignments = lazy(() => import('./pages/CollectorCleanupAssignments'))
+const RequestCollection = lazy(() => import('./pages/RequestCollection'))
+const RecurringPickups = lazy(() => import('./pages/RecurringPickups'))
+const CollectionHistory = lazy(() => import('./pages/CollectionHistory'))
+const CollectionDetail = lazy(() => import('./pages/CollectionDetail'))
+const MissedPickups = lazy(() => import('./pages/MissedPickups'))
+const AdminCollectionScheduling = lazy(() => import('./pages/AdminCollectionScheduling'))
+const AdminCollectionHistory = lazy(() => import('./pages/AdminCollectionHistory'))
+const CollectorCollections = lazy(() => import('./pages/CollectorCollections'))
+const AdminCollectors = lazy(() => import('./pages/AdminCollectors'))
+const AdminPickupAssignments = lazy(() => import('./pages/AdminPickupAssignments'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const RecyclingMapPage = lazy(() => import('./pages/RecyclingMapPage'))
+const Rewards = lazy(() => import('./pages/Rewards'))
+const MyWaste = lazy(() => import('./pages/MyWaste'))
+const History = lazy(() => import('./pages/History'))
+const Impact = lazy(() => import('./pages/Impact'))
+const AdminVehicles = lazy(() => import('./pages/AdminVehicles'))
+const AdminVehicleDetail = lazy(() => import('./pages/AdminVehicleDetail'))
+const AdminVehicleCostReport = lazy(() => import('./pages/AdminVehicleCostReport'))
+const CollectorVehicle = lazy(() => import('./pages/CollectorVehicle'))
+const AdminCollectionRoutes = lazy(() => import('./pages/AdminCollectionRoutes'))
+const AdminRouteBuilder = lazy(() => import('./pages/AdminRouteBuilder'))
+const AdminRouteStatistics = lazy(() => import('./pages/AdminRouteStatistics'))
+const AdminRouteTemplates = lazy(() => import('./pages/AdminRouteTemplates'))
+const CollectorRoutes = lazy(() => import('./pages/CollectorRoutes'))
+const CollectorRouteDetail = lazy(() => import('./pages/CollectorRouteDetail'))
+const AdminSmartBins = lazy(() => import('./pages/AdminSmartBins'))
+const AdminSmartBinDetail = lazy(() => import('./pages/AdminSmartBinDetail'))
+const CollectorSmartBins = lazy(() => import('./pages/CollectorSmartBins'))
+
+/** Shown for the moment a page's code is loading. */
+function PageLoading() {
+  return (
+    <div className="grid min-h-[60vh] place-items-center" role="status" aria-live="polite">
+      <span className="h-8 w-8 animate-spin rounded-full border-4 border-forest/20 border-t-forest" aria-label="Loading" />
+    </div>
+  )
+}
 
 // The dashboard and admin pages have their own sidebar shell, so the public navbar and footer are left out there.
 function Shell() {
@@ -64,6 +79,7 @@ function Shell() {
       <SketchBackground />
       <Splash />
       {publicPage && <Navbar />}
+      <Suspense fallback={<PageLoading />}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
@@ -190,6 +206,10 @@ function Shell() {
           ['/admin/collection-routes/:id', AdminRouteBuilder],
           ['/collector/routes', CollectorRoutes],
           ['/collector/routes/:id', CollectorRouteDetail],
+          // STEP 14: smart bins
+          ['/admin/smart-bins', AdminSmartBins],
+          ['/admin/smart-bins/:id', AdminSmartBinDetail],
+          ['/collector/smart-bins', CollectorSmartBins],
         ].map(([path, Page]) => (
           <Route
             key={path}
@@ -203,6 +223,7 @@ function Shell() {
         ))}
         <Route path="*" element={<Home />} />
       </Routes>
+      </Suspense>
       {publicPage && <Footer />}
     </>
   )

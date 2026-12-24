@@ -9,6 +9,7 @@ import DIcon from '../components/dashboard/DashIcons'
 import { formatDate } from '../components/reports/reportKit'
 import { hasPermission } from '../components/waste/catalogue'
 import { Pager } from './WasteCategories'
+import { useLiveVersion } from '../live'
 
 /** /admin/collection-history: every pickup, with search, filters, pagination and totals. */
 export default function AdminCollectionHistory() {
@@ -22,6 +23,8 @@ export default function AdminCollectionHistory() {
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState(null)
   const [tick, setTick] = useState(0)
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['pickups'], { staff: true })
 
   useEffect(() => {
     const t = setTimeout(() => setTerm(search.trim()), 300)
@@ -33,7 +36,7 @@ export default function AdminCollectionHistory() {
     adminCollectionHistory({ search: term, ...filters, page, per_page: 20 })
       .then((r) => (setResult(r), setError('')))
       .catch((e) => setError(e.message))
-  }, [term, filters, page, canManage, tick])
+  }, [term, filters, page, canManage, tick, liveV])
 
   if (!canManage) {
     return (

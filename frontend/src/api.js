@@ -548,6 +548,73 @@ export const stopRouteSharing = (id) => request('DELETE', `/collector/routes/${i
 // Residents: tracking of one own pickup (no position, no route, no other addresses).
 export const getPickupTracking = (id) => request('GET', `/collection-requests/${id}/tracking`)
 
+// --- Smart bins (STEP 14) -----------------------------------------------------------
+// People enter every value (no sensors). Live changes arrive on the private `smart-bins` channel.
+
+// Staff (needs smart-bins.manage).
+/** Filters: search, status, condition, bin_type, waste_category_id, area, needs_emptying, open_problems, archived. */
+export const adminSmartBins = (params) => request('GET', `/admin/smart-bins${query(params)}`, undefined, { withMeta: true })
+export const adminSmartBinSummary = () => request('GET', '/admin/smart-bins/summary')
+export const adminSmartBinMap = (params) => request('GET', `/admin/smart-bins/map${query(params)}`)
+/** Warnings for bins within 20 m (never blocks). */
+export const adminSmartBinNearbyCheck = (params) => request('GET', `/admin/smart-bins/nearby-check${query(params)}`)
+export const adminSmartBin = (id) => request('GET', `/admin/smart-bins/${id}`)
+/** Resolves to { data, meta: { warnings? } }. `photo`: a File or null. */
+export const adminCreateSmartBin = (fields, photo) => withFilesMeta('POST', '/admin/smart-bins', fields, { photo })
+export const adminUpdateSmartBin = (id, fields, photo) => withFilesMeta('PUT', `/admin/smart-bins/${id}`, fields, { photo })
+export const adminSmartBinStatus = (id, status) => request('PATCH', `/admin/smart-bins/${id}/status`, { status })
+export const adminArchiveSmartBin = (id) => request('PATCH', `/admin/smart-bins/${id}/archive`)
+export const adminRestoreSmartBin = (id) => request('PATCH', `/admin/smart-bins/${id}/restore`)
+export const adminSmartBinReadings = (id, params) => request('GET', `/admin/smart-bins/${id}/readings${query(params)}`, undefined, { withMeta: true })
+export const adminAddSmartBinReading = (id, fields) => request('POST', `/admin/smart-bins/${id}/readings`, fields)
+export const adminSmartBinEmptied = (id, note) => request('POST', `/admin/smart-bins/${id}/emptied`, { note: note || null })
+export const adminSmartBinOverflows = (id) => request('GET', `/admin/smart-bins/${id}/overflow-events`)
+export const adminResolveOverflow = (id, eventId, note) => request('PATCH', `/admin/smart-bins/${id}/overflow-events/${eventId}/resolve`, { note: note || null })
+export const adminSmartBinMaintenance = (id) => request('GET', `/admin/smart-bins/${id}/maintenance`)
+export const adminScheduleBinMaintenance = (id, fields) => request('POST', `/admin/smart-bins/${id}/maintenance`, fields)
+/** `action`: start | complete | cancel. */
+export const adminBinMaintenanceAction = (id, jobId, action, fields = {}) => request('PATCH', `/admin/smart-bins/${id}/maintenance/${jobId}/${action}`, fields)
+export const adminSmartBinProblems = (id) => request('GET', `/admin/smart-bins/${id}/problem-reports`)
+export const adminAllBinProblems = (params) => request('GET', `/admin/smart-bins/problem-reports${query(params)}`, undefined, { withMeta: true })
+export const adminBinProblemStatus = (reportId, status, note) => request('PATCH', `/admin/smart-bins/problem-reports/${reportId}/status`, { status, resolution_note: note || null })
+export const adminBinProblemToMaintenance = (reportId, fields) => request('POST', `/admin/smart-bins/problem-reports/${reportId}/maintenance`, fields)
+/** Downloads the fill-level history CSV (`from`, `to`) with the signed-in token. */
+export const downloadSmartBinHistory = (id, params) => downloadCsv(`/admin/smart-bins/${id}/readings/export${query(params)}`, `smart-bin-${id}-history.csv`)
+
+// Collectors (needs smart-bins.update-level).
+export const collectorSmartBins = (params) => request('GET', `/collector/smart-bins${query(params)}`, undefined, { withMeta: true })
+export const collectorNearbyBins = (params) => request('GET', `/collector/smart-bins/nearby${query(params)}`)
+export const collectorSmartBin = (id) => request('GET', `/collector/smart-bins/${id}`)
+/** Resolves to { bin, reading, applied } (applied false = an older reading, kept in history only). */
+export const recordBinLevel = (id, fields) => request('POST', `/collector/smart-bins/${id}/readings`, fields)
+export const markBinEmptied = (id, note) => request('POST', `/collector/smart-bins/${id}/emptied`, { note: note || null })
+/** `fields`: { type, description }, `photo`: optional File. Resolves with `created` false when it was already reported. */
+export const reportBinProblem = (id, fields, photo) => withFiles('POST', `/collector/smart-bins/${id}/problem-reports`, fields, { photo })
+export const staffReportBinProblem = (id, fields, photo) => withFiles('POST', `/admin/smart-bins/${id}/problem-reports`, fields, { photo })
+
+function withFilesMeta(method, path, fields, files = {}) {
+  const attached = Object.entries(files).filter(([, f]) => f)
+  if (!attached.length) return request(method, path, fields, { withMeta: true })
+  const form = new FormData()
+  if (method !== 'POST') form.append('_method', method)
+  Object.entries(fields).forEach(([k, v]) => v != null && v !== '' && form.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : v))
+  attached.forEach(([k, f]) => form.append(k, f))
+  return request('POST', path, form, { withMeta: true })
+}
+
+async function downloadCsv(path, fallbackName) {
+  const res = await fetch(`${API_URL}${path}`, { headers: { Accept: 'text/csv', Authorization: `Bearer ${accessToken}` } })
+  if (!res.ok) throw new Error(res.status === 429 ? 'Too many downloads. Please wait a minute.' : 'The CSV could not be created.')
+  const blob = await res.blob()
+  const name = (res.headers.get('content-disposition') || '').match(/filename="?([^";]+)"?/)?.[1] || fallbackName
+  const url = URL.createObjectURL(blob)
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
 // --- My dashboard pages (own data) ---------------------------------------------
 
 /** Points balance, level, where points came from, and the ledger. Resolves to { data, meta }. */

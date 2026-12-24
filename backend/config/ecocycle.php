@@ -188,4 +188,27 @@ return [
         'live_rate_per_minute' => (int) env('ROUTE_LIVE_RATE_LIMIT', 30),
     ],
 
+    /*
+    | Smart bins (STEP 14). People enter every value; there are no sensors.
+    | Conditions by fill level: almost_full from `almost_full` %, full from `full` %, overflowing
+    | at `overflowing` % (or when a person reports it). "Needs emptying" = in use and at least
+    | almost full, or overflowing. nearby_warning_meters: registering a bin this close to another
+    | warns (does not block).
+    */
+    'smart_bins' => [
+        'almost_full' => (int) env('BIN_ALMOST_FULL_PERCENT', 80),
+        'full' => (int) env('BIN_FULL_PERCENT', 95),
+        'overflowing' => 100,
+        'nearby_warning_meters' => (int) env('BIN_NEARBY_WARNING_METERS', 20),
+        // A reading may be up to this many minutes "in the future" (phone clocks drift).
+        'future_tolerance_minutes' => 2,
+        'max_photo_kb' => 5120,
+        'file_link_minutes' => 10,
+        // Collector "nearby" list radius.
+        'nearby_radius_km' => (float) env('BIN_NEARBY_RADIUS_KM', 3),
+        // Per user, per minute / hour.
+        'update_rate_per_minute' => (int) env('BIN_UPDATE_RATE_LIMIT', 30),
+        'upload_rate_per_minute' => 10,
+    ],
+
 ];

@@ -19,11 +19,11 @@ class RoleAccessTest extends TestCase
             'super_admin' => array_map(fn ($p) => $p->value, PermissionSlug::cases()),
             'admin' => ['users.view', 'users.manage', 'roles.assign', 'waste-categories.manage', 'waste-reports.manage', 'waste-reports.verify', 'cleanups.manage', 'pickups.manage',
                 'recycling-centers.manage', 'reports.view', 'dashboard.view-system', 'profile.manage',
-                'vehicles.view', 'vehicles.manage', 'vehicles.reports', 'routes.manage'],
+                'vehicles.view', 'vehicles.manage', 'vehicles.reports', 'routes.manage', 'smart-bins.manage', 'smart-bins.update-level'],
             'recycling_center_manager' => ['profile.manage', 'recycling-center.manage-own', 'incoming-waste.view',
                 'recycling.record', 'processing.update-status', 'recycling-records.view'],
             'collection_agent' => ['profile.manage', 'pickups.view-assigned', 'collections.update-status',
-                'measurements.record', 'evidence.upload', 'routes.view-assigned', 'waste-reports.handle', 'vehicles.log-usage'],
+                'measurements.record', 'evidence.upload', 'routes.view-assigned', 'waste-reports.handle', 'vehicles.log-usage', 'smart-bins.update-level'],
             'resident' => ['profile.manage', 'pickups.create', 'collections.view-own', 'rewards.view-own',
                 'impact.view-own', 'feedback.create', 'waste-reports.create'],
         ];

@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\PermissionSlug;
+use App\Events\RecordChanged;
+use App\Models\CleanupAssignment;
+use App\Models\Collection as CollectionRun;
+use App\Models\CollectionRequest;
+use App\Models\Collector;
+use App\Models\MissedPickupReport;
+use App\Models\RecurringPickupSchedule;
+use App\Models\WasteReport;
+use App\Models\WasteReportImage;
+use App\Models\WasteReportImageAnalysis;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Real-time pages for pickups, waste reports, cleanups and collectors. Model events call
+ * touched(); after the transaction commits (never for a rolled-back change) one
+ * `record.changed` per record goes to the topic's staff channel and to the people involved.
+ * A WebSocket server that is down never breaks the request.
+ */
+class LiveRecords
+{
+    /** Who may join live.{topic}. */
+    public const TOPICS = [
+        'pickups' => [PermissionSlug::PickupsManage],
+        'waste-reports' => [PermissionSlug::WasteReportsManage, PermissionSlug::WasteReportsVerify],
+        'cleanups' => [PermissionSlug::CleanupsManage],
+        'collectors' => [PermissionSlug::PickupsManage],
+    ];
+
+    /** @var array<string, array{topic: string, id: int, users: array<int, true>}> */
+    private array $pending = [];
+
+    private bool $scheduled = false;
+
+    /** Hooks every model a live page shows. Called once from AppServiceProvider. */
+    public static function register(): void
+    {
+        $live = fn () => app(self::class);
+
+        foreach (['saved', 'deleted'] as $on) {
+            CollectionRequest::$on(fn (CollectionRequest $r) => $live()->touched('pickups', $r->id, [$r->user_id, ...self::collectorUsers($r->id)]));
+            CollectionRun::$on(fn (CollectionRun $c) => $live()->touched('pickups', (int) $c->collection_request_id,
+                [CollectionRequest::withTrashed()->whereKey($c->collection_request_id)->value('user_id'), ...self::collectorUserIds([$c->collector_id, $c->getOriginal('collector_id')])]));
+            MissedPickupReport::$on(fn (MissedPickupReport $m) => $live()->touched('pickups', (int) $m->collection_request_id, [$m->user_id]));
+            RecurringPickupSchedule::$on(fn (RecurringPickupSchedule $s) => $live()->touched('pickups', $s->id, [$s->user_id]));
+            WasteReport::$on(fn (WasteReport $r) => $live()->touched('waste-reports', $r->id, [$r->user_id, $r->assigned_to]));
+            WasteReportImage::$on(fn (WasteReportImage $i) => $live()->touched('waste-reports', (int) $i->waste_report_id, [WasteReport::withTrashed()->whereKey($i->waste_report_id)->value('user_id')]));
+            CleanupAssignment::$on(fn (CleanupAssignment $a) => $live()->touched('cleanups', $a->id, [$a->collector_id, $a->getOriginal('collector_id')]));
+            Collector::$on(fn (Collector $c) => $live()->touched('collectors', $c->id, [$c->user_id]));
+        }
+        // AI photo analysis finishes in a queued job: the report page updates when it is done.
+        WasteReportImageAnalysis::saved(function (WasteReportImageAnalysis $a) use ($live) {
+            $reportId = WasteReportImage::query()->whereKey($a->waste_report_image_id)->value('waste_report_id');
+            $live()->touched('waste-reports', (int) $reportId, [WasteReport::withTrashed()->whereKey($reportId)->value('user_id')]);
+        });
+    }
+
+    /** @param list<int|string|null> $userIds */
+    public function touched(string $topic, int $id, array $userIds = []): void
+    {
+        $key = "{$topic}:{$id}";
+        $this->pending[$key] ??= ['topic' => $topic, 'id' => $id, 'users' => []];
+        foreach ($userIds as $u) {
+            if ($u) {
+                $this->pending[$key]['users'][(int) $u] = true;
+            }
+        }
+        if (! $this->scheduled) {
+            $this->scheduled = true;
+            DB::afterCommit(fn () => $this->flush());
+        }
+    }
+
+    public function flush(): void
+    {
+        $pending = $this->pending;
+        $this->pending = [];
+        $this->scheduled = false;
+        foreach ($pending as $p) {
+            rescue(fn () => event(new RecordChanged($p['topic'], $p['id'], array_keys($p['users']))));
+        }
+    }
+
+    /** User ids of the collectors on a request's runs. @return list<int> */
+    private static function collectorUsers(int $requestId): array
+    {
+        return self::collectorUserIds(CollectionRun::query()->where('collection_request_id', $requestId)->pluck('collector_id')->all());
+    }
+
+    /** @param list<mixed> $collectorIds @return list<int> */
+    private static function collectorUserIds(array $collectorIds): array
+    {
+        $ids = array_values(array_filter(array_unique($collectorIds)));
+
+        return $ids ? Collector::withTrashed()->whereKey($ids)->pluck('user_id')->map(fn ($u) => (int) $u)->all() : [];
+    }
+}

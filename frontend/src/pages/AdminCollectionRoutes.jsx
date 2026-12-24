@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { adminRoutes, isDemoMode } from '../api'
 import { useAuth } from '../auth'
 import { FormError, inputClass } from '../components/AuthLayout'
 import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import { formatDate } from '../components/reports/reportKit'
-import { ROUTE_STATUSES, RouteBadge, dhakaToday, fmtKm, fmtMinutes } from '../components/routes/routeKit'
+import { ROUTE_STATUSES, RouteBadge, dhakaToday, fmtKm, fmtMinutes, useRouteLive } from '../components/routes/routeKit'
 import { hasPermission } from '../components/waste/catalogue'
 import { Pager } from './WasteCategories'
 
@@ -20,6 +20,7 @@ export default function AdminCollectionRoutes() {
   const [page, setPage] = useState(1)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
+  const [tick, setTick] = useState(0)
 
   useEffect(() => {
     const t = setTimeout(() => setTerm(search.trim()), 300)
@@ -38,7 +39,15 @@ export default function AdminCollectionRoutes() {
     return () => {
       live = false
     }
-  }, [date, status, term, page, canManage])
+  }, [date, status, term, page, canManage, tick])
+
+  // Live: progress and status change as collectors work (positions alone do not reload the list).
+  const timer = useRef(null)
+  useRouteLive('route.changed', (e) => {
+    if (e.parts.every((p) => p === 'position')) return
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setTick((t) => t + 1), 400)
+  })
 
   if (!canManage) {
     return (

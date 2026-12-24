@@ -7,6 +7,7 @@ import DIcon from '../components/dashboard/DashIcons'
 import { formatDate, PriorityBadge, REPORT_TYPES, STATUSES, StatusBadge } from '../components/reports/reportKit'
 import CategoryIcon, { iconTone } from '../components/waste/CategoryIcon'
 import { Pager } from './WasteCategories'
+import { useLiveVersion } from '../live'
 
 const SUMMARY = [
   ['', 'All', 'total'],
@@ -54,6 +55,8 @@ export default function WasteReports() {
   }, [search])
 
   useEffect(() => setPage(1), [term, filters])
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['waste-reports'])
 
   useEffect(() => {
     if (isDemoMode) return
@@ -64,7 +67,7 @@ export default function WasteReports() {
     return () => {
       stale = true
     }
-  }, [term, filters, page])
+  }, [term, filters, page, liveV])
 
   const setFilter = (key) => (e) => setFilters((f) => ({ ...f, [key]: e.target.value }))
   const reports = result?.data

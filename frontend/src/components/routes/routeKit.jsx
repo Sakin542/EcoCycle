@@ -4,6 +4,8 @@
 import L from 'leaflet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AttributionControl, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { useAuth } from '../../auth'
+import { useNotifications } from '../../notifications'
 import MapBoundary from '../map/MapBoundary'
 import { BANGLADESH_CENTER, BANGLADESH_ZOOM, STREET_ZOOM, TILE_ATTRIBUTION, TILE_URL } from '../map/mapKit'
 
@@ -84,6 +86,39 @@ export function usePolling(fn, ms, enabled = true) {
     }
   }, [ms, enabled])
 }
+
+/**
+ * Live routes over WebSockets. `channel`: 'staff' (private `collection-routes`, every route)
+ * or 'me' (the signed-in user's own channel: a collector's own route, a resident's pickups).
+ * `event`: 'route.changed' or 'pickup.tracking'. `live` tells whether the WebSocket is
+ * connected, so pages can fall back to polling only while it is down.
+ */
+export function useRouteLive(event, onEvent, { channel = 'staff' } = {}) {
+  const { echo, status } = useNotifications()
+  const { user } = useAuth()
+  const ref = useRef(onEvent)
+  ref.current = onEvent
+  useEffect(() => {
+    if (!echo || !user) return undefined
+    const handler = (e) => ref.current(e)
+    const ch = echo.private(channel === 'staff' ? 'collection-routes' : `users.${user.id}`)
+    ch.listen(`.${event}`, handler)
+    return () => ch.stopListening(`.${event}`, handler)
+  }, [echo, user, channel, event])
+  return { live: status === 'connected' }
+}
+
+/** Re-renders every `ms` so "not updated recently" appears on time without any request. */
+export function useTick(ms = 30000) {
+  const [, setT] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setT((x) => x + 1), ms)
+    return () => clearInterval(t)
+  }, [ms])
+}
+
+/** Stale when the last position is older than 3 minutes (the server's rule), from the browser clock. */
+export const isStale = (position) => !position || Date.now() - new Date(position.recorded_at).getTime() > 3 * 60000
 
 // ------------------------------------------------------------------- map
 

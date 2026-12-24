@@ -32,6 +32,7 @@ enum PermissionSlug: string
     case VehiclesManage = 'vehicles.manage';
     case VehiclesReports = 'vehicles.reports';
     case RoutesManage = 'routes.manage';
+    case SmartBinsManage = 'smart-bins.manage';
 
     // Every signed-in role
     case ProfileManage = 'profile.manage';
@@ -52,6 +53,7 @@ enum PermissionSlug: string
     case RoutesViewAssigned = 'routes.view-assigned';
     case WasteReportsHandle = 'waste-reports.handle';
     case VehiclesLogUsage = 'vehicles.log-usage';
+    case SmartBinsUpdateLevel = 'smart-bins.update-level';
 
     // Recycling Center Manager
     case RecyclingCenterManageOwn = 'recycling-center.manage-own';
@@ -81,6 +83,7 @@ enum PermissionSlug: string
             self::VehiclesManage => 'Register, assign and maintain vehicles',
             self::VehiclesReports => 'View vehicle cost reports',
             self::RoutesManage => 'Plan, assign and follow collection routes',
+            self::SmartBinsManage => 'Register and manage smart bins, maintenance and problem reports',
             self::ProfileManage => 'Manage own profile',
             self::PickupsCreate => 'Create pickup requests',
             self::CollectionsViewOwn => 'Track own collections',
@@ -95,6 +98,7 @@ enum PermissionSlug: string
             self::RoutesViewAssigned => 'View assigned routes',
             self::WasteReportsHandle => 'Be assigned waste reports to inspect or clear',
             self::VehiclesLogUsage => 'Log fuel and trips for own assigned vehicle',
+            self::SmartBinsUpdateLevel => 'View bins, record fill levels, mark emptied and report bin problems',
             self::RecyclingCenterManageOwn => 'Manage own recycling center information',
             self::IncomingWasteView => 'View incoming waste',
             self::RecyclingRecord => 'Record recycling activities',

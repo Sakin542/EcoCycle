@@ -21,6 +21,7 @@ import ReportsMap from '../components/reports/ReportsMap'
 import { formatDate, ImageGallery, PriorityBadge, StatusBadge, StatusTimeline } from '../components/reports/reportKit'
 import { useToast } from '../components/ui/Toast'
 import { hasPermission } from '../components/waste/catalogue'
+import { useLiveVersion } from '../live'
 
 const ACTIONS = {
   approve: { label: 'Approve', run: adminApproveReport, reasonLabel: 'Message to the reporter', reasonRequired: false, tone: 'bg-forest hover:bg-forest-700', done: 'Report approved' },
@@ -334,6 +335,8 @@ export default function AdminReportVerificationDetail() {
   const [report, setReport] = useState(null)
   const [error, setError] = useState(null)
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['waste-reports'], { staff: true, id })
   const load = useCallback(() => {
     adminGetVerification(id)
       .then((r) => {
@@ -345,7 +348,7 @@ export default function AdminReportVerificationDetail() {
 
   useEffect(() => {
     if (!isDemoMode && canVerify) load()
-  }, [load, canVerify])
+  }, [load, canVerify, liveV])
 
   return (
     <DashboardShell active="Verify Reports">

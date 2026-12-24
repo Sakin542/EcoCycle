@@ -25,6 +25,10 @@ class SmartBinFactory extends Factory
             'current_fill_percentage' => fake()->numberBetween(0, 95),
             'status' => SmartBinStatus::Active,
             'last_reading_at' => fake()->dateTimeBetween('-2 hours'),
+            'name' => null,
+            'bin_type' => 'street',
+            'district' => $place['district'],
+            'area' => 'Block '.fake()->randomLetter(),
         ];
     }
 }

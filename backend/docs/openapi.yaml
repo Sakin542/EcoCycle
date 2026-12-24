@@ -15,6 +15,8 @@ tags:
   - name: Auth
   - name: Vehicles
     description: Vehicle management (STEP 12). Full list in API.md; guide in vehicle-management.md.
+  - name: Smart bins
+    description: 'Smart bins (STEP 14): people enter fill levels; overflow, maintenance and problem reports. Guide in smart-bin-management.md.'
   - name: Routes
     description: Collection routes and live pickup tracking (STEP 13). Distances and times are estimates. Guide in collection-route-management.md.
 security:
@@ -458,6 +460,95 @@ paths:
       responses:
         '200': { description: 'status, stops_before, eta_from, eta_to, last_update_at, location_stale' }
         '404': { description: Not your pickup }
+
+  /admin/smart-bins:
+    get:
+      tags: [Smart bins]
+      summary: Bins (smart-bins.manage)
+      parameters:
+        - { name: condition, in: query, schema: { type: string, enum: [normal, almost_full, full, overflowing] } }
+        - { name: status, in: query, schema: { type: string, enum: [active, full, maintenance, inactive] } }
+        - { name: needs_emptying, in: query, schema: { type: boolean } }
+        - { name: open_problems, in: query, schema: { type: boolean } }
+        - { name: area, in: query, schema: { type: string }, description: 'District, upazila or area' }
+      responses: { '200': { description: Paginated bins } }
+    post:
+      tags: [Smart bins]
+      summary: Register a bin (multipart with photo; empty bin_code = next free code)
+      responses: { '201': { description: 'Bin; meta.warnings when another bin is within 20 m' }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/smart-bins/summary:
+    get:
+      tags: [Smart bins]
+      summary: Counts for the summary cards
+      responses: { '200': { description: 'total, needs_emptying, overflowing, almost_full, open_problems, maintenance, no_reading, archived …' } }
+  /admin/smart-bins/{bin}:
+    parameters: [{ name: bin, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Smart bins]
+      summary: One bin (archived ones too)
+      responses: { '200': { description: Bin }, '404': { description: Not found } }
+    put:
+      tags: [Smart bins]
+      summary: Update details (POST with _method=PUT for a photo)
+      responses: { '200': { description: Bin }, '422': { $ref: '#/components/responses/ValidationError' } }
+  /admin/smart-bins/{bin}/readings/export:
+    parameters: [{ name: bin, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Smart bins]
+      summary: Fill-level history as CSV (formula-safe)
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses: { '200': { description: text/csv } }
+  /admin/smart-bins/{bin}/maintenance/{job}/start:
+    parameters:
+      - { name: bin, in: path, required: true, schema: { type: integer } }
+      - { name: job, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Smart bins]
+      summary: Start a job; the bin goes to maintenance (one job in progress per bin)
+      responses: { '200': { description: Job }, '422': { description: Another job is in progress or the bin is inactive } }
+  /collector/smart-bins/{bin}/readings:
+    parameters: [{ name: bin, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Smart bins]
+      summary: Record a fill level (smart-bins.update-level)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fill_percentage]
+              properties:
+                fill_percentage: { type: integer, minimum: 0, maximum: 100 }
+                recorded_at: { type: string, format: date-time, description: Not in the future }
+                note: { type: string }
+      responses:
+        '200': { description: 'bin, reading, applied (false = older than the latest; history only)' }
+        '404': { description: Archived or inactive bin }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /collector/smart-bins/{bin}/emptied:
+    parameters: [{ name: bin, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Smart bins]
+      summary: Mark as emptied (0 %, closes an open overflow)
+      responses: { '200': { description: 'bin, reading, applied' } }
+  /collector/smart-bins/{bin}/problem-reports:
+    parameters: [{ name: bin, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Smart bins]
+      summary: Report a problem (multipart; the same open problem is returned, not duplicated)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type: { type: string, enum: [damaged, blocked, lid_broken, overflowing, other] }
+                description: { type: string }
+                photo: { type: string, format: binary }
+      responses: { '201': { description: 'Reported (created: true)' }, '200': { description: 'Already open (created: false)' } }
 
 components:
   securitySchemes:

@@ -11,6 +11,8 @@ use App\Http\Controllers\API\Admin\CollectorController;
 use App\Http\Controllers\API\Admin\MissedPickupManagementController;
 use App\Http\Controllers\API\Admin\PickupTimeSlotController as AdminPickupTimeSlotController;
 use App\Http\Controllers\API\Admin\RouteTemplateController;
+use App\Http\Controllers\API\Admin\SmartBinController;
+use App\Http\Controllers\API\Admin\SmartBinRecordsController;
 use App\Http\Controllers\API\Admin\VehicleController;
 use App\Http\Controllers\API\Admin\VehicleCostReportController;
 use App\Http\Controllers\API\Admin\VehicleRecordsController;
@@ -28,6 +30,7 @@ use App\Http\Controllers\API\CollectionTrackingController;
 use App\Http\Controllers\API\CollectorCollectionController;
 use App\Http\Controllers\API\CollectorProfileController;
 use App\Http\Controllers\API\CollectorRouteController;
+use App\Http\Controllers\API\CollectorSmartBinController;
 use App\Http\Controllers\API\CollectorVehicleController;
 use App\Http\Controllers\API\DashboardController;
 use App\Http\Controllers\API\EmailVerificationController;
@@ -439,6 +442,52 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
         Route::get('/collection-requests/{collection_request}/tracking', [CollectionTrackingController::class, 'show'])
             ->whereNumber('collection_request')->middleware('permission:pickups.create')
             ->withoutMiddleware('throttle:api')->middleware('throttle:route-live')->name('collection-requests.tracking');
+
+        // --- Smart bins (STEP 14) -----------------------------------------------
+        // People enter every value. Fixed paths come before /{smart_bin}. Staff see archived bins too.
+        Route::prefix('admin/smart-bins')->name('admin.smart-bins.')->middleware('permission:smart-bins.manage')->group(function () {
+            Route::get('/', [SmartBinController::class, 'index'])->name('index');
+            Route::get('/summary', [SmartBinController::class, 'summary'])->name('summary');
+            Route::get('/map', [SmartBinController::class, 'map'])->name('map');
+            Route::get('/nearby-check', [SmartBinController::class, 'nearbyCheck'])->name('nearby-check');
+            Route::get('/problem-reports', [SmartBinRecordsController::class, 'allProblems'])->name('problem-reports.index');
+            Route::patch('/problem-reports/{report}/status', [SmartBinRecordsController::class, 'problemStatus'])->whereNumber('report')->name('problem-reports.status');
+            Route::post('/problem-reports/{report}/maintenance', [SmartBinRecordsController::class, 'problemToMaintenance'])->whereNumber('report')->name('problem-reports.maintenance');
+            Route::post('/', [SmartBinController::class, 'store'])->middleware('throttle:smart-bin-uploads')->name('store');
+
+            Route::get('/{smart_bin}', [SmartBinController::class, 'show'])->whereNumber('smart_bin')->withTrashed()->name('show');
+            Route::put('/{smart_bin}', [SmartBinController::class, 'update'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-uploads')->name('update');
+            Route::patch('/{smart_bin}/status', [SmartBinController::class, 'status'])->whereNumber('smart_bin')->name('status');
+            Route::patch('/{smart_bin}/archive', [SmartBinController::class, 'archive'])->whereNumber('smart_bin')->name('archive');
+            Route::patch('/{smart_bin}/restore', [SmartBinController::class, 'restore'])->whereNumber('smart_bin')->withTrashed()->name('restore');
+
+            Route::get('/{smart_bin}/readings', [SmartBinRecordsController::class, 'readings'])->whereNumber('smart_bin')->withTrashed()->name('readings.index');
+            Route::get('/{smart_bin}/readings/export', [SmartBinRecordsController::class, 'export'])->whereNumber('smart_bin')->withTrashed()->middleware('throttle:vehicle-exports')->name('readings.export');
+            Route::post('/{smart_bin}/readings', [SmartBinRecordsController::class, 'storeReading'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-updates')->name('readings.store');
+            Route::post('/{smart_bin}/emptied', [SmartBinRecordsController::class, 'emptied'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-updates')->name('emptied');
+
+            Route::get('/{smart_bin}/overflow-events', [SmartBinRecordsController::class, 'overflowEvents'])->whereNumber('smart_bin')->withTrashed()->name('overflow-events.index');
+            Route::patch('/{smart_bin}/overflow-events/{event}/resolve', [SmartBinRecordsController::class, 'resolveOverflow'])->whereNumber(['smart_bin', 'event'])->withTrashed()->name('overflow-events.resolve');
+
+            Route::get('/{smart_bin}/maintenance', [SmartBinRecordsController::class, 'maintenance'])->whereNumber('smart_bin')->withTrashed()->name('maintenance.index');
+            Route::post('/{smart_bin}/maintenance', [SmartBinRecordsController::class, 'storeMaintenance'])->whereNumber('smart_bin')->name('maintenance.store');
+            Route::patch('/{smart_bin}/maintenance/{record}/start', [SmartBinRecordsController::class, 'startMaintenance'])->whereNumber(['smart_bin', 'record'])->name('maintenance.start');
+            Route::patch('/{smart_bin}/maintenance/{record}/complete', [SmartBinRecordsController::class, 'completeMaintenance'])->whereNumber(['smart_bin', 'record'])->withTrashed()->name('maintenance.complete');
+            Route::patch('/{smart_bin}/maintenance/{record}/cancel', [SmartBinRecordsController::class, 'cancelMaintenance'])->whereNumber(['smart_bin', 'record'])->withTrashed()->name('maintenance.cancel');
+
+            Route::get('/{smart_bin}/problem-reports', [SmartBinRecordsController::class, 'problems'])->whereNumber('smart_bin')->withTrashed()->name('problem-reports.bin');
+            Route::post('/{smart_bin}/problem-reports', [SmartBinRecordsController::class, 'storeProblem'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-uploads')->name('problem-reports.store');
+        });
+
+        // Collectors (and staff): bins in use; level, emptied and problem reports only.
+        Route::prefix('collector/smart-bins')->name('collector.smart-bins.')->middleware('permission:smart-bins.update-level')->group(function () {
+            Route::get('/', [CollectorSmartBinController::class, 'index'])->name('index');
+            Route::get('/nearby', [CollectorSmartBinController::class, 'nearby'])->name('nearby');
+            Route::get('/{smart_bin}', [CollectorSmartBinController::class, 'show'])->whereNumber('smart_bin')->name('show');
+            Route::post('/{smart_bin}/readings', [CollectorSmartBinController::class, 'reading'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-updates')->name('readings.store');
+            Route::post('/{smart_bin}/emptied', [CollectorSmartBinController::class, 'emptied'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-updates')->name('emptied');
+            Route::post('/{smart_bin}/problem-reports', [CollectorSmartBinController::class, 'problem'])->whereNumber('smart_bin')->middleware('throttle:smart-bin-uploads')->name('problem-reports.store');
+        });
 
         // Planned modules: gated by role permissions now, answer 501 until built.
         // Residents create pickups, agents see assigned ones, admins manage all.

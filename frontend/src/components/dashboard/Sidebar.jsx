@@ -32,10 +32,12 @@ export const navItems = [
   { label: 'My Pickups', icon: 'trash', to: '/collector/pickups', permission: 'pickups.view-assigned' },
   { label: 'My Routes', icon: 'pin', to: '/collector/routes', permission: 'routes.view-assigned' },
   { label: 'My Vehicle', icon: 'truck', to: '/collector/vehicle', permission: 'vehicles.log-usage' },
+  { label: 'Bin Levels', icon: 'bin', to: '/collector/smart-bins', permission: 'smart-bins.update-level' },
   { label: 'Collection Scheduling', icon: 'calendar', to: '/admin/collection-scheduling', permission: 'pickups.manage' },
   { label: 'Collection Records', icon: 'table', to: '/admin/collection-history', permission: 'pickups.manage' },
   { label: 'Pickup Assignments', icon: 'bag', to: '/admin/pickup-assignments', permission: 'pickups.manage' },
   { label: 'Collection Routes', icon: 'pin', to: '/admin/collection-routes', permission: 'routes.manage' },
+  { label: 'Smart Bins', icon: 'bin', to: '/admin/smart-bins', permission: 'smart-bins.manage' },
   { label: 'Collectors', icon: 'user', to: '/admin/collectors', permission: 'pickups.manage' },
   { label: 'Vehicles', icon: 'truck', to: '/admin/vehicles', permission: 'vehicles.view' },
   { label: 'Vehicle Costs', icon: 'table', to: '/admin/vehicles/cost-report', permission: 'vehicles.reports' },
@@ -83,13 +85,14 @@ export default function Sidebar({ open, onClose, active, onNavigate }) {
           {items.map(({ label, icon, target, to, liveBadge }, i) => {
             const badge = liveBadge && unread > 0 ? (unread > 99 ? '99+' : unread) : null
             const isActive = active === label
-            const className = `dash-rise group flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-sm transition ${
+            // Every item is one line, so all items are the same height (long labels fit; anything longer ends in …).
+            const className = `dash-rise group flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
               isActive ? 'bg-[#3E7A4A] font-semibold shadow-inner' : 'text-white/90 hover:bg-white/10'
             }`
             const content = (
               <>
                 <DIcon name={icon} className="h-5 w-5 shrink-0 transition-transform group-hover:scale-110" />
-                <span className="flex-1">{label}</span>
+                <span className="min-w-0 flex-1 truncate whitespace-nowrap" title={label}>{label}</span>
                 {badge && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#E9A23B] px-1.5 text-[11px] font-bold">{badge}</span>}
               </>
             )

@@ -17,6 +17,7 @@ import DashboardShell, { panel } from '../components/dashboard/DashboardShell'
 import { formatDate } from '../components/reports/reportKit'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
+import { useLiveVersion } from '../live'
 
 const RECURRENCE = [
   ['daily', 'Every day'],
@@ -208,6 +209,8 @@ export default function RecurringPickups() {
   const [cancelling, setCancelling] = useState(null)
   const [error, setError] = useState('')
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['pickups'])
   const load = useCallback(() => {
     listRecurringPickups()
       .then(setSchedules)
@@ -220,7 +223,7 @@ export default function RecurringPickups() {
     listAddresses().then(({ data }) => setAddresses(data)).catch(() => {})
     listWasteCategories({ per_page: 50 }).then(({ data }) => setCategories(data)).catch(() => {})
     listPickupSlots().then(setSlots).catch(() => {})
-  }, [load])
+  }, [load, liveV])
 
   const act = async (fn, message) => {
     try {

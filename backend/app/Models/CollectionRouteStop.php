@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\RouteStopStatus;
 use App\Enums\RouteStopType;
 use App\Models\Concerns\RecordsAudit;
+use App\Services\Routing\RouteBroadcaster;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -28,6 +29,13 @@ class CollectionRouteStop extends Model
         'stop_type' => 'pickup',
         'status' => 'pending',
     ];
+
+    protected static function booted(): void
+    {
+        // Live updates: a stop arrived, done, skipped, moved or removed.
+        static::saved(fn (CollectionRouteStop $s) => app(RouteBroadcaster::class)->touched($s->collection_route_id, 'stops'));
+        static::deleted(fn (CollectionRouteStop $s) => app(RouteBroadcaster::class)->touched($s->collection_route_id, 'stops'));
+    }
 
     protected function casts(): array
     {

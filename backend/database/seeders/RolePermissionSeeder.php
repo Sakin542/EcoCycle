@@ -40,6 +40,8 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::VehiclesManage,
             PermissionSlug::VehiclesReports,
             PermissionSlug::RoutesManage,
+            PermissionSlug::SmartBinsManage,
+            PermissionSlug::SmartBinsUpdateLevel,
             PermissionSlug::ProfileManage,
         ],
         'recycling_center_manager' => [
@@ -59,6 +61,7 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::RoutesViewAssigned,
             PermissionSlug::WasteReportsHandle,
             PermissionSlug::VehiclesLogUsage,
+            PermissionSlug::SmartBinsUpdateLevel,
         ],
         'resident' => [
             PermissionSlug::ProfileManage,

@@ -11,6 +11,7 @@ import { formatDate, PRIORITIES, PriorityBadge, REPORT_TYPES, STATUSES, StatusBa
 import { hasPermission } from '../components/waste/catalogue'
 import { Pager } from './WasteCategories'
 import { Thumb } from './WasteReports'
+import { useLiveVersion } from '../live'
 
 const CARDS = [
   ['total', 'All reports', ''],
@@ -46,6 +47,8 @@ export default function AdminWasteReports() {
 
   useEffect(() => setPage(1), [term, filters, tab])
 
+  // Live: other people's changes show up without a reload.
+  const liveV = useLiveVersion(['waste-reports'], { staff: true })
   const loadSummary = useCallback(() => {
     adminReportSummary()
       .then(setSummary)
@@ -72,11 +75,11 @@ export default function AdminWasteReports() {
     adminReportAssignees()
       .then(setAssignees)
       .catch(() => {})
-  }, [canManage, loadSummary])
+  }, [canManage, loadSummary, liveV])
 
   useEffect(() => {
     if (!isDemoMode && canManage) load()
-  }, [load, canManage])
+  }, [load, canManage, liveV])
 
   const changed = () => {
     load()
