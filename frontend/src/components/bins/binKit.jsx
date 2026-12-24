@@ -234,9 +234,13 @@ export function FillHistoryChart({ readings, limits = { almost_full: 80, full: 9
 const binIcon = (bin, selected) => {
   const c = CONDITIONS[bin.condition] ?? CONDITIONS.normal
   const muted = bin.status === 'inactive' || bin.status === 'maintenance' || bin.archived
+  // STEP 15 shapes, not colour alone: square = a report or problem waits; dashed ring = no recent update.
+  const square = !muted && (bin.reported || bin.problem)
+  const stale = !muted && (bin.freshness === 'no_recent_update' || bin.freshness === 'never_updated')
+  const glyph = muted ? (bin.status === 'maintenance' ? '🔧' : '–') : square ? '!' : c.icon
   return L.divIcon({
     className: 'eco-pin',
-    html: `<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:9999px;font:700 14px/1 system-ui;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);background:${muted ? '#8C8C8C' : c.fill}${selected ? ';outline:3px solid rgba(34,160,69,.55)' : ''}">${muted ? (bin.status === 'maintenance' ? '🔧' : '–') : c.icon}</span>`,
+    html: `<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:${square ? '7px' : '9999px'};font:700 14px/1 system-ui;color:#fff;border:2px ${stale ? 'dashed #1f2937' : 'solid #fff'};box-shadow:0 1px 4px rgba(0,0,0,.35);background:${muted ? '#8C8C8C' : c.fill}${selected ? ';outline:3px solid rgba(34,160,69,.55)' : ''}">${glyph}</span>`,
     iconSize: [30, 30],
     iconAnchor: [15, 15],
   })
@@ -269,7 +273,10 @@ export function BinsMap({ bins, selectedId, onSelect, focus, className = 'h-full
         {bins.map((b) => (
           <Marker key={b.id} position={[b.latitude, b.longitude]} icon={binIcon(b, b.id === selectedId)} eventHandlers={onSelect ? { click: () => onSelect(b.id) } : undefined} title={`${b.bin_code} · ${CONDITIONS[b.condition]?.label ?? ''}`}>
             <Tooltip direction="top" offset={[0, -14]}>
-              {b.bin_code} · {b.fill_percentage == null ? 'no reading yet' : `${b.fill_percentage}%`} · {CONDITIONS[b.condition]?.label}
+              {b.bin_code} · {b.fill_percentage === undefined ? '' : b.fill_percentage == null ? 'no reading yet · ' : `${b.fill_percentage}% · `}
+              {CONDITIONS[b.condition]?.label}
+              {b.freshness === 'no_recent_update' ? ' · no recent update' : b.freshness === 'never_updated' ? ' · never updated' : ''}
+              {b.reported ? ' · reported, not confirmed' : ''}
             </Tooltip>
           </Marker>
         ))}

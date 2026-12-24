@@ -13,7 +13,7 @@ People enter every value. There are no sensors, devices, battery levels or tempe
 | `smart-bins.manage` (new) | Admin, Super Admin | `/admin/smart-bins`: register, edit, status, archive / restore, levels, history and CSV, overflow events, maintenance, problem reports |
 | `smart-bins.update-level` (new) | Admin, Super Admin, Collection Agent | `/collector/smart-bins`: view bins in use, record a level, mark emptied, report a problem. Nothing else |
 
-Residents have no access in this step (STEP 15 adds it). The backend enforces all of this:
+Residents had no access in this step; STEP 15 adds public bins and "bin is full" reports for them (see [bin-monitoring.md](bin-monitoring.md)). The backend enforces all of this:
 archived and inactive bins answer 404 to collectors, and collectors never see serial numbers,
 notes, photos or costs.
 
@@ -203,6 +203,6 @@ reports, filters, export, the public map's location, live updates and channel ac
 
 ## Later
 
-- Resident reports, fill estimates and inspections: STEP 15.
+- Resident reports, fill estimates, "no recent update", inspections and the monitoring dashboard: done in STEP 15, see [bin-monitoring.md](bin-monitoring.md). STEP 15 also re-encodes every bin photo, which removes its location data.
 - Alerts and automatic collection (listeners for `BinOverflowDetected` and `BinProblemReported`): STEP 16.
 - QR codes on bins: STEP 22.

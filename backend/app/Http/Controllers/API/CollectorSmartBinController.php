@@ -74,9 +74,9 @@ class CollectorSmartBinController extends Controller
     {
         Gate::authorize('updateLevel', $smartBin);
         $v = $request->validated();
-        $result = $this->readings->record($smartBin, $request->user(), (int) $v['fill_percentage'], isset($v['recorded_at']) ? Carbon::parse($v['recorded_at']) : null, $v['note'] ?? null);
+        $result = $this->readings->record($smartBin, $request->user(), (int) $v['fill_percentage'], isset($v['recorded_at']) ? Carbon::parse($v['recorded_at']) : null, $v['note'] ?? null, clientKey: $v['client_key'] ?? null);
 
-        return $this->after($request, $result, 'Fill level saved');
+        return $this->after($request, $result, ($result['duplicate'] ?? false) ? 'Already saved' : 'Fill level saved');
     }
 
     public function emptied(Request $request, SmartBin $smartBin): JsonResponse
@@ -98,12 +98,13 @@ class CollectorSmartBinController extends Controller
 
     private function after(Request $request, array $result, string $message): JsonResponse
     {
-        $bin = $result['bin']->refresh()->load(['category', 'openOverflow']);
+        $bin = $result['bin']->refresh()->load(['category', 'openOverflow', 'fillEstimate', 'openProblems']);
 
         return ApiResponse::success([
             'bin' => (new SmartBinResource($bin))->forCollector()->resolve($request),
             'reading' => (new SmartBinReadingResource($result['reading']->load('recorder')))->resolve($request),
             'applied' => $result['applied'],
-        ], $result['applied'] ? $message : 'Saved in the history only: a newer level was already recorded');
+            'duplicate' => $result['duplicate'] ?? false,
+        ], $result['applied'] || ($result['duplicate'] ?? false) ? $message : 'Saved in the history only: a newer level was already recorded');
     }
 }

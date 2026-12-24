@@ -119,9 +119,11 @@ then fetch again through the API, so every permission and privacy rule still app
 | `live.cleanups` | `cleanups.manage` | `record.changed` | Cleanup assignments |
 | `live.collectors` | `pickups.manage` | `record.changed` | Collectors |
 | `collection-routes` | `routes.manage` | `route.changed` (progress, stops, live position) | Routes list and route page |
-| `smart-bins` | `smart-bins.manage` or `smart-bins.update-level` | `smart-bin.changed` (small snapshot) | Smart bins (admin and collector) |
+| `smart-bins` | `smart-bins.manage` or `smart-bins.update-level` | `smart-bin.changed` (small snapshot) | Smart bins (admin and collector), bin monitoring dashboard, quick update, report checks, inspections (STEP 15) |
+| `live.bin-reports` | `smart-bins.manage` | `record.changed` | Resident bin reports (STEP 15) |
+| `live.public-bins` | `smart-bins.report` | `record.changed` (no level) | Residents' bin map (STEP 15) |
 | `vehicles` | `vehicles.view` | `vehicle.changed` | Vehicles |
-| `users.{id}` | that user | `record.changed` for their own pickups, reports and assigned cleanups; `route.changed` for a collector's own route; `pickup.tracking` for a resident's tracking card | Residents' and collectors' own pages |
+| `users.{id}` | that user | `record.changed` for their own pickups, reports, bin reports (STEP 15) and assigned cleanups; `route.changed` for a collector's own route; `pickup.tracking` for a resident's tracking card | Residents' and collectors' own pages |
 
 `App\Services\LiveRecords` (pickups, reports, cleanups, collectors), `RouteBroadcaster` and
 `SmartBinBroadcaster` collect the changes of one request and push once per record after the

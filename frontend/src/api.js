@@ -62,7 +62,9 @@ async function request(method, path, body, { withMeta = false } = {}) {
     if (res.status === 401 && accessToken) onUnauthorized()
     // Validation errors arrive as { message, errors: { field: [msg] } }
     const err = new Error(
-      res.status === 429 ? 'Too many attempts. Please wait a minute and try again.' : payload.message || 'Something went wrong. Please try again.'
+      res.status === 429 && (!payload.message || /too many attempts/i.test(payload.message))
+        ? 'Too many attempts. Please wait a minute and try again.'
+        : payload.message || 'Something went wrong. Please try again.'
     )
     err.status = res.status
     // 409 "please confirm" answers (STEP 12): show the details, then resend with confirm = true.
@@ -591,6 +593,44 @@ export const markBinEmptied = (id, note) => request('POST', `/collector/smart-bi
 /** `fields`: { type, description }, `photo`: optional File. Resolves with `created` false when it was already reported. */
 export const reportBinProblem = (id, fields, photo) => withFiles('POST', `/collector/smart-bins/${id}/problem-reports`, fields, { photo })
 export const staffReportBinProblem = (id, fields, photo) => withFiles('POST', `/admin/smart-bins/${id}/problem-reports`, fields, { photo })
+
+// --- Bin monitoring (STEP 15) --------------------------------------------------
+// People and past readings only. Estimates are never readings.
+
+/** A key per update, so a retry after a network failure never saves the level twice. */
+export const newUpdateKey = () => (crypto.randomUUID ? crypto.randomUUID() : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`)
+/** Inspection checklist { body: 'ok' } → form fields checklist[body]=ok (multipart). */
+const flatChecklist = (checklist = {}) => Object.fromEntries(Object.entries(checklist).map(([k, v]) => [`checklist[${k}]`, v]))
+
+// Residents (needs smart-bins.report): public bins and their own reports.
+export const publicBins = (params) => request('GET', `/bins${query(params)}`)
+export const publicBin = (id) => request('GET', `/bins/${id}`)
+export const reportBin = (id, fields, photo) => withFiles('POST', `/bins/${id}/reports`, fields, { photo })
+export const myBinReports = (params) => request('GET', `/bin-reports${query(params)}`, undefined, { withMeta: true })
+export const myBinReport = (id) => request('GET', `/bin-reports/${id}`)
+
+// Collectors (needs smart-bins.update-level).
+export const quickUpdateBins = (params) => request('GET', `/collector/smart-bins/quick${query(params)}`)
+export const collectorBinReports = (params) => request('GET', `/collector/bin-reports${query(params)}`)
+export const collectorReviewBinReport = (id, action, fields) => request('POST', `/collector/bin-reports/${id}/${action}`, fields)
+export const collectorBinInspections = () => request('GET', '/collector/bin-inspections')
+export const collectorCompleteInspection = (id, { checklist, ...fields }, photo) =>
+  photo ? withFiles('POST', `/collector/bin-inspections/${id}/complete`, { ...fields, ...flatChecklist(checklist) }, { photo }) : request('POST', `/collector/bin-inspections/${id}/complete`, { ...fields, checklist })
+export const collectorSkipInspection = (id, reason) => request('POST', `/collector/bin-inspections/${id}/skip`, { reason })
+
+// Staff (needs smart-bins.manage).
+export const binMonitoring = (params) => request('GET', `/admin/bin-monitoring${query(params)}`)
+export const adminBinReports = (params) => request('GET', `/admin/bin-reports${query(params)}`, undefined, { withMeta: true })
+export const adminBinReport = (id) => request('GET', `/admin/bin-reports/${id}`)
+export const adminReviewBinReport = (id, action, fields) => request('POST', `/admin/bin-reports/${id}/${action}`, fields)
+export const adminBinEstimates = (params) => request('GET', `/admin/bin-estimates${query(params)}`, undefined, { withMeta: true })
+export const adminEstimateAccuracy = (params) => request('GET', `/admin/bin-estimates/accuracy${query(params)}`, undefined, { withMeta: true })
+export const adminInspectionSchedules = (params) => request('GET', `/admin/bin-inspection-schedules${query(params)}`, undefined, { withMeta: true })
+export const adminSetInspectionSchedules = (fields) => request('POST', '/admin/bin-inspection-schedules', fields)
+export const adminUpdateInspectionSchedule = (id, fields) => request('PATCH', `/admin/bin-inspection-schedules/${id}`, fields)
+export const adminBinInspections = (params) => request('GET', `/admin/bin-inspections${query(params)}`, undefined, { withMeta: true })
+export const adminSkipInspection = (id, reason) => request('POST', `/admin/bin-inspections/${id}/skip`, { reason })
+export const adminScheduleInspectionCleaning = (id, fields) => request('POST', `/admin/bin-inspections/${id}/cleaning`, fields)
 
 function withFilesMeta(method, path, fields, files = {}) {
   const attached = Object.entries(files).filter(([, f]) => f)

@@ -8,6 +8,8 @@ use App\Services\ImageSimilarity\NullImageSimilarity;
 use App\Services\LiveRecords;
 use App\Services\Routing\RouteBroadcaster;
 use App\Services\Routing\StraightLineDistanceCalculator;
+use App\Services\SmartBins\Estimation\BinFillEstimator;
+use App\Services\SmartBins\Estimation\FillLevelEstimator;
 use App\Services\SmartBins\SmartBinBroadcaster;
 use App\Services\VehicleBroadcaster;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -34,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ImageSimilarity::class, NullImageSimilarity::class);
         // Route distances and times (STEP 13): a straight-line estimate. Swap for a road-network calculator later (STEP 39).
         $this->app->bind(RouteDistanceCalculator::class, StraightLineDistanceCalculator::class);
+        // Bin fill estimates (STEP 15): the median fill rate. The machine-learning steps (34-38) can bind their own model.
+        $this->app->bind(FillLevelEstimator::class, BinFillEstimator::class);
     }
 
     public function boot(): void
@@ -103,6 +107,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('smart-bin-updates', fn (Request $request) => [
             Limit::perMinute((int) config('ecocycle.smart_bins.update_rate_per_minute'))->by('sbu-min|'.($request->user()?->id ?: $request->ip())),
             Limit::perHour(600)->by('sbu-hour|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        // STEP 15: residents' bin reports (the daily limit is checked in BinReportService).
+        RateLimiter::for('bin-reports', fn (Request $request) => [
+            Limit::perMinute(5)->by('sbr-min|'.($request->user()?->id ?: $request->ip())),
         ]);
         RateLimiter::for('smart-bin-uploads', fn (Request $request) => [
             Limit::perMinute((int) config('ecocycle.smart_bins.upload_rate_per_minute'))->by('sbp-min|'.($request->user()?->id ?: $request->ip())),

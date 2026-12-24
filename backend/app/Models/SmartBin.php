@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\BinCondition;
+use App\Enums\BinFreshness;
 use App\Enums\BinType;
+use App\Enums\InspectionStatus;
 use App\Enums\SmartBinStatus;
 use App\Models\Concerns\RecordsAudit;
 use App\Services\SmartBins\SmartBinBroadcaster;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * A street, community or household bin (STEP 14). People enter its fill level; the latest
@@ -48,6 +51,7 @@ class SmartBin extends Model
         'serial_number',
         'installed_at',
         'notes',
+        'update_limit_hours',
     ];
 
     protected $attributes = [
@@ -67,6 +71,7 @@ class SmartBin extends Model
             'last_reading_at' => 'datetime',
             'last_emptied_at' => 'datetime',
             'installed_at' => 'date',
+            'update_limit_hours' => 'integer',
         ];
     }
 
@@ -112,6 +117,104 @@ class SmartBin extends Model
     public function problemReports(): HasMany
     {
         return $this->hasMany(SmartBinProblemReport::class);
+    }
+
+    /** STEP 15: the latest fill estimate (never a reading). */
+    public function fillEstimate(): HasOne
+    {
+        return $this->hasOne(SmartBinFillEstimate::class);
+    }
+
+    public function inspectionSchedule(): HasOne
+    {
+        return $this->hasOne(SmartBinInspectionSchedule::class);
+    }
+
+    public function inspections(): HasMany
+    {
+        return $this->hasMany(SmartBinInspection::class);
+    }
+
+    public function dueInspections(): HasMany
+    {
+        return $this->hasMany(SmartBinInspection::class)->where('status', InspectionStatus::Due->value);
+    }
+
+    /** Problem reports still open or in progress. */
+    public function openProblems(): HasMany
+    {
+        return $this->hasMany(SmartBinProblemReport::class)->whereIn('status', ['open', 'in_progress']);
+    }
+
+    /** In use: active or full (not in maintenance, not inactive, not archived). */
+    public function inService(): bool
+    {
+        return ! $this->trashed() && $this->status?->inService() === true;
+    }
+
+    /** Hours without a real reading before the bin counts as "no recent update". */
+    public function updateLimitHours(): int
+    {
+        return $this->update_limit_hours ?: (int) config('ecocycle.bin_monitoring.stale_after_hours');
+    }
+
+    /**
+     * STEP 15: up to date, no recent update or never updated, from last_reading_at only. NULL for
+     * bins that are not tracked (maintenance, inactive, archived). A new bin gets one full limit
+     * after it was installed (or added, whichever is later) before it counts as never updated.
+     */
+    public function freshness(?\DateTimeInterface $now = null): ?BinFreshness
+    {
+        if (! $this->inService()) {
+            return null;
+        }
+        $now = $now ? Carbon::instance($now) : now();
+        $limit = $this->updateLimitHours();
+        if ($this->last_reading_at === null) {
+            return $this->trackedSince()->copy()->addHours($limit)->lte($now) ? BinFreshness::NeverUpdated : BinFreshness::UpToDate;
+        }
+
+        return $this->last_reading_at->copy()->addHours($limit)->lt($now) ? BinFreshness::NoRecentUpdate : BinFreshness::UpToDate;
+    }
+
+    /** The later of when it was installed and when it was added to EcoCycle. */
+    public function trackedSince(): Carbon
+    {
+        $created = $this->created_at ?? now();
+        $installed = $this->installed_at?->copy()->startOfDay();
+
+        return $installed && $installed->gt($created) ? $installed : $created;
+    }
+
+    /**
+     * Bins residents may see: in use and not household bins (those are private).
+     *
+     * @param  Builder<SmartBin>  $query
+     */
+    public function scopePublicBins(Builder $query): void
+    {
+        $query->whereIn('status', [SmartBinStatus::Active->value, SmartBinStatus::Full->value])
+            ->where('bin_type', '!=', BinType::Household->value);
+    }
+
+    /**
+     * STEP 15: the same rule as freshness(), in SQL (for counts and filters).
+     *
+     * @param  Builder<SmartBin>  $query
+     */
+    public function scopeFreshness(Builder $query, BinFreshness $state, ?\DateTimeInterface $now = null): void
+    {
+        $now = ($now ? Carbon::instance($now) : now())->format('Y-m-d H:i:s');
+        $default = (int) config('ecocycle.bin_monitoring.stale_after_hours');
+        $limit = "DATE_SUB(?, INTERVAL COALESCE(update_limit_hours, {$default}) HOUR)";
+        $since = 'GREATEST(created_at, COALESCE(installed_at, created_at))';
+        $query->whereIn('status', [SmartBinStatus::Active->value, SmartBinStatus::Full->value]);
+        match ($state) {
+            BinFreshness::NeverUpdated => $query->whereNull('last_reading_at')->whereRaw("{$since} <= {$limit}", [$now]),
+            BinFreshness::NoRecentUpdate => $query->whereNotNull('last_reading_at')->whereRaw("last_reading_at < {$limit}", [$now]),
+            BinFreshness::UpToDate => $query->where(fn ($q) => $q->where(fn ($r) => $r->whereNull('last_reading_at')->whereRaw("{$since} > {$limit}", [$now]))
+                ->orWhere(fn ($r) => $r->whereNotNull('last_reading_at')->whereRaw("last_reading_at >= {$limit}", [$now]))),
+        };
     }
 
     /** How full it is, from the level and any open overflow event. */

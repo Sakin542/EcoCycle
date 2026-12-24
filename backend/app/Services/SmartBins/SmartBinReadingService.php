@@ -2,6 +2,8 @@
 
 namespace App\Services\SmartBins;
 
+use App\Enums\BinProblemStatus;
+use App\Enums\BinProblemType;
 use App\Enums\BinReadingSource;
 use App\Enums\OverflowCause;
 use App\Enums\SmartBinStatus;
@@ -10,8 +12,11 @@ use App\Events\SmartBinUpdated;
 use App\Exceptions\ApiException;
 use App\Models\SmartBin;
 use App\Models\SmartBinOverflowEvent;
+use App\Models\SmartBinProblemReport;
 use App\Models\SmartBinReading;
 use App\Models\User;
+use App\Services\SmartBins\Estimation\FillEstimateService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -29,13 +34,36 @@ use Illuminate\Validation\ValidationException;
  *   reported closes only when the bin is emptied or staff resolve it.
  * - BinOverflowDetected fires once per overflow, after the transaction is saved.
  * - The bin is saved quietly: routine readings stay out of the audit log.
+ *
+ * STEP 15:
+ * - A client key (sent by the app with each update) makes a retry safe: the same key returns
+ *   the reading already saved (`duplicate: true`) instead of saving a second one.
+ * - The fill estimate is recalculated in the same transaction (an estimate is never a reading).
+ * - Emptying a bin closes its open "full" and "overflowing" problem reports.
  */
 class SmartBinReadingService
 {
     /**
-     * @return array{reading: SmartBinReading, applied: bool, bin: SmartBin, overflow_opened: ?SmartBinOverflowEvent}
+     * @return array{reading: SmartBinReading, applied: bool, bin: SmartBin, overflow_opened: ?SmartBinOverflowEvent, duplicate: bool}
      */
-    public function record(SmartBin $bin, ?User $by, int $level, ?\DateTimeInterface $at = null, ?string $note = null, BinReadingSource $source = BinReadingSource::Manual): array
+    public function record(SmartBin $bin, ?User $by, int $level, ?\DateTimeInterface $at = null, ?string $note = null, BinReadingSource $source = BinReadingSource::Manual, ?string $clientKey = null): array
+    {
+        if ($clientKey !== null && ($done = $this->alreadySaved($bin, $by, $clientKey))) {
+            return $done;
+        }
+        try {
+            return $this->write($bin, $by, $level, $at, $note, $source, $clientKey);
+        } catch (UniqueConstraintViolationException $e) {
+            // The same retry arrived twice at the same moment: the first one won.
+            if ($clientKey !== null && ($done = $this->alreadySaved($bin, $by, $clientKey))) {
+                return $done;
+            }
+            throw $e;
+        }
+    }
+
+    /** @return array{reading: SmartBinReading, applied: bool, bin: SmartBin, overflow_opened: ?SmartBinOverflowEvent, duplicate: bool} */
+    private function write(SmartBin $bin, ?User $by, int $level, ?\DateTimeInterface $at, ?string $note, BinReadingSource $source, ?string $clientKey): array
     {
         if ($level < 0 || $level > 100) {
             throw ValidationException::withMessages(['fill_percentage' => 'The fill level must be between 0 and 100.']);
@@ -45,7 +73,7 @@ class SmartBinReadingService
             throw ValidationException::withMessages(['recorded_at' => 'A reading cannot be in the future.']);
         }
 
-        $result = DB::transaction(function () use ($bin, $by, $level, $at, $note, $source) {
+        $result = DB::transaction(function () use ($bin, $by, $level, $at, $note, $source, $clientKey) {
             $bin = SmartBin::withTrashed()->lockForUpdate()->findOrFail($bin->id);
             if ($bin->trashed()) {
                 throw new ApiException('This bin is archived. Restore it before recording levels.', 409);
@@ -55,7 +83,7 @@ class SmartBinReadingService
             }
 
             $reading = new SmartBinReading(['fill_percentage' => $level, 'recorded_at' => $at->copy()->setTimezone(config('app.timezone')), 'note' => $note ?: null]);
-            $reading->forceFill(['smart_bin_id' => $bin->id, 'recorded_by' => $by?->id, 'source' => $source])->save();
+            $reading->forceFill(['smart_bin_id' => $bin->id, 'recorded_by' => $by?->id, 'source' => $source, 'client_key' => $clientKey])->save();
 
             // A late reading (older than the latest) goes into history only.
             $applied = $bin->last_reading_at === null || $at->gte($bin->last_reading_at);
@@ -71,10 +99,15 @@ class SmartBinReadingService
             $bin->saveQuietly();
 
             $opened = $applied || $source === BinReadingSource::Emptied ? $this->followLevel($bin, $by, $level, $source, $at) : null;
+            if ($source === BinReadingSource::Emptied) {
+                $this->closeFillReports($bin, $by);
+            }
+            // STEP 15: the estimate follows every reading (it never writes one).
+            app(FillEstimateService::class)->refreshBin($bin, $reading);
             // Inside the transaction, so level and overflow go out as one live update at commit.
             app(SmartBinBroadcaster::class)->touched($bin->id, 'level');
 
-            return ['reading' => $reading, 'applied' => $applied, 'bin' => $bin, 'overflow_opened' => $opened];
+            return ['reading' => $reading, 'applied' => $applied, 'bin' => $bin, 'overflow_opened' => $opened, 'duplicate' => false];
         });
 
         $this->announce($result['bin'], $result['overflow_opened']);
@@ -128,6 +161,43 @@ class SmartBinReadingService
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** The reading saved earlier with this key, or NULL. A key used for another bin or person is refused. */
+    private function alreadySaved(SmartBin $bin, ?User $by, string $key): ?array
+    {
+        $reading = SmartBinReading::query()->where('client_key', $key)->first();
+        if (! $reading) {
+            return null;
+        }
+        if ((int) $reading->smart_bin_id !== (int) $bin->id || (int) $reading->recorded_by !== (int) $by?->id) {
+            throw new ApiException('This update key was already used for another update. Send a new key.', 409);
+        }
+        $fresh = SmartBin::withTrashed()->findOrFail($bin->id);
+
+        return [
+            'reading' => $reading,
+            'applied' => $fresh->last_reading_at !== null && $fresh->last_reading_at->equalTo($reading->recorded_at),
+            'bin' => $fresh,
+            'overflow_opened' => null,
+            'duplicate' => true,
+        ];
+    }
+
+    /** STEP 15: emptying resolves the open "full" / "overflowing" reports of the bin. */
+    private function closeFillReports(SmartBin $bin, ?User $by): void
+    {
+        SmartBinProblemReport::query()->where('smart_bin_id', $bin->id)
+            ->whereIn('type', [BinProblemType::Full->value, BinProblemType::Overflowing->value])
+            ->whereIn('status', [BinProblemStatus::Open->value, BinProblemStatus::InProgress->value])
+            ->lockForUpdate()->get()
+            ->each(fn (SmartBinProblemReport $r) => $r->forceFill([
+                'status' => BinProblemStatus::Resolved,
+                'open_key' => null,
+                'resolved_by' => $by?->id,
+                'resolved_at' => now(),
+                'resolution_note' => trim(($r->resolution_note ? $r->resolution_note.' · ' : '').'Bin emptied.'),
+            ])->save());
+    }
 
     /** Opens, raises or closes the overflow event after an applied reading. Returns a newly opened event. */
     private function followLevel(SmartBin $bin, ?User $by, int $level, BinReadingSource $source, Carbon $at): ?SmartBinOverflowEvent

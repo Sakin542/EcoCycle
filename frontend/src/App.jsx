@@ -59,6 +59,10 @@ const CollectorRouteDetail = lazy(() => import('./pages/CollectorRouteDetail'))
 const AdminSmartBins = lazy(() => import('./pages/AdminSmartBins'))
 const AdminSmartBinDetail = lazy(() => import('./pages/AdminSmartBinDetail'))
 const CollectorSmartBins = lazy(() => import('./pages/CollectorSmartBins'))
+const ResidentBins = lazy(() => import('./pages/ResidentBins'))
+const ResidentBinReports = lazy(() => import('./pages/ResidentBinReports'))
+const CollectorBinInspections = lazy(() => import('./pages/CollectorBinInspections'))
+const AdminBinMonitoring = lazy(() => import('./pages/AdminBinMonitoring'))
 
 /** Shown for the moment a page's code is loading. */
 function PageLoading() {
@@ -210,6 +214,11 @@ function Shell() {
           ['/admin/smart-bins', AdminSmartBins],
           ['/admin/smart-bins/:id', AdminSmartBinDetail],
           ['/collector/smart-bins', CollectorSmartBins],
+          // STEP 15: bin monitoring
+          ['/dashboard/bins', ResidentBins],
+          ['/dashboard/bin-reports', ResidentBinReports],
+          ['/collector/bin-inspections', CollectorBinInspections],
+          ['/admin/bin-monitoring', AdminBinMonitoring],
         ].map(([path, Page]) => (
           <Route
             key={path}

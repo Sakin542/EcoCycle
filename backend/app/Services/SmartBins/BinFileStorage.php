@@ -2,28 +2,27 @@
 
 namespace App\Services\SmartBins;
 
+use App\Support\CleanImage;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Bin and problem photos (STEP 14) on the PRIVATE disk, opened through short-lived signed
- * links. The type is read from the file's bytes, and the name is a random UUID.
+ * links. The type is read from the file's bytes, and the name is a random UUID. STEP 15: every
+ * photo is re-encoded, which removes its location data and anything hidden in the file.
  */
 class BinFileStorage
 {
-    private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-
     public function store(UploadedFile $file, string $folder, string $field = 'photo'): string
     {
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath()) ?: '';
-        if (! isset(self::TYPES[$mime]) || @imagecreatefromstring((string) file_get_contents($file->getRealPath())) === false) {
-            throw ValidationException::withMessages([$field => 'The photo must be a JPG, PNG or WebP image.']);
-        }
+        // STEP 15: decoded and re-encoded, so location data (EXIF GPS) never reaches the disk.
+        [$bytes, $extension] = CleanImage::from($file, $field, (int) config('ecocycle.smart_bins.max_photo_kb'));
+        $path = trim($folder, '/').'/'.Str::uuid().'.'.$extension;
+        Storage::disk('local')->put($path, $bytes);
 
-        return $file->storeAs($folder, Str::uuid().'.'.self::TYPES[$mime], 'local');
+        return $path;
     }
 
     public function link(?string $path): ?string
