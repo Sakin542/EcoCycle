@@ -30,6 +30,7 @@ export const navItems = [
   { label: 'Price Suggestions', icon: 'chart', to: '/manage/price-suggestions', permission: 'material-prices.suggest' },
   { label: 'Waste Bank', icon: 'wallet', to: '/dashboard/waste-bank', permission: 'waste-bank.view-own' },
   { label: 'Material Prices', icon: 'chart', to: '/dashboard/material-prices' },
+  { label: 'Marketplace', icon: 'bag', to: '/dashboard/marketplace', permission: 'marketplace.use' },
   { label: 'Rewards', icon: 'trophy', to: '/dashboard/rewards' },
   { label: 'Impact', icon: 'leaf', to: '/dashboard/impact' },
   { label: 'History', icon: 'clock', to: '/dashboard/history' },
@@ -62,6 +63,8 @@ export const navItems = [
   { label: 'Recycling Admin', icon: 'table', to: '/admin/recycling', permission: 'recycling-centers.manage' },
   { label: 'Material Prices Admin', icon: 'chart', to: '/admin/material-prices', permission: 'material-prices.manage' },
   { label: 'Waste Bank Admin', icon: 'wallet', to: '/admin/waste-bank', permission: 'waste-bank.manage' },
+  { label: 'Verifications', icon: 'star', to: '/admin/marketplace', permission: 'organizations.verify' },
+  { label: 'Moderation', icon: 'search', to: '/admin/moderation', permission: 'marketplace.moderate' },
 ]
 
 // The website's own logo, on a cream card so its dark leaf stays visible against the green sidebar.

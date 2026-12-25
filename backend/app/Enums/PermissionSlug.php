@@ -35,9 +35,13 @@ enum PermissionSlug: string
     case SmartBinsManage = 'smart-bins.manage';
     case WasteBankManage = 'waste-bank.manage';
     case MaterialPricesManage = 'material-prices.manage';
+    case MarketplaceModerate = 'marketplace.moderate';
+    case OrganizationsVerify = 'organizations.verify';
 
     // Every signed-in role
     case ProfileManage = 'profile.manage';
+    case MarketplaceUse = 'marketplace.use';
+    case ReuseUse = 'reuse.use';
 
     // Resident
     case PickupsCreate = 'pickups.create';
@@ -94,7 +98,11 @@ enum PermissionSlug: string
             self::SmartBinsManage => 'Register and manage smart bins, maintenance and problem reports',
             self::WasteBankManage => 'Manage waste bank accounts, deposits, redemptions and adjustments',
             self::MaterialPricesManage => 'Set and approve material prices',
+            self::MarketplaceModerate => 'Moderate the marketplace and reuse board: reports, disputes, word lists',
+            self::OrganizationsVerify => 'Check and approve recycler and NGO verifications',
             self::ProfileManage => 'Manage own profile',
+            self::MarketplaceUse => 'Sell materials, make offers and chat on the recycling marketplace',
+            self::ReuseUse => 'Give and request free items on the reuse board',
             self::PickupsCreate => 'Create pickup requests',
             self::CollectionsViewOwn => 'Track own collections',
             self::RewardsViewOwn => 'View own rewards',

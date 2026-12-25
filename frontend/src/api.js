@@ -887,3 +887,56 @@ export const adminRedemptionReceiver = (id) => request('GET', `/admin/waste-bank
 export const adminApproveRedemption = (id) => request('POST', `/admin/waste-bank/redemptions/${id}/approve`)
 export const adminRejectRedemption = (id, reason) => request('POST', `/admin/waste-bank/redemptions/${id}/reject`, { reason })
 export const adminPayRedemption = (id, referenceNumber) => request('POST', `/admin/waste-bank/redemptions/${id}/pay`, { reference_number: referenceNumber })
+
+// --- Marketplace and reuse board (STEP 20) ------------------------------------------
+// Kg and money are decimal strings. Lists never carry an exact place, phone or email.
+
+function marketplaceForm(fields, files = {}) {
+  const form = new FormData()
+  Object.entries(fields).forEach(([k, v]) => {
+    if (v === undefined) return
+    if (Array.isArray(v)) v.forEach((x) => form.append(`${k}[]`, x))
+    else if (typeof v === 'boolean') form.append(k, v ? '1' : '0')
+    else form.append(k, v === null ? '' : v)
+  })
+  Object.entries(files).forEach(([k, list]) => (list || []).forEach((f) => form.append(`${k}[]`, f)))
+  return form
+}
+
+export const marketplaceMe = () => request('GET', '/marketplace/me')
+export const marketplaceMaterials = () => request('GET', '/marketplace/materials')
+export const marketplaceReferencePrice = (params) => request('GET', `/marketplace/reference-price${query(params)}`)
+export const marketplaceListings = (params) => request('GET', `/marketplace/listings${query(params)}`, undefined, { withMeta: true })
+export const marketplaceListing = (id) => request('GET', `/marketplace/listings/${id}`)
+export const myMarketplaceListings = (params) => request('GET', `/marketplace/my-listings${query(params)}`, undefined, { withMeta: true })
+export const createMarketplaceListing = (fields, photos = []) => request('POST', '/marketplace/listings', marketplaceForm(fields, { photos }))
+export const updateMarketplaceListing = (id, fields) => request('PUT', `/marketplace/listings/${id}`, fields)
+export const addMarketplacePhoto = (id, photo) => withFiles('POST', `/marketplace/listings/${id}/photos`, {}, { photo })
+export const deleteMarketplacePhoto = (id, photoId) => request('DELETE', `/marketplace/listings/${id}/photos/${photoId}`)
+export const marketplaceListingAction = (id, action) => request('POST', `/marketplace/listings/${id}/${action}`)
+export const marketplaceOrganization = (id) => request('GET', `/marketplace/organizations/${id}`)
+export const blockUser = (id) => request('POST', `/marketplace/blocks/${id}`)
+export const unblockUser = (id) => request('DELETE', `/marketplace/blocks/${id}`)
+export const reportContent = (type, id, reason, detail) => request('POST', '/marketplace/reports', { type, id, reason, detail: detail || null })
+export const appealModeration = (actionId, text) => request('POST', `/marketplace/actions/${actionId}/appeal`, { text })
+export const myOrganizations = () => request('GET', '/organizations/verification')
+export const applyVerification = (fields, documents = []) => request('POST', '/organizations/verification', marketplaceForm(fields, { documents }))
+export const updateOrganization = (id, fields, documents = []) => request('POST', `/organizations/${id}`, marketplaceForm(fields, { documents }))
+
+// Admins: verification and moderation.
+export const adminVerifications = (params) => request('GET', `/admin/marketplace/verifications${query(params)}`, undefined, { withMeta: true })
+export const adminVerification = (id) => request('GET', `/admin/marketplace/verifications/${id}`)
+export const adminApproveVerification = (id, expiresOn) => request('POST', `/admin/marketplace/verifications/${id}/approve`, expiresOn ? { expires_on: expiresOn } : {})
+export const adminRejectVerification = (id, reason) => request('POST', `/admin/marketplace/verifications/${id}/reject`, { reason })
+export const adminRevokeVerification = (id, reason) => request('POST', `/admin/marketplace/verifications/${id}/revoke`, { reason })
+export const adminModerationQueue = (params) => request('GET', `/admin/moderation/queue${query(params)}`)
+export const adminModerationItem = (type, id) => request('GET', `/admin/moderation/items/${type}/${id}`)
+export const adminModerationDecide = (type, id, fields) => request('POST', `/admin/moderation/items/${type}/${id}/decide`, fields)
+export const adminReviewFlag = (id, confirm, note) => request('POST', `/admin/moderation/flags/${id}/review`, { confirm, note: note || null })
+export const adminAppeals = (params) => request('GET', `/admin/moderation/appeals${query(params)}`)
+export const adminDecideAppeal = (id, overturn, note) => request('POST', `/admin/moderation/appeals/${id}/decide`, { overturn, note })
+export const adminModerationWords = (params) => request('GET', `/admin/moderation/words${query(params)}`)
+export const adminAddModerationWord = (fields) => request('POST', '/admin/moderation/words', fields)
+export const adminUpdateModerationWord = (id, fields) => request('PUT', `/admin/moderation/words/${id}`, fields)
+export const adminTestText = (fields) => request('POST', '/admin/moderation/text-check', fields)
+export const adminRuleResults = () => request('GET', '/admin/moderation/rules')

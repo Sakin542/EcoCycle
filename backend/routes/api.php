@@ -13,6 +13,8 @@ use App\Http\Controllers\API\Admin\CollectionSchedulingController;
 use App\Http\Controllers\API\Admin\CollectorController;
 use App\Http\Controllers\API\Admin\MaterialPriceController as AdminMaterialPriceController;
 use App\Http\Controllers\API\Admin\MissedPickupManagementController;
+use App\Http\Controllers\API\Admin\ModerationController as AdminModerationController;
+use App\Http\Controllers\API\Admin\OrganizationVerificationController as AdminVerificationController;
 use App\Http\Controllers\API\Admin\PickupTimeSlotController as AdminPickupTimeSlotController;
 use App\Http\Controllers\API\Admin\RecyclingCenterController as AdminRecyclingCenterController;
 use App\Http\Controllers\API\Admin\RecyclingController as AdminRecyclingController;
@@ -53,10 +55,12 @@ use App\Http\Controllers\API\HealthController;
 use App\Http\Controllers\API\ImpactController;
 use App\Http\Controllers\API\LocationController;
 use App\Http\Controllers\API\ManagerRecyclingCenterController;
+use App\Http\Controllers\API\MarketplaceController;
 use App\Http\Controllers\API\MaterialPriceController;
 use App\Http\Controllers\API\MissedPickupController;
 use App\Http\Controllers\API\MyWasteController;
 use App\Http\Controllers\API\NotificationController;
+use App\Http\Controllers\API\OrganizationVerificationController;
 use App\Http\Controllers\API\PasswordController;
 use App\Http\Controllers\API\PickupRequestController;
 use App\Http\Controllers\API\PickupTimeSlotController;
@@ -760,6 +764,55 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::post('/redemptions/{redemption}/pay', [AdminRedemptionController::class, 'pay'])->whereNumber('redemption')->middleware('throttle:waste-bank-redemptions')->name('redemptions.pay');
             Route::get('/check', [AdminWasteBankController::class, 'check'])->name('check');
             Route::post('/check', [AdminWasteBankController::class, 'runCheck'])->middleware('throttle:waste-bank-exports')->name('check.run');
+        });
+
+        // --- Marketplace and reuse board (STEP 20) --------------------------------------
+        // marketplace.use: browse, post, manage your own listings, report, appeal, block. Buying is
+        // checked in the services (a valid verification or a verified center), not by the permission.
+        Route::prefix('marketplace')->name('marketplace.')->middleware('permission:marketplace.use')->group(function () {
+            Route::get('/me', [MarketplaceController::class, 'me'])->name('me');
+            Route::get('/materials', [MarketplaceController::class, 'materials'])->name('materials');
+            Route::get('/reference-price', [MarketplaceController::class, 'referencePrice'])->name('reference-price');
+            Route::get('/listings', [MarketplaceController::class, 'index'])->name('listings.index');
+            Route::get('/my-listings', [MarketplaceController::class, 'mine'])->name('listings.mine');
+            Route::post('/listings', [MarketplaceController::class, 'store'])->middleware('throttle:marketplace-posts')->name('listings.store');
+            Route::get('/listings/{listing}', [MarketplaceController::class, 'show'])->whereNumber('listing')->name('listings.show');
+            Route::put('/listings/{listing}', [MarketplaceController::class, 'update'])->whereNumber('listing')->middleware('throttle:marketplace-posts')->name('listings.update');
+            Route::post('/listings/{listing}/photos', [MarketplaceController::class, 'addPhoto'])->whereNumber('listing')->middleware('throttle:recycling-photos')->name('listings.photos.store');
+            Route::delete('/listings/{listing}/photos/{photo}', [MarketplaceController::class, 'deletePhoto'])->whereNumber(['listing', 'photo'])->name('listings.photos.destroy');
+            Route::post('/listings/{listing}/{action}', [MarketplaceController::class, 'action'])->whereNumber('listing')->whereIn('action', ['publish', 'resume', 'pause', 'renew', 'remove'])->name('listings.action');
+            Route::get('/organizations/{organization}', [MarketplaceController::class, 'organization'])->whereNumber('organization')->name('organizations.show');
+            Route::post('/blocks/{user}', [MarketplaceController::class, 'block'])->whereNumber('user')->name('blocks.store');
+            Route::delete('/blocks/{user}', [MarketplaceController::class, 'unblock'])->whereNumber('user')->name('blocks.destroy');
+        });
+        // Reports and appeals: anyone using the marketplace or the reuse board.
+        Route::middleware('permission:marketplace.use|reuse.use')->group(function () {
+            Route::post('/marketplace/reports', [MarketplaceController::class, 'report'])->middleware('throttle:marketplace-reports')->name('marketplace.reports.store');
+            Route::post('/marketplace/actions/{action}/appeal', [MarketplaceController::class, 'appeal'])->whereNumber('action')->middleware('throttle:marketplace-reports')->name('marketplace.actions.appeal');
+            // Verified recyclers and NGOs: apply, see your organizations, change their details.
+            Route::get('/organizations/verification', [OrganizationVerificationController::class, 'index'])->name('organizations.verification.index');
+            Route::post('/organizations/verification', [OrganizationVerificationController::class, 'store'])->middleware('throttle:recycling-photos')->name('organizations.verification.store');
+            Route::post('/organizations/{organization}', [OrganizationVerificationController::class, 'update'])->whereNumber('organization')->middleware('throttle:recycling-photos')->name('organizations.update');
+        });
+        Route::prefix('admin/marketplace')->name('admin.marketplace.')->middleware('permission:organizations.verify')->group(function () {
+            Route::get('/verifications', [AdminVerificationController::class, 'index'])->name('verifications.index');
+            Route::get('/verifications/{verification}', [AdminVerificationController::class, 'show'])->whereNumber('verification')->name('verifications.show');
+            Route::post('/verifications/{verification}/approve', [AdminVerificationController::class, 'approve'])->whereNumber('verification')->name('verifications.approve');
+            Route::post('/verifications/{verification}/reject', [AdminVerificationController::class, 'reject'])->whereNumber('verification')->name('verifications.reject');
+            Route::post('/verifications/{verification}/revoke', [AdminVerificationController::class, 'revoke'])->whereNumber('verification')->name('verifications.revoke');
+        });
+        Route::prefix('admin/moderation')->name('admin.moderation.')->middleware('permission:marketplace.moderate')->group(function () {
+            Route::get('/queue', [AdminModerationController::class, 'queue'])->name('queue');
+            Route::get('/items/{type}/{id}', [AdminModerationController::class, 'item'])->whereNumber('id')->name('items.show');
+            Route::post('/items/{type}/{id}/decide', [AdminModerationController::class, 'decide'])->whereNumber('id')->name('items.decide');
+            Route::post('/flags/{flag}/review', [AdminModerationController::class, 'reviewFlag'])->whereNumber('flag')->name('flags.review');
+            Route::get('/appeals', [AdminModerationController::class, 'appeals'])->name('appeals.index');
+            Route::post('/appeals/{appeal}/decide', [AdminModerationController::class, 'decideAppeal'])->whereNumber('appeal')->name('appeals.decide');
+            Route::get('/words', [AdminModerationController::class, 'words'])->name('words.index');
+            Route::post('/words', [AdminModerationController::class, 'storeWord'])->name('words.store');
+            Route::put('/words/{word}', [AdminModerationController::class, 'updateWord'])->whereNumber('word')->name('words.update');
+            Route::post('/text-check', [AdminModerationController::class, 'testText'])->name('text-check');
+            Route::get('/rules', [AdminModerationController::class, 'rules'])->name('rules');
         });
 
         Route::get('/feedback', [FeedbackController::class, 'index'])
