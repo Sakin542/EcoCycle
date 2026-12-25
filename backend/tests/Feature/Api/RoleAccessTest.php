@@ -20,15 +20,16 @@ class RoleAccessTest extends TestCase
             'admin' => ['users.view', 'users.manage', 'roles.assign', 'waste-categories.manage', 'waste-reports.manage', 'waste-reports.verify', 'cleanups.manage', 'pickups.manage',
                 'recycling-centers.manage', 'reports.view', 'dashboard.view-system', 'profile.manage',
                 'vehicles.view', 'vehicles.manage', 'vehicles.reports', 'routes.manage', 'smart-bins.manage', 'smart-bins.update-level',
-                'waste-bank.manage', 'material-prices.manage'],
+                'waste-bank.manage', 'material-prices.manage', 'marketplace.moderate', 'organizations.verify', 'marketplace.use', 'reuse.use'],
             'recycling_center_manager' => ['profile.manage', 'recycling-center.manage-own', 'incoming-waste.view',
                 'recycling.record', 'processing.update-status', 'recycling-records.view',
-                'waste-bank.pay-cash', 'material-prices.suggest'],
+                'waste-bank.pay-cash', 'material-prices.suggest', 'marketplace.use', 'reuse.use'],
             'collection_agent' => ['profile.manage', 'pickups.view-assigned', 'collections.update-status',
-                'measurements.record', 'evidence.upload', 'routes.view-assigned', 'waste-reports.handle', 'vehicles.log-usage', 'smart-bins.update-level'],
+                'measurements.record', 'evidence.upload', 'routes.view-assigned', 'waste-reports.handle', 'vehicles.log-usage', 'smart-bins.update-level',
+                'marketplace.use', 'reuse.use'],
             'resident' => ['profile.manage', 'pickups.create', 'collections.view-own', 'rewards.view-own',
                 'impact.view-own', 'feedback.create', 'waste-reports.create', 'smart-bins.report', 'recycling.submit',
-                'waste-bank.view-own', 'waste-bank.redeem'],
+                'waste-bank.view-own', 'waste-bank.redeem', 'marketplace.use', 'reuse.use'],
         ];
 
         foreach ($expected as $slug => $permissions) {

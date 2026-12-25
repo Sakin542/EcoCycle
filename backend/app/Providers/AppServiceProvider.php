@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\ImageSimilarity;
 use App\Contracts\RouteDistanceCalculator;
+use App\Contracts\TextModerator;
 use App\Events\BinOverflowDetected;
 use App\Events\BinProblemReported;
 use App\Events\MaterialPriceActivated;
@@ -12,6 +13,7 @@ use App\Jobs\WasteBank\CreateDepositJob;
 use App\Models\MaterialPrice;
 use App\Services\ImageSimilarity\NullImageSimilarity;
 use App\Services\LiveRecords;
+use App\Services\Moderation\RuleTextModerator;
 use App\Services\Recycling\SubmissionLifecycle;
 use App\Services\Routing\RouteBroadcaster;
 use App\Services\Routing\StraightLineDistanceCalculator;
@@ -34,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // STEP 20: the "Automatic text check" (rules and word lists). A trained model can replace it later.
+        $this->app->bind(TextModerator::class, RuleTextModerator::class);
         // One per request/job: collects vehicle changes and pushes them after commit (STEP 12).
         $this->app->scoped(VehicleBroadcaster::class);
         // The same for smart bins (STEP 14).
@@ -158,6 +162,14 @@ class AppServiceProvider extends ServiceProvider
         ]);
         RateLimiter::for('waste-bank-cash-codes', fn (Request $request) => [
             Limit::perMinute(10)->by('wbc-min|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        // STEP 20: marketplace posts, reports, chat (Part B).
+        RateLimiter::for('marketplace-posts', fn (Request $request) => [
+            Limit::perMinute(10)->by('mkp-min|'.($request->user()?->id ?: $request->ip())),
+            Limit::perDay(60)->by('mkp-day|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        RateLimiter::for('marketplace-reports', fn (Request $request) => [
+            Limit::perMinute(10)->by('mkr-min|'.($request->user()?->id ?: $request->ip())),
         ]);
         RateLimiter::for('recycling-code-search', fn (Request $request) => [
             Limit::perMinute(30)->by('rcs-min|'.($request->user()?->id ?: $request->ip())),

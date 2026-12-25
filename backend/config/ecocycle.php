@@ -321,6 +321,40 @@ return [
         ],
     ],
 
+    // STEP 20: recycling marketplace and reuse board. No money moves through the app: buyer and
+    // seller pay each other directly and the app only records it (online payments: Step 51).
+    'marketplace' => [
+        'timezone' => 'Asia/Dhaka',
+        // Materials that may not be traded here (hazardous, medical and e-waste have their own steps).
+        'blocked_category_slugs' => ['hazardous', 'e-waste', 'medical', 'organic', 'general-waste'],
+        'listing_days' => 30,
+        'max_photos' => 6,
+        'max_photo_kb' => 5120,
+        // Show prices more than this far from the Step 19 reference with a warning (never blocked).
+        'price_warn_percent' => 50,
+        // Public location: rounded to 2 decimals (about 1 km); the exact place never leaves the API.
+        'public_location_decimals' => 2,
+        'verification_years' => 1,
+        'verification_warn_days' => 30,
+        'max_documents' => 4,
+        'max_document_kb' => 10240,
+    ],
+
+    // STEP 20: reports, moderation and the automatic text check (shared by marketplace and reuse board).
+    'moderation' => [
+        // Hide a post after reports from this many different people, until staff check it.
+        'auto_hide_reports' => (int) env('MODERATION_AUTO_HIDE_REPORTS', 3),
+        // Reports from accounts younger than this do not count towards hiding.
+        'min_account_days' => 7,
+        'reasons' => ['unsafe', 'fake', 'asks_money', 'not_allowed', 'spam', 'offensive', 'other'],
+        'suspend_days_default' => 14,
+        // Automatic text check: points at which a text waits for review.
+        'text_review_points' => 2,
+        'burst_posts' => 5,
+        'burst_minutes' => 10,
+        'duplicate_hours' => 24,
+    ],
+
     // STEP 17: recycling center management.
     'recycling_centers' => [
         'timezone' => 'Asia/Dhaka',

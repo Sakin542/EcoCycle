@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             WasteItemSeeder::class,
             SuperAdminSeeder::class,
             PickupTimeSlotSeeder::class,
+            ModerationWordSeeder::class,
         ]);
 
         // Sample accounts and data: local development only.

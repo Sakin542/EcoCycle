@@ -90,3 +90,10 @@ Schedule::command('ecocycle:waste-bank-statements')
     ->timezone(config('ecocycle.waste_bank.timezone'))
     ->withoutOverlapping()
     ->onOneServer();
+
+// STEP 20: marketplace and reuse board daily jobs (expiry, verification warnings, reminders).
+Schedule::command('ecocycle:marketplace-daily')
+    ->dailyAt('00:40')
+    ->timezone(config('ecocycle.marketplace.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();

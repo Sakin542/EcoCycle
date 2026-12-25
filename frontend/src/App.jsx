@@ -83,6 +83,14 @@ const CenterCashPayouts = lazy(() => import('./pages/CenterCashPayouts'))
 const CenterPriceSuggestions = lazy(() => import('./pages/CenterPriceSuggestions'))
 const AdminMaterialPrices = lazy(() => import('./pages/AdminMaterialPrices'))
 const AdminWasteBank = lazy(() => import('./pages/AdminWasteBank'))
+// STEP 20: recycling marketplace and moderation
+const Marketplace = lazy(() => import('./pages/Marketplace'))
+const MarketplaceListingDetail = lazy(() => import('./pages/MarketplaceListingDetail'))
+const MarketplaceListingForm = lazy(() => import('./pages/MarketplaceListingForm'))
+const OrganizationProfile = lazy(() => import('./pages/OrganizationProfile'))
+const MyOrganization = lazy(() => import('./pages/MyOrganization'))
+const AdminVerifications = lazy(() => import('./pages/AdminVerifications'))
+const AdminModeration = lazy(() => import('./pages/AdminModeration'))
 
 /** Shown for the moment a page's code is loading. */
 function PageLoading() {
@@ -261,6 +269,15 @@ function Shell() {
           ['/manage/price-suggestions', CenterPriceSuggestions],
           ['/admin/material-prices', AdminMaterialPrices],
           ['/admin/waste-bank', AdminWasteBank],
+          // STEP 20: marketplace (fixed paths before /:id)
+          ['/dashboard/marketplace', Marketplace],
+          ['/dashboard/marketplace/new', MarketplaceListingForm],
+          ['/dashboard/marketplace/organization', MyOrganization],
+          ['/dashboard/marketplace/listings/:id', MarketplaceListingDetail],
+          ['/dashboard/marketplace/listings/:id/edit', MarketplaceListingForm],
+          ['/dashboard/marketplace/organizations/:id', OrganizationProfile],
+          ['/admin/marketplace', AdminVerifications],
+          ['/admin/moderation', AdminModeration],
         ].map(([path, Page]) => (
           <Route
             key={path}

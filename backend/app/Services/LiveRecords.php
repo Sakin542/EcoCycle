@@ -24,6 +24,7 @@ use App\Models\RecyclingTransaction;
 use App\Models\WasteReport;
 use App\Models\WasteReportImage;
 use App\Models\WasteReportImageAnalysis;
+use App\Services\Marketplace\MarketplaceLive;
 use App\Services\WasteBank\WasteBankLive;
 use Illuminate\Support\Facades\DB;
 
@@ -57,6 +58,10 @@ class LiveRecords
         // hears about cash payouts at their centers there too.
         'material-prices' => [PermissionSlug::ProfileManage],
         'waste-bank' => [PermissionSlug::WasteBankManage],
+        // STEP 20: marketplace listings (everyone using it), the moderation queue (staff). Owners hear
+        // about their own listings, offers, orders and chats on users.{id}.
+        'marketplace' => [PermissionSlug::MarketplaceUse],
+        'moderation' => [PermissionSlug::MarketplaceModerate],
     ];
 
     /** @var array<string, array{topic: string, id: int, users: array<int, true>}> */
@@ -122,6 +127,7 @@ class LiveRecords
         // cash payouts the center manager).
         MaterialPrice::saved(fn (MaterialPrice $p) => $live()->touched('material-prices', $p->id, [$p->created_by]));
         WasteBankLive::register($live);
+        MarketplaceLive::register($live);
 
         // A pickup that was just collected shows up in every manager's "Incoming waste" at once.
         CollectionRun::saved(function (CollectionRun $c) use ($live) {
