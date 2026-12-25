@@ -33,6 +33,8 @@ enum PermissionSlug: string
     case VehiclesReports = 'vehicles.reports';
     case RoutesManage = 'routes.manage';
     case SmartBinsManage = 'smart-bins.manage';
+    case WasteBankManage = 'waste-bank.manage';
+    case MaterialPricesManage = 'material-prices.manage';
 
     // Every signed-in role
     case ProfileManage = 'profile.manage';
@@ -46,6 +48,8 @@ enum PermissionSlug: string
     case WasteReportsCreate = 'waste-reports.create';
     case SmartBinsReport = 'smart-bins.report';
     case RecyclingSubmit = 'recycling.submit';
+    case WasteBankViewOwn = 'waste-bank.view-own';
+    case WasteBankRedeem = 'waste-bank.redeem';
 
     // Collection Agent
     case PickupsViewAssigned = 'pickups.view-assigned';
@@ -63,6 +67,8 @@ enum PermissionSlug: string
     case RecyclingRecord = 'recycling.record';
     case ProcessingUpdateStatus = 'processing.update-status';
     case RecyclingRecordsView = 'recycling-records.view';
+    case WasteBankPayCash = 'waste-bank.pay-cash';
+    case MaterialPricesSuggest = 'material-prices.suggest';
 
     public function label(): string
     {
@@ -86,6 +92,8 @@ enum PermissionSlug: string
             self::VehiclesReports => 'View vehicle cost reports',
             self::RoutesManage => 'Plan, assign and follow collection routes',
             self::SmartBinsManage => 'Register and manage smart bins, maintenance and problem reports',
+            self::WasteBankManage => 'Manage waste bank accounts, deposits, redemptions and adjustments',
+            self::MaterialPricesManage => 'Set and approve material prices',
             self::ProfileManage => 'Manage own profile',
             self::PickupsCreate => 'Create pickup requests',
             self::CollectionsViewOwn => 'Track own collections',
@@ -95,6 +103,8 @@ enum PermissionSlug: string
             self::WasteReportsCreate => 'Submit and track own waste reports',
             self::SmartBinsReport => 'Find public bins and report full or damaged bins',
             self::RecyclingSubmit => 'Submit recyclable waste to a recycling center',
+            self::WasteBankViewOwn => 'View own waste bank balance, deposits and statements',
+            self::WasteBankRedeem => 'Request a payout from own waste bank balance',
             self::PickupsViewAssigned => 'View assigned pickups',
             self::CollectionsUpdateStatus => 'Update collection status',
             self::MeasurementsRecord => 'Record collected waste measurements',
@@ -108,6 +118,8 @@ enum PermissionSlug: string
             self::RecyclingRecord => 'Record recycling activities',
             self::ProcessingUpdateStatus => 'Update processing status',
             self::RecyclingRecordsView => 'View recycling records',
+            self::WasteBankPayCash => 'Pay approved cash redemptions at own recycling center',
+            self::MaterialPricesSuggest => 'Suggest material prices for own recycling center',
         };
     }
 

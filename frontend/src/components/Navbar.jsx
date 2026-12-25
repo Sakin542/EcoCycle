@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { goToContact } from '../contact'
-import { Logo, MenuIcon } from './icons'
+import { Logo } from './icons'
 
 const links = [
   { label: 'Home', href: '#home' },
@@ -131,14 +131,20 @@ export default function Navbar() {
               </Link>
             </>
           )}
+          {/* Menu button (below lg): the same tile as the dashboard; the three bars turn into an X when open. */}
           <button
-            className="rounded-lg p-2 text-forest lg:hidden"
+            type="button"
+            className="group relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#2F6B3F] to-forest text-cream shadow-[0_6px_16px_-6px_rgba(31,74,46,0.65)] ring-1 ring-white/10 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_-8px_rgba(31,74,46,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E9A23B] focus-visible:ring-offset-2 focus-visible:ring-offset-cream active:translate-y-0 active:scale-95 lg:hidden motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? 'Close menu' : 'Open menu'}
           >
-            <MenuIcon open={open} />
+            <span aria-hidden="true" className="relative block h-[14px] w-5">
+              <span className={`absolute left-0 top-0 h-[2.5px] rounded-full bg-current transition-all duration-300 motion-reduce:transition-none ${open ? 'top-[6px] w-5 rotate-45' : 'w-5'}`} />
+              <span className={`absolute left-0 top-[6px] h-[2.5px] rounded-full bg-[#E9A23B] transition-all duration-300 motion-reduce:transition-none ${open ? 'w-0 opacity-0' : 'w-3 group-hover:w-5'}`} />
+              <span className={`absolute left-0 top-[12px] h-[2.5px] rounded-full bg-current transition-all duration-300 motion-reduce:transition-none ${open ? 'top-[6px] w-5 -rotate-45' : 'w-4 group-hover:w-5'}`} />
+            </span>
           </button>
         </div>
       </nav>

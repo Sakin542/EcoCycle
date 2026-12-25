@@ -801,3 +801,89 @@ export const adminGradingGuides = () => request('GET', '/admin/recycling/grading
 export const adminSaveGradingGuide = (fields, photo) => withFiles('POST', '/admin/recycling/grading-guides', fields, { photo })
 export const adminDisableGradingGuide = (id) => request('DELETE', `/admin/recycling/grading-guides/${id}`)
 export const adminGradingAccuracy = () => request('GET', '/admin/recycling/accuracy')
+
+// --- Waste bank (STEP 19) -------------------------------------------------------
+// Money is always a decimal string ("40.31"); never turn it into a JS number for sums.
+
+async function downloadFile(path, fallbackName, accept, failMessage) {
+  const res = await fetch(`${API_URL}${path}`, { headers: { Accept: accept, Authorization: `Bearer ${accessToken}` } })
+  if (!res.ok) throw new Error(res.status === 429 ? 'Too many downloads. Please wait a minute.' : failMessage)
+  const blob = await res.blob()
+  const name = (res.headers.get('content-disposition') || '').match(/filename="?([^";]+)"?/)?.[1] || fallbackName
+  const url = URL.createObjectURL(blob)
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+// Everyone signed in: today's prices, the 30-day chart, the calculator (an estimate).
+export const materialPrices = (params) => request('GET', `/material-prices${query(params)}`)
+export const materialPriceHistory = (params) => request('GET', `/material-prices/history${query(params)}`)
+export const materialPriceEstimate = (params) => request('GET', `/material-prices/estimate${query(params)}`)
+
+// Residents: their own account.
+export const myWasteBank = () => request('GET', '/waste-bank')
+export const myBankTransactions = (params) => request('GET', `/waste-bank/transactions${query(params)}`, undefined, { withMeta: true })
+export const downloadMyBankTransactions = (params) => downloadCsv(`/waste-bank/transactions/export${query(params)}`, 'waste-bank.csv')
+export const myDeposits = (params) => request('GET', `/waste-bank/deposits${query(params)}`, undefined, { withMeta: true })
+export const myDeposit = (id) => request('GET', `/waste-bank/deposits/${id}`)
+export const myRedemptions = (params) => request('GET', `/waste-bank/redemptions${query(params)}`, undefined, { withMeta: true })
+export const createRedemption = (fields) => request('POST', '/waste-bank/redemptions', fields)
+export const cancelRedemption = (id) => request('POST', `/waste-bank/redemptions/${id}/cancel`)
+export const newCashCode = (id) => request('POST', `/waste-bank/redemptions/${id}/cash-code`)
+export const myStatements = () => request('GET', '/waste-bank/statements')
+export const requestStatement = (month) => request('POST', '/waste-bank/statements', { month })
+export const downloadStatement = (id, month) => downloadFile(`/waste-bank/statements/${id}/download`, `EcoCycle-statement-${month}.pdf`, 'application/pdf', 'The statement could not be downloaded.')
+
+// Center managers: cash payouts and price suggestions at their own centers.
+export const centerCashPayouts = () => request('GET', '/recycling-center/redemptions')
+export const findCashPayout = (code) => request('GET', `/recycling-center/redemptions/find${query({ code })}`)
+export const payCashPayout = (id, cashCode) => request('POST', `/recycling-center/redemptions/${id}/pay`, { cash_code: cashCode })
+export const myPriceSuggestions = () => request('GET', '/recycling-center/price-suggestions')
+export const suggestPrice = (fields) => request('POST', '/recycling-center/price-suggestions', fields)
+
+// Admins: prices.
+export const adminPrices = (params) => request('GET', `/admin/material-prices${query(params)}`, undefined, { withMeta: true })
+export const adminCreatePrice = (fields) => request('POST', '/admin/material-prices', fields)
+export const adminUpdatePrice = (id, fields) => request('PUT', `/admin/material-prices/${id}`, fields)
+export const adminPriceSuggestions = () => request('GET', '/admin/material-prices/suggestions')
+export const adminApprovePrice = (id, confirm = false) => request('POST', `/admin/material-prices/${id}/approve`, { confirm })
+export const adminRejectPrice = (id, reason) => request('POST', `/admin/material-prices/${id}/reject`, { reason })
+export const adminCancelPrice = (id, reason) => request('POST', `/admin/material-prices/${id}/cancel`, { reason })
+export const adminPricesFromEstimates = () => request('POST', '/admin/material-prices/from-estimates')
+export function adminImportPrices(file, { commit = false, confirm = false } = {}) {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('commit', commit ? '1' : '0')
+  form.append('confirm', confirm ? '1' : '0')
+  return request('POST', '/admin/material-prices/import', form)
+}
+
+// Admins: waste bank.
+export const adminWasteBank = () => request('GET', '/admin/waste-bank')
+export const adminBankAccounts = (params) => request('GET', `/admin/waste-bank/accounts${query(params)}`, undefined, { withMeta: true })
+export const adminBankAccount = (id, params) => request('GET', `/admin/waste-bank/accounts/${id}${query(params)}`, undefined, { withMeta: true })
+export const adminBankDeposits = (params) => request('GET', `/admin/waste-bank/deposits${query(params)}`, undefined, { withMeta: true })
+export const adminBankDeposit = (id) => request('GET', `/admin/waste-bank/deposits/${id}`)
+export const adminApproveDeposit = (id) => request('POST', `/admin/waste-bank/deposits/${id}/approve`)
+export const adminRejectDeposit = (id, reason) => request('POST', `/admin/waste-bank/deposits/${id}/reject`, { reason })
+export const adminRecalculateDeposit = (id) => request('POST', `/admin/waste-bank/deposits/${id}/recalculate`)
+export const adminCorrections = (params) => request('GET', `/admin/waste-bank/corrections${query(params)}`, undefined, { withMeta: true })
+export const adminApplyCorrection = (id, reason) => request('POST', `/admin/waste-bank/corrections/${id}/apply`, { reason })
+export const adminDismissCorrection = (id, reason) => request('POST', `/admin/waste-bank/corrections/${id}/dismiss`, { reason })
+export const adminAdjustments = (params) => request('GET', `/admin/waste-bank/adjustments${query(params)}`, undefined, { withMeta: true })
+export const adminCreateAdjustment = (bankId, fields) => request('POST', `/admin/waste-bank/accounts/${bankId}/adjustments`, fields)
+export const adminApproveAdjustment = (id) => request('POST', `/admin/waste-bank/adjustments/${id}/approve`)
+export const adminRejectAdjustment = (id, reason) => request('POST', `/admin/waste-bank/adjustments/${id}/reject`, { reason })
+export const adminFreezeAccount = (id, reason) => request('POST', `/admin/waste-bank/accounts/${id}/freeze`, { reason })
+export const adminUnfreezeAccount = (id, reason) => request('POST', `/admin/waste-bank/accounts/${id}/unfreeze`, { reason })
+export const adminBankCheck = () => request('GET', '/admin/waste-bank/check')
+export const adminRunBankCheck = () => request('POST', '/admin/waste-bank/check')
+export const adminRedemptions = (params) => request('GET', `/admin/waste-bank/redemptions${query(params)}`, undefined, { withMeta: true })
+export const adminRedemption = (id) => request('GET', `/admin/waste-bank/redemptions/${id}`)
+export const adminRedemptionReceiver = (id) => request('GET', `/admin/waste-bank/redemptions/${id}/receiver`)
+export const adminApproveRedemption = (id) => request('POST', `/admin/waste-bank/redemptions/${id}/approve`)
+export const adminRejectRedemption = (id, reason) => request('POST', `/admin/waste-bank/redemptions/${id}/reject`, { reason })
+export const adminPayRedemption = (id, referenceNumber) => request('POST', `/admin/waste-bank/redemptions/${id}/pay`, { reference_number: referenceNumber })

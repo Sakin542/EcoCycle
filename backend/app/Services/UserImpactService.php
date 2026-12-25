@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\CollectionRequestStatus;
 use App\Enums\LedgerDirection;
 use App\Enums\RewardStatus;
+use App\Enums\RewardType;
 use App\Models\CollectionRequest;
 use App\Models\RecyclingTransaction;
 use App\Models\Reward;
@@ -33,11 +34,12 @@ class UserImpactService
             ->when($from, fn ($q) => $q->where('transaction_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('transaction_date', '<', $to));
         $recycled = (float) $this->recyclingFor($waste)->sum('recycled_weight');
-        $points = (int) Reward::query()->where('user_id', $user->id)
-            ->where('status', RewardStatus::Approved->value)->where('transaction_type', LedgerDirection::Credit->value)
+        $inPeriod = Reward::query()->where('user_id', $user->id)->where('status', RewardStatus::Approved->value)
             ->when($from, fn ($q) => $q->where('awarded_at', '>=', $from))
-            ->when($to, fn ($q) => $q->where('awarded_at', '<', $to))
-            ->sum('points');
+            ->when($to, fn ($q) => $q->where('awarded_at', '<', $to));
+        // STEP 19: points taken back after a correction lower what was earned.
+        $points = max(0, (int) (clone $inPeriod)->where('transaction_type', LedgerDirection::Credit->value)->sum('points')
+            - (int) (clone $inPeriod)->where('transaction_type', LedgerDirection::Debit->value)->where('reward_type', RewardType::Reversal->value)->sum('points'));
 
         return [
             'collected_kg' => round((float) (clone $waste)->sum('quantity'), 2),
@@ -112,8 +114,9 @@ class UserImpactService
     {
         $balance = $user->rewardPointsBalance();
         $approved = Reward::query()->where('user_id', $user->id)->where('status', RewardStatus::Approved->value);
-        $earned = (int) (clone $approved)->where('transaction_type', LedgerDirection::Credit->value)->sum('points');
-        $spent = (int) (clone $approved)->where('transaction_type', LedgerDirection::Debit->value)->sum('points');
+        // STEP 19: earned = credits minus points taken back (reversals); spent = real redemptions only.
+        $earned = app(RewardService::class)->earned($user);
+        $spent = (int) (clone $approved)->where('transaction_type', LedgerDirection::Debit->value)->where('reward_type', '!=', RewardType::Reversal->value)->sum('points');
 
         $levels = config('ecocycle.rewards.levels');
         $index = 0;

@@ -98,6 +98,17 @@ erDiagram
     waste_categories ||--o{ material_grading_guides : "graded by"
     waste_categories ||--o{ recycling_center_materials : "accepted as"
     waste_banks ||--o{ waste_bank_transactions : "ledger"
+    waste_banks ||--o{ waste_bank_deposits : "earns"
+    recycling_submissions ||--o| waste_bank_deposits : "paid as"
+    waste_bank_deposits ||--o{ waste_bank_deposit_items : "lines"
+    material_prices |o--o{ waste_bank_deposit_items : "priced"
+    waste_bank_deposits ||--o{ waste_bank_corrections : "corrected by"
+    waste_bank_deposits |o--o{ rewards : "points"
+    waste_banks ||--o{ waste_bank_adjustments : "adjusted by"
+    waste_banks ||--o{ waste_bank_redemptions : "pays out"
+    waste_bank_redemptions ||--o{ waste_bank_redemption_histories : "history"
+    waste_banks ||--o{ waste_bank_statements : "monthly"
+    waste_categories ||--o{ material_prices : "priced at"
     rewards |o--o| reward_redemptions : "pays for"
 
     organizations ||--o{ organization_users : "has members"
@@ -302,8 +313,11 @@ erDiagram
 | **RecyclingSubmissionItem** | `submission()` · `category()` · `item()` · `originalCategory()` · `originalItem()` · `photos()` · `grader()` · `recyclingTransaction()` · `wasteTransaction()` |
 | **RecyclingItemPhoto** | `item()` · `analysis()` (RecyclingItemPhotoAnalysis) |
 | **RecyclingCenterMaterial** | `center()` · `category()` · `item()` (null = the whole category) |
-| **WasteBank** | `user()` · `transactions()` (newest first) |
-| **WasteBankTransaction** | `wasteBank()` · `collection()` |
+| **WasteBank** | `user()` · `transactions()` (newest first) · `deposits()` · `redemptions()` · `statements()` · `available()` · `isFrozen()` |
+| **WasteBankTransaction** | `wasteBank()` · `collection()` · `reversed()` · `reversal()` · `creator()` |
+| **MaterialPrice** | `category()` · `item()` · `center()` · `creator()` · `approver()` · `depositItems()` · scopes `sameScope`, `validOn` |
+| **WasteBankDeposit** | `bank()` · `submission()` · `center()` · `items()` · `corrections()` · `transaction()` · `reviewer()` |
+| **WasteBankRedemption** | `bank()` · `center()` · `histories()` · `approver()` · `payer()` · `transaction()` (receiver details hidden, encrypted) |
 | **Reward** | `user()` · `collection()` · `redemption()` hasOne |
 | **RewardRedemption** | `user()` · `reward()` (its debit) |
 | **WasteTransaction** | `user()` · `category()` · `item()` · `collection()` |
@@ -345,6 +359,9 @@ Every unmarked relationship is `belongsTo` on the side holding the foreign key a
 
 | Service | Method | Writes, in one transaction |
 | --- | --- | --- |
-| `WasteBankService` | `deposit`, `withdraw`, `accountFor` | ledger row + cached balances (account row locked) |
+| `WasteBankService` | `deposit`, `withdraw`, `accountFor`, `entry`, `reverse`, `hold`, `release`, `payHeld`, `freeze` | ledger row + cached balances and holds (account row locked) |
+| `WasteBank\DepositService` | `createFor`, `recalculate`, `approve`, `corrected` | deposit + lines + one ledger entry + one points award; corrections (one entry each) |
+| `WasteBank\RedemptionService` | `request`, `approve`, `payCash`, `payTransfer`, `cancel`, `reject`, `expireDue` | payout + hold, or hold release + one withdrawal, + history |
+| `WasteBank\StatementService` | `generate` | statement row + private PDF, once per account and month |
 | `RewardService` | `award`, `redeem` | credit row; or debit row + redemption (user row locked) |
 | `CollectionAgentService` | `assignVehicle` | closes open assignments of the collector and vehicle, opens a new one |

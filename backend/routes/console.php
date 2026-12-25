@@ -69,3 +69,24 @@ Schedule::command('ecocycle:recycling-submissions')
     ->dailyAt('07:00')
     ->timezone(config('ecocycle.recycling.timezone'))
     ->withoutOverlapping();
+
+// STEP 19: waste bank. Missing deposits and deposits waiting for a price, hourly (does nothing until
+// WASTE_BANK_DEPOSITS_FROM is set); the ledger check daily (report only); approved payouts that
+// were not collected expire; last month's statements on the 1st at 02:00 (Dhaka).
+Schedule::command('ecocycle:waste-bank-deposits')
+    ->hourly()
+    ->withoutOverlapping()
+    ->onOneServer();
+Schedule::command('ecocycle:check-waste-bank')
+    ->dailyAt('03:30')
+    ->timezone(config('ecocycle.waste_bank.timezone'))
+    ->withoutOverlapping();
+Schedule::command('ecocycle:expire-waste-bank-redemptions')
+    ->dailyAt('00:20')
+    ->timezone(config('ecocycle.waste_bank.timezone'))
+    ->withoutOverlapping();
+Schedule::command('ecocycle:waste-bank-statements')
+    ->monthlyOn(1, config('ecocycle.waste_bank.statements.run_at'))
+    ->timezone(config('ecocycle.waste_bank.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer();

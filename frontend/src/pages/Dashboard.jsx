@@ -8,11 +8,13 @@ import WasteChart from '../components/dashboard/WasteChart'
 import RecyclingMap from '../components/dashboard/RecyclingMap'
 import DIcon from '../components/dashboard/DashIcons'
 import { GiftBox, VolunteerArt, WateringArt } from '../components/dashboard/DashArt'
-import { dashboardSummary, isDemoMode, myActivity } from '../api'
+import { dashboardSummary, isDemoMode, myActivity, myWasteBank } from '../api'
 import { tips } from '../data/dashboard'
 import { ActivityIcon, activityTag } from './History'
 import WasteReportsPanel from '../components/reports/WasteReportsPanel'
 import { hasPermission } from '../components/waste/catalogue'
+import { bdt } from '../components/wastebank/bankKit'
+import { useLiveVersion } from '../live'
 
 const card = 'rounded-2xl bg-[#FBFAF5] p-5 shadow-card ring-1 ring-ink/[0.06]'
 const rise = (i) => ({ animationDelay: `${0.08 * i}s` })
@@ -281,6 +283,8 @@ export default function Dashboard() {
               )}
             </section>
 
+            {hasPermission(user, 'waste-bank.view-own') && <BankCard style={rise(3)} />}
+
             <section id="rewards" className="dash-rise relative scroll-mt-24 overflow-hidden rounded-2xl bg-[#FBF3D9] p-5 shadow-card ring-1 ring-amber-900/10" style={rise(3)}>
               <h2 className="flex items-center gap-3 font-serif text-[22px] text-forest">
                 <DIcon name="trophy" className="h-6 w-6 text-amber-500" />
@@ -349,5 +353,28 @@ export default function Dashboard() {
         </main>
       </div>
     </div>
+  )
+}
+
+/** STEP 19: the resident's waste bank in one card (available, on hold). Updates live. */
+function BankCard({ style }) {
+  const live = useLiveVersion(['waste-bank'])
+  const [d, setD] = useState(null)
+  useEffect(() => {
+    if (isDemoMode) return undefined
+    let on = true
+    myWasteBank().then((r) => on && setD(r)).catch(() => on && setD(false))
+    return () => {
+      on = false
+    }
+  }, [live])
+  if (d === false) return null
+  return (
+    <section className="dash-rise rounded-2xl bg-[#E6F2E3] p-5 shadow-card ring-1 ring-[#1F5C2E]/15" style={style} aria-label="Waste bank">
+      <h2 className="flex items-center gap-3 font-serif text-[22px] text-forest"><DIcon name="wallet" className="h-6 w-6" />Waste Bank</h2>
+      <p className="mt-3 font-serif text-[34px] leading-none text-forest">{d ? bdt(d.account.available_balance) : '…'}</p>
+      <p className="mt-1 text-xs text-ink/65">Available{d && d.account.held_balance !== '0.00' ? ` · ${bdt(d.account.held_balance)} on hold` : ''}{d?.waiting_deposits ? ` · ${d.waiting_deposits} being checked` : ''}</p>
+      <Link to="/dashboard/waste-bank" className="btn-primary mt-4 inline-flex px-6 py-2 text-sm">Open waste bank</Link>
+    </section>
   )
 }

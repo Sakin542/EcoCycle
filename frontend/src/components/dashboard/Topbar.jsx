@@ -43,8 +43,18 @@ export default function Topbar({ user, onMenu, onSignOut }) {
 
   return (
     <header className="sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-ink/10 bg-cream/90 px-4 backdrop-blur-md sm:px-6">
-      <button className="rounded-lg p-2 text-forest hover:bg-sage-100 lg:hidden" onClick={onMenu} aria-label="Open menu">
-        <DIcon name="menu" className="h-6 w-6" />
+      {/* Menu button (below lg): a soft tile with three bars of different lengths that line up on hover. */}
+      <button
+        type="button"
+        onClick={onMenu}
+        aria-label="Open menu"
+        className="group relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#2F6B3F] to-forest text-cream shadow-[0_6px_16px_-6px_rgba(31,74,46,0.65)] ring-1 ring-white/10 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_-8px_rgba(31,74,46,0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E9A23B] focus-visible:ring-offset-2 focus-visible:ring-offset-cream active:translate-y-0 active:scale-95 lg:hidden motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      >
+        <span aria-hidden="true" className="flex w-5 flex-col items-start gap-[5px]">
+          <span className="h-[2.5px] w-5 rounded-full bg-current transition-all duration-300 group-hover:w-5" />
+          <span className="h-[2.5px] w-3 rounded-full bg-[#E9A23B] transition-all duration-300 group-hover:w-5 group-active:w-5" />
+          <span className="h-[2.5px] w-4 rounded-full bg-current transition-all duration-300 group-hover:w-5 group-active:w-5" />
+        </span>
       </button>
 
       {/* the sidebar (and its logo) is hidden below lg, so show the logo here */}

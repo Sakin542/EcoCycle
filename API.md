@@ -795,6 +795,65 @@ required, weights, `grade`, `grade_reason`, `grade_reason_text`), `GET /grading-
 **Live:** `record.changed` (`recycling-submissions`, id) on `live.recycling-submissions` (admins) and the
 resident's and manager's `users.{id}`. **Event:** `RecyclingSubmissionCompleted` (submission id) after commit.
 
+## Waste bank (STEP 19)
+
+Full guide: [waste-bank.md](waste-bank.md). Money is always a **decimal string** with 2 decimals (BDT).
+Another person's record answers `404`.
+
+**Everyone signed in** (`profile.manage`), under `/material-prices`: `GET /` (`waste_category_id`,
+`recycling_center_id`; today's active prices with `yesterday_price`, `trend` = up | down | same | new,
+`last_change`, `is_sample`), `GET /history` (`waste_category_id` required, `waste_item_id`,
+`recycling_center_id`, `days` 7–90, default 30; `days[]` = {date, A, B, C}), `GET /estimate`
+(`waste_category_id`, `waste_item_id`, `recycling_center_id`, `grade` = A | B | C, `weight_kg` string;
+`value`, `price_per_kg`, `note` = "Estimate. The final value depends on weight and grade at the center.").
+
+**Residents** (`waste-bank.view-own`), under `/waste-bank`: `GET /` (account: `current_balance`,
+`held_balance`, `available_balance`, totals, `frozen`; `latest` entries, `deposits`, `points_balance`,
+`redemption_rules`), `GET /transactions` (`from`, `to`, `type` = deposit | withdrawal | adjustment | reversal,
+`direction`, `search` = a code; each row: `date`, `type_label`, `code`, `materials`, `center`, `amount_in`,
+`amount_out`, `balance_after`, `status`), `GET /transactions/export` (CSV, same filters),
+`GET /deposits`, `GET /deposits/{id}` (`lines[]` with `formula`, rejected kg and reason, `points_rule`,
+`corrections[]`), `GET /redemptions`, `GET /redemptions/{id}`, `POST /redemptions` (`waste-bank.redeem`;
+`amount`, `method` = cash_at_center | mobile_wallet | bank_transfer, `recycling_center_id` for cash,
+`receiver` {`provider`, `number`} or {`bank_name`, `account_name`, `account_number`, `branch`}, `password`,
+`client_key`; `422` below the minimum, above the daily maximum or with an open request; `403` without a
+verified email or when frozen), `POST /redemptions/{id}/cancel` (pending only),
+`POST /redemptions/{id}/cash-code` (approved cash only; returns `code` once and `expires_at`),
+`GET /statements`, `POST /statements` (`month` = YYYY-MM, a past month; `202` queued),
+`GET /waste-bank/statements/{id}/download` (PDF; owner or `waste-bank.manage`).
+
+**Center managers**: `/recycling-center/redemptions` (`waste-bank.pay-cash`): `GET /` (approved and paid
+cash payouts at their centers), `GET /find?code=RD-…`, `POST /{id}/pay` (`cash_code` 6 digits; `422` wrong
+code with tries left, `423` locked after 5, `409` already paid). `/recycling-center/price-suggestions`
+(`material-prices.suggest`): `GET /`, `POST /` (`recycling_center_id` of their own center,
+`waste_category_id`, `waste_item_id`, `grade`, `price_per_kg`, `starts_on`, `note`).
+
+**Admins**: `/admin/material-prices` (`material-prices.manage`): `GET /` (`status`, `waste_category_id`,
+`recycling_center_id`, `grade`, `current`), `POST /` (`confirm` for a change over 50 %: `409
+requires_confirmation` first), `PUT /{id}` (waiting prices only), `GET /suggestions`, `POST /{id}/approve`
+(`confirm`), `POST /{id}/reject` (`reason`), `POST /{id}/cancel` (future, unused, `reason`),
+`POST /import` (multipart `file`, `commit`, `confirm`; `lines`, `errors` by line, `warnings`, `saved`; all
+or none), `POST /from-estimates` (drafts from `waste_items.estimated_price`).
+`/admin/waste-bank` (`waste-bank.manage`): `GET /` (totals, queues, settings, last `check`),
+`GET /accounts` (`search`, `frozen`), `GET /accounts/{id}` (ledger, deposits, `is_own`),
+`POST /accounts/{id}/adjustments` (`kind` = credit | debit | reversal, `amount` or `transaction_id`,
+`reason`; above the limit `status` = pending), `POST /accounts/{id}/freeze` and `/unfreeze` (`reason`),
+`GET /deposits` (`status`, `search`), `GET /deposits/{id}`, `POST /deposits/{id}/approve`, `/reject`
+(`reason`), `/recalculate`, `GET /corrections` (`status`), `POST /corrections/{id}/apply` and `/dismiss`
+(`reason`), `GET /adjustments` (`status`), `POST /adjustments/{id}/approve` (another admin) and `/reject`,
+`GET /redemptions` (`status`, `method`, `search`), `GET /redemptions/{id}`,
+`GET /redemptions/{id}/receiver` (full details, audited), `POST /redemptions/{id}/approve`, `/reject`
+(`reason`), `/pay` (`reference_number`; wallet and bank only), `GET /check` (last report), `POST /check`
+(run now; report only).
+
+Staff never act on their own account (`403`). Rate limits: payout requests 5/min and 30/day, cash codes
+10/min, CSV / PDF / check 6/min.
+
+**Live:** `record.changed` (`waste-bank`, account id) on the owner's `users.{id}`, `live.waste-bank`
+(admins) and the cash center manager's `users.{id}`; `record.changed` (`material-prices`, id) on
+`live.material-prices` (everyone signed in). **Events:** `RecyclingSubmissionCompleted` queues the deposit;
+`MaterialPriceActivated` recalculates deposits waiting for a price.
+
 ## Address map lookup
 
 `GET /geocode/search?street_address=&area=&upazila=&district=&division=` (signed in; `district` required): a map point for a typed

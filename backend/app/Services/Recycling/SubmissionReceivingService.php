@@ -24,6 +24,7 @@ use App\Services\RecyclingCenters\CenterCapacityService;
 use App\Services\RecyclingCenters\CenterMaterialService;
 use App\Services\RecyclingCenters\CenterNotifier;
 use App\Services\RecyclingCenters\RecyclingRecordService;
+use App\Services\WasteBank\DepositService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -253,6 +254,8 @@ class SubmissionReceivingService
                 $new->forceFill(['recycling_submission_item_id' => $item->id])->save();
             }
             $this->submissions->history($s, $s->status, $s->status, $admin, "Correction of {$this->materialName($item)}: {$before} → {$this->summary($item)}. Reason: {$data['reason']}");
+            // STEP 19: the deposit follows with ONE adjustment entry (or waits for an admin).
+            app(DepositService::class)->corrected($item->refresh(), $admin, $data['reason']);
 
             return $item->refresh();
         });

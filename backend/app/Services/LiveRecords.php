@@ -8,6 +8,7 @@ use App\Models\CleanupAssignment;
 use App\Models\Collection as CollectionRun;
 use App\Models\CollectionRequest;
 use App\Models\Collector;
+use App\Models\MaterialPrice;
 use App\Models\MissedPickupReport;
 use App\Models\RecurringPickupSchedule;
 use App\Models\RecyclingCenter;
@@ -23,6 +24,7 @@ use App\Models\RecyclingTransaction;
 use App\Models\WasteReport;
 use App\Models\WasteReportImage;
 use App\Models\WasteReportImageAnalysis;
+use App\Services\WasteBank\WasteBankLive;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -50,6 +52,11 @@ class LiveRecords
         // STEP 18: recycling submissions. Admin pages; the resident and the center manager hear
         // about their own on users.{id}.
         'recycling-submissions' => [PermissionSlug::RecyclingCentersManage],
+        // STEP 19: the price list for everyone signed in; the admin waste bank pages. Residents hear
+        // about their own account, deposits, payouts and statements on users.{id}; a center manager
+        // hears about cash payouts at their centers there too.
+        'material-prices' => [PermissionSlug::ProfileManage],
+        'waste-bank' => [PermissionSlug::WasteBankManage],
     ];
 
     /** @var array<string, array{topic: string, id: int, users: array<int, true>}> */
@@ -110,6 +117,11 @@ class LiveRecords
             RecyclingItemPhoto::$on(fn (RecyclingItemPhoto $p) => $submission($itemSubmission((int) $p->recycling_submission_item_id)));
         }
         RecyclingItemPhotoAnalysis::saved(fn (RecyclingItemPhotoAnalysis $a) => $submission($itemSubmission(RecyclingItemPhoto::query()->whereKey($a->recycling_item_photo_id)->value('recycling_submission_item_id'))));
+
+        // STEP 19: prices (everyone), and every waste bank record (its owner, the admins, and for
+        // cash payouts the center manager).
+        MaterialPrice::saved(fn (MaterialPrice $p) => $live()->touched('material-prices', $p->id, [$p->created_by]));
+        WasteBankLive::register($live);
 
         // A pickup that was just collected shows up in every manager's "Incoming waste" at once.
         CollectionRun::saved(function (CollectionRun $c) use ($live) {

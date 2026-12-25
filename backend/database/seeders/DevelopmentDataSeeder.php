@@ -58,6 +58,7 @@ use App\Models\CollectionRouteStop;
 use App\Models\Collector;
 use App\Models\Complaint;
 use App\Models\MaterialGradingGuide;
+use App\Models\MaterialPrice;
 use App\Models\Notification;
 use App\Models\Organization;
 use App\Models\PickupTimeSlot;
@@ -87,6 +88,7 @@ use App\Models\VehicleDocument;
 use App\Models\VehicleFuelLog;
 use App\Models\VehicleMaintenanceRecord;
 use App\Models\VehicleUsageLog;
+use App\Models\WasteBankRedemption;
 use App\Models\WasteBankTransaction;
 use App\Models\WasteCategory;
 use App\Models\WasteItem;
@@ -100,6 +102,10 @@ use App\Services\SmartBins\Alerts\BinAlertService;
 use App\Services\SmartBins\Estimation\FillEstimateService;
 use App\Services\SmartBins\SmartBinReadingService;
 use App\Services\VehicleLogService;
+use App\Services\WasteBank\DepositService;
+use App\Services\WasteBank\MaterialPriceService;
+use App\Services\WasteBank\RedemptionService;
+use App\Services\WasteBank\WasteBankNotifier;
 use App\Services\WasteBankService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
@@ -157,6 +163,8 @@ class DevelopmentDataSeeder extends Seeder
             $this->reportsAndComplaints($users, $categories);
         })));
         BinAlertNotifier::quietly(fn () => Model::unguarded(fn () => $this->binAlerts($categories, $users)));
+        // STEP 19: sample prices, a deposit and payouts, through the services and without messages.
+        WasteBankNotifier::quietly(fn () => $this->wasteBank($users, $categories));
 
         $this->command?->info('Development data ready.');
     }
@@ -579,6 +587,56 @@ class DevelopmentDataSeeder extends Seeder
                     'quantity' => $accepted, 'unit' => WasteUnit::Kilogram, 'transaction_type' => WasteTransactionType::DropOff,
                     'transaction_date' => $s->completed_at, 'notes' => "Recycling submission {$code}"]);
             }
+        }
+    }
+
+    /**
+     * STEP 19 sample waste bank data, all through the services, safe on every container start:
+     * - EXAMPLE prices (source "sample", marked as not market prices), added once;
+     * - the deposit of completed submission RS-DEV-0003 (DepositService finds it the next time);
+     * - one paid cash payout (resident@) and one waiting wallet payout (resident2@), each with a
+     *   fixed client key, so a restart finds them instead of holding or paying again.
+     * The older sample pickups paid at a fixed 6.50 BDT/kg (collections()) stay as they are and
+     * are never paid again.
+     */
+    private function wasteBank(SupportCollection $users, SupportCollection $categories): void
+    {
+        $deposits = app(DepositService::class);
+        if (! $deposits->ready()) {
+            return;
+        }
+        $admin = $users['admin@ecocycle.test'];
+        if (! MaterialPrice::query()->where('source', 'sample')->exists()) {
+            $sample = ['plastic' => ['A' => '28.00', 'B' => '22.00', 'C' => '15.00'], 'paper' => ['A' => '18.00', 'B' => '14.00', 'C' => '9.00'],
+                'metal' => ['A' => '75.00', 'B' => '60.00', 'C' => '40.00'], 'glass' => ['A' => '6.00', 'B' => '4.50', 'C' => '3.00']];
+            foreach ($sample as $slug => $grades) {
+                if (! isset($categories[$slug])) {
+                    continue;
+                }
+                foreach ($grades as $grade => $price) {
+                    app(MaterialPriceService::class)->create($admin, ['waste_category_id' => $categories[$slug], 'grade' => $grade, 'price_per_kg' => $price,
+                        'starts_on' => '2026-12-01', 'note' => 'Example price for development. Not a market price.'], true, 'sample');
+                }
+            }
+        }
+        if ($s = RecyclingSubmission::query()->where('submission_code', 'RS-DEV-0003')->where('status', SubmissionStatus::Completed->value)->first()) {
+            $deposits->createFor($s->id, true);
+        }
+        $redemptions = app(RedemptionService::class);
+        $resident = $users['resident@ecocycle.test'];
+        $bank = app(WasteBankService::class)->accountFor($resident)->refresh();
+        if (! WasteBankRedemption::query()->where('client_key', 'seed-wb-cash-1')->exists() && bccomp($bank->available(), '100.00', 2) >= 0) {
+            $r = $redemptions->open($resident, ['amount' => '100.00', 'method' => 'cash_at_center', 'recycling_center_id' => RecyclingCenter::query()
+                ->where('registration_number', 'RC-DEV-0001')->value('id'), 'client_key' => 'seed-wb-cash-1']);
+            $redemptions->approve($r, $admin);
+            $code = $redemptions->newCashCode($r, $resident)['code'];
+            $redemptions->payCash($r, $users['manager@ecocycle.test'], $code);
+        }
+        $resident2 = $users['resident2@ecocycle.test'];
+        if (! WasteBankRedemption::query()->where('client_key', 'seed-wb-wallet-1')->exists()
+            && bccomp(app(WasteBankService::class)->accountFor($resident2)->refresh()->available(), '100.00', 2) >= 0) {
+            $redemptions->open($resident2, ['amount' => '100.00', 'method' => 'mobile_wallet', 'receiver' => ['provider' => 'bkash', 'number' => '01700000000'],
+                'client_key' => 'seed-wb-wallet-1']);
         }
     }
 

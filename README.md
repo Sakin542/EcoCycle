@@ -533,7 +533,8 @@ EcoCycle connects waste collection with recycling infrastructure.
 
 ## Waste Bank
 
-The Waste Bank module creates a digital account for recyclable materials.
+The Waste Bank module creates a digital account for recyclable materials. Full guide (formulas, a worked
+example, holds, corrections and payouts): [waste-bank.md](waste-bank.md).
 
 <div align="center">
 
@@ -923,7 +924,7 @@ ecocycle/
 ├── .gitignore
 ├── LICENSE
 ├── README.md
-└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, vehicle-management, collection-route-management, smart-bin-management, bin-monitoring, smart-bin-alerts, recycling-center-management, recycling-management, profile-address-management)
+└── *.md        (guides: API, BACKEND, ML, DATASETS, database-*, waste-*, collector-management, vehicle-management, collection-route-management, smart-bin-management, bin-monitoring, smart-bin-alerts, recycling-center-management, recycling-management, waste-bank, profile-address-management)
 ```
 
 </details>
@@ -1398,6 +1399,7 @@ All guides are Markdown files at the repository root, next to this README.
 | [Smart bin alerts](smart-bin-alerts.md) | Almost full, full, overflow, no recent update and damaged alerts: types, limits, who is told, reminders, daily summary, automatic collection tasks and bin stops on routes (STEP 16) |
 | [Recycling centers](recycling-center-management.md) | Registration and verification, own location, accepted materials, operating status, opening hours and open now, capacity, processing records and statistics, ratings and reviews (STEP 17) |
 | [Recycling management](recycling-management.md) | Submitting recyclables (drop-off or pickup), receiving and weighing, quality grades A/B/C, one record and ledger row per material, nearest-center suggestions, history and statistics, the AI photo check, and how to train and switch on AI grade suggestions (STEP 18) |
+| [Waste bank](waste-bank.md) | Daily material prices, deposits from completed submissions (kg × price, rounded half up), points, balance, holds and available amount, corrections, admin adjustments and reversals, payouts (cash code, wallet, bank) and monthly PDF statements (STEP 19) |
 | [Real-time notifications](realtime-notifications.md) | Live notifications over WebSockets with Laravel Reverb |
 | [ML models](ML.md) | Training and evaluating the waste vision models |
 | [Training datasets](DATASETS.md) | Public datasets used and their licences |
@@ -1561,6 +1563,7 @@ See [LICENSE](LICENSE) for the terms.
 | 16 | Smart bin alerts and collection tasks | ✅ Done | [Smart bin alerts](smart-bin-alerts.md) |
 | 17 | Recycling center management | ✅ Done | [Recycling centers](recycling-center-management.md) |
 | 18 | Recycling management and quality grading | ✅ Done (models retrained Dec 2026; AI grading still off, experimental grader not installed) | [Recycling management](recycling-management.md) · [ML models](ML.md) |
+| 19 | Waste bank: prices, deposits, balance, points, payouts, statements | ✅ Built (automatic deposits off until `WASTE_BANK_DEPOSITS_FROM` is set) | [Waste bank](waste-bank.md) |
 
 </div>
 

@@ -19,13 +19,16 @@ class RoleAccessTest extends TestCase
             'super_admin' => array_map(fn ($p) => $p->value, PermissionSlug::cases()),
             'admin' => ['users.view', 'users.manage', 'roles.assign', 'waste-categories.manage', 'waste-reports.manage', 'waste-reports.verify', 'cleanups.manage', 'pickups.manage',
                 'recycling-centers.manage', 'reports.view', 'dashboard.view-system', 'profile.manage',
-                'vehicles.view', 'vehicles.manage', 'vehicles.reports', 'routes.manage', 'smart-bins.manage', 'smart-bins.update-level'],
+                'vehicles.view', 'vehicles.manage', 'vehicles.reports', 'routes.manage', 'smart-bins.manage', 'smart-bins.update-level',
+                'waste-bank.manage', 'material-prices.manage'],
             'recycling_center_manager' => ['profile.manage', 'recycling-center.manage-own', 'incoming-waste.view',
-                'recycling.record', 'processing.update-status', 'recycling-records.view'],
+                'recycling.record', 'processing.update-status', 'recycling-records.view',
+                'waste-bank.pay-cash', 'material-prices.suggest'],
             'collection_agent' => ['profile.manage', 'pickups.view-assigned', 'collections.update-status',
                 'measurements.record', 'evidence.upload', 'routes.view-assigned', 'waste-reports.handle', 'vehicles.log-usage', 'smart-bins.update-level'],
             'resident' => ['profile.manage', 'pickups.create', 'collections.view-own', 'rewards.view-own',
-                'impact.view-own', 'feedback.create', 'waste-reports.create', 'smart-bins.report', 'recycling.submit'],
+                'impact.view-own', 'feedback.create', 'waste-reports.create', 'smart-bins.report', 'recycling.submit',
+                'waste-bank.view-own', 'waste-bank.redeem'],
         ];
 
         foreach ($expected as $slug => $permissions) {
@@ -54,14 +57,19 @@ class RoleAccessTest extends TestCase
         // rewards answers 200 since it shows the user's own points; the permission gate is unchanged.
         $matrix = [
             // STEP 17: every signed-in user sees the public center list; records stay restricted.
+            // STEP 19: the waste bank (own account), prices (everyone), cash payouts (managers), admin pages.
             'resident' => ['pickup-requests' => 501, 'rewards' => 200, 'feedback' => 501,
-                'recycling-centers' => 200, 'recycling-records' => 403],
+                'recycling-centers' => 200, 'recycling-records' => 403, 'waste-bank' => 200, 'material-prices' => 200,
+                'recycling-center/redemptions' => 403, 'admin/waste-bank' => 403, 'admin/material-prices' => 403],
             'collection_agent' => ['pickup-requests' => 501, 'rewards' => 403, 'feedback' => 403,
-                'recycling-centers' => 200, 'recycling-records' => 403],
+                'recycling-centers' => 200, 'recycling-records' => 403, 'waste-bank' => 403, 'material-prices' => 200,
+                'recycling-center/redemptions' => 403, 'admin/waste-bank' => 403, 'admin/material-prices' => 403],
             'recycling_center_manager' => ['pickup-requests' => 403, 'rewards' => 403, 'feedback' => 403,
-                'recycling-centers' => 200, 'recycling-records' => 200],
+                'recycling-centers' => 200, 'recycling-records' => 200, 'waste-bank' => 403, 'material-prices' => 200,
+                'recycling-center/redemptions' => 200, 'recycling-center/price-suggestions' => 200, 'admin/waste-bank' => 403, 'admin/material-prices' => 403],
             'admin' => ['pickup-requests' => 501, 'rewards' => 200, 'feedback' => 501,
-                'recycling-centers' => 200, 'recycling-records' => 200],
+                'recycling-centers' => 200, 'recycling-records' => 200, 'waste-bank' => 403, 'material-prices' => 200,
+                'recycling-center/redemptions' => 403, 'admin/waste-bank' => 200, 'admin/material-prices' => 200],
         ];
 
         foreach ($matrix as $role => $expectations) {
