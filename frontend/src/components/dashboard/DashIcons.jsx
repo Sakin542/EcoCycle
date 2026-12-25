@@ -33,6 +33,8 @@ const paths = {
   compost: <path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 17v-6M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zM12 11c0-3 2-5 5-5 0 3-2 5-5 5z" />,
   bulb: <path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0012 3z" />,
   table: <path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" />,
+  wallet: <path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H5a1 1 0 01-1-1zM4 7l11-3v3M16 13.5h.01M20 11h-4a2.5 2.5 0 000 5h4" />,
+  chart: <path d="M4 4v16h16M8 15l3-4 3 2 5-6" />,
 }
 
 export default function DIcon({ name, className = 'h-5 w-5' }) {

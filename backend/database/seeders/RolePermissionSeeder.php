@@ -42,6 +42,8 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::RoutesManage,
             PermissionSlug::SmartBinsManage,
             PermissionSlug::SmartBinsUpdateLevel,
+            PermissionSlug::WasteBankManage,
+            PermissionSlug::MaterialPricesManage,
             PermissionSlug::ProfileManage,
         ],
         'recycling_center_manager' => [
@@ -51,6 +53,8 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::RecyclingRecord,
             PermissionSlug::ProcessingUpdateStatus,
             PermissionSlug::RecyclingRecordsView,
+            PermissionSlug::WasteBankPayCash,
+            PermissionSlug::MaterialPricesSuggest,
         ],
         'collection_agent' => [
             PermissionSlug::ProfileManage,
@@ -73,6 +77,8 @@ class RolePermissionSeeder extends Seeder
             PermissionSlug::WasteReportsCreate,
             PermissionSlug::SmartBinsReport,
             PermissionSlug::RecyclingSubmit,
+            PermissionSlug::WasteBankViewOwn,
+            PermissionSlug::WasteBankRedeem,
         ],
     ];
 

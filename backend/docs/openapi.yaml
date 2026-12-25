@@ -25,6 +25,8 @@ tags:
     description: 'Recycling centers (STEP 17): verification, own location, materials, hours and open now, capacity, processing records, reviews. Guide in recycling-center-management.md.'
   - name: Recycling submissions
     description: 'Recycling submissions (STEP 18): drop-off or pickup, receiving and grading, records, suggestions, AI photo check. AI grading needs a trained model. Guide in recycling-management.md.'
+  - name: Waste bank
+    description: 'Waste bank (STEP 19): daily material prices, deposits from completed submissions, balance, holds, points, corrections, adjustments, payouts and monthly PDF statements. Money is a decimal string (BDT). Guide in waste-bank.md.'
   - name: Routes
     description: Collection routes and live pickup tracking (STEP 13). Distances and times are estimates. Guide in collection-route-management.md.
 security:
@@ -1200,6 +1202,380 @@ paths:
         - { name: area, in: query, schema: { type: string } }
         - { name: upazila, in: query, schema: { type: string } }
       responses: { '200': { description: Point }, '404': { description: Not found on the map } }
+
+  /material-prices:
+    get:
+      tags: [Waste bank]
+      summary: 'Today''s prices by material and grade, with yesterday''s price and the trend (everyone signed in)'
+      parameters:
+        - { name: waste_category_id, in: query, schema: { type: integer } }
+        - { name: recycling_center_id, in: query, schema: { type: integer } }
+      responses: { '200': { description: 'OK' } }
+  /material-prices/history:
+    get:
+      tags: [Waste bank]
+      summary: 'Daily price per grade over 30 days (7-90), same choice order as deposits'
+      parameters:
+        - { name: waste_category_id, in: query, schema: { type: integer } }
+        - { name: waste_item_id, in: query, schema: { type: integer } }
+        - { name: recycling_center_id, in: query, schema: { type: integer } }
+        - { name: days, in: query, schema: { type: integer } }
+      responses: { '200': { description: 'OK' } }
+  /material-prices/estimate:
+    get:
+      tags: [Waste bank]
+      summary: 'Calculator: kg x today''s price; always an estimate'
+      parameters:
+        - { name: waste_category_id, in: query, schema: { type: integer } }
+        - { name: waste_item_id, in: query, schema: { type: integer } }
+        - { name: recycling_center_id, in: query, schema: { type: integer } }
+        - { name: grade, in: query, schema: { type: string } }
+        - { name: weight_kg, in: query, schema: { type: string } }
+      responses: { '200': { description: 'OK' } }
+  /waste-bank:
+    get:
+      tags: [Waste bank]
+      summary: 'My account: balance, on hold, available, totals, latest entries, deposits, points (waste-bank.view-own)'
+      responses: { '200': { description: 'OK' } }
+  /waste-bank/transactions:
+    get:
+      tags: [Waste bank]
+      summary: 'My ledger (from, to, type, direction, search = a code)'
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { type: string } }
+        - { name: search, in: query, schema: { type: string } }
+      responses: { '200': { description: 'Paginated entries' } }
+  /waste-bank/transactions/export:
+    get:
+      tags: [Waste bank]
+      summary: 'My ledger as CSV (same filters; rate limited)'
+      responses: { '200': { description: 'CSV' } }
+  /waste-bank/deposits:
+    get:
+      tags: [Waste bank]
+      summary: 'My deposits'
+      responses: { '200': { description: 'Paginated deposits' } }
+  /waste-bank/deposits/{deposit}:
+    parameters: [{ name: deposit, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Waste bank]
+      summary: 'A deposit: kg x price = value per line, rejected kg, points and corrections; others 404'
+      responses: { '200': { description: 'Deposit' }, '404': { description: 'Not mine' } }
+  /waste-bank/redemptions:
+    get:
+      tags: [Waste bank]
+      summary: 'My payout requests'
+      responses: { '200': { description: 'OK' } }
+    post:
+      tags: [Waste bank]
+      summary: 'Ask for a payout (waste-bank.redeem; verified email, password again; holds the amount)'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, method, password]
+              properties:
+                amount: { type: string, pattern: '^[0-9]{1,8}([.][0-9]{1,2})?$', example: '40.31' }
+                method: { type: string, enum: [cash_at_center, mobile_wallet, bank_transfer] }
+                recycling_center_id: { type: integer }
+                receiver: { type: object, description: 'provider + number, or bank_name + account_name + account_number (+ branch); encrypted, never echoed' }
+                password: { type: string, format: password }
+                client_key: { type: string, maxLength: 64 }
+      responses: { '201': { description: 'Payout request' }, '403': { description: 'Email not verified or account frozen' }, '422': { $ref: '#/components/responses/ValidationError' }, '429': { description: 'Rate limit' } }
+  /waste-bank/redemptions/{redemption}:
+    parameters: [{ name: redemption, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Waste bank]
+      summary: 'My payout request with its history'
+      responses: { '200': { description: 'Payout' }, '404': { description: 'Not mine' } }
+  /waste-bank/redemptions/{redemption}/cancel:
+    parameters: [{ name: redemption, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Cancel while pending (the hold is returned once)'
+      responses: { '200': { description: 'Payout' }, '409': { description: 'Not pending' } }
+  /waste-bank/redemptions/{redemption}/cash-code:
+    parameters: [{ name: redemption, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'A new 6-digit cash code (approved cash payouts; shown once, 48 hours)'
+      responses: { '200': { description: 'Code and expiry' }, '409': { description: 'Not an approved cash payout' } }
+  /waste-bank/statements:
+    get:
+      tags: [Waste bank]
+      summary: 'My monthly statements'
+      responses: { '200': { description: 'OK' } }
+    post:
+      tags: [Waste bank]
+      summary: 'Ask for a missing past month (queued)'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [month]
+              properties:
+                month: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+      responses: { '202': { description: 'Queued' }, '422': { description: 'Not a past month' } }
+  /waste-bank/statements/{statement}/download:
+    parameters: [{ name: statement, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Waste bank]
+      summary: 'The PDF (owner, or waste-bank.manage: admin downloads are audited)'
+      responses: { '200': { description: 'PDF' }, '404': { description: 'Not available' } }
+  /recycling-center/redemptions:
+    get:
+      tags: [Waste bank]
+      summary: 'Approved and paid cash payouts at my centers (waste-bank.pay-cash)'
+      responses: { '200': { description: 'OK' } }
+  /recycling-center/redemptions/find:
+    get:
+      tags: [Waste bank]
+      summary: 'Find an approved cash payout at my centers by its code'
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+      responses: { '200': { description: 'Payout' }, '404': { description: 'Not at my centers' } }
+  /recycling-center/redemptions/{redemption}/pay:
+    parameters: [{ name: redemption, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Pay in cash after the resident shows the 6-digit code'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cash_code]
+              properties:
+                cash_code: { type: string, pattern: '^[0-9]{6}$' }
+      responses: { '200': { description: 'Paid' }, '409': { description: 'Already paid or not approved' }, '422': { description: 'Wrong or expired code' }, '423': { description: 'Locked after 5 wrong tries' } }
+  /recycling-center/price-suggestions:
+    get:
+      tags: [Waste bank]
+      summary: 'My price suggestions (material-prices.suggest)'
+      responses: { '200': { description: 'OK' } }
+    post:
+      tags: [Waste bank]
+      summary: 'Suggest a price for one of my centers (an admin decides)'
+      responses: { '201': { description: 'Suggestion' }, '404': { description: 'Not my center' } }
+  /admin/material-prices:
+    get:
+      tags: [Waste bank]
+      summary: 'Every price (status, waste_category_id, recycling_center_id, grade, current)'
+      responses: { '200': { description: 'OK' } }
+    post:
+      tags: [Waste bank]
+      summary: 'Add an active price (closes the old one the day before; confirm a change over 50 %)'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [waste_category_id, grade, price_per_kg, starts_on]
+              properties:
+                waste_category_id: { type: integer }
+                waste_item_id: { type: integer }
+                recycling_center_id: { type: integer }
+                grade: { type: string, enum: [A, B, C] }
+                price_per_kg: { type: string, pattern: '^[0-9]{1,8}([.][0-9]{1,2})?$', example: '40.31' }
+                starts_on: { type: string, format: date }
+                note: { type: string }
+                confirm: { type: boolean }
+      responses: { '201': { description: 'Price' }, '409': { description: 'requires_confirmation' }, '422': { description: 'Overlap or invalid' } }
+  /admin/material-prices/import:
+    post:
+      tags: [Waste bank]
+      summary: 'CSV import (multipart file, commit, confirm): preview with errors by line, then all lines or none'
+      responses: { '200': { description: 'Preview or saved' }, '422': { description: 'Lines with errors, nothing saved' } }
+  /admin/material-prices/suggestions:
+    get:
+      tags: [Waste bank]
+      summary: 'Suggestions and drafts waiting for approval'
+      responses: { '200': { description: 'OK' } }
+  /admin/material-prices/from-estimates:
+    post:
+      tags: [Waste bank]
+      summary: 'Once: drafts from waste_items.estimated_price (kg items), waiting for approval'
+      responses: { '200': { description: 'OK' } }
+  /admin/material-prices/{price}:
+    parameters: [{ name: price, in: path, required: true, schema: { type: integer } }]
+    put:
+      tags: [Waste bank]
+      summary: 'Change a waiting suggestion or draft'
+      responses: { '200': { description: 'Price' }, '409': { description: 'Not waiting' } }
+  /admin/material-prices/{price}/approve:
+    parameters: [{ name: price, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Approve a suggestion (confirm for a change over 50 %)'
+      responses: { '200': { description: 'Price' }, '409': { description: 'Not waiting, or requires_confirmation' } }
+  /admin/material-prices/{price}/reject:
+    parameters: [{ name: price, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Reject a suggestion (reason)'
+      responses: { '200': { description: 'OK' } }
+  /admin/material-prices/{price}/cancel:
+    parameters: [{ name: price, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Cancel a future, never-used price (reason); the previous price runs on'
+      responses: { '200': { description: 'Price' }, '409': { description: 'Started or used' } }
+  /admin/waste-bank:
+    get:
+      tags: [Waste bank]
+      summary: 'Totals, queues, settings and the last ledger check (waste-bank.manage)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/accounts:
+    get:
+      tags: [Waste bank]
+      summary: 'Accounts (search, frozen)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/accounts/{bank}:
+    parameters: [{ name: bank, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Waste bank]
+      summary: 'An account with its ledger and deposits'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/accounts/{bank}/adjustments:
+    parameters: [{ name: bank, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Credit, debit or reverse an entry with a reason; above the limit a second admin approves; never your own account'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, reason]
+              properties:
+                kind: { type: string, enum: [credit, debit, reversal] }
+                amount: { type: string, pattern: '^[0-9]{1,8}([.][0-9]{1,2})?$', example: '40.31' }
+                transaction_id: { type: integer }
+                reason: { type: string, minLength: 3 }
+      responses: { '201': { description: 'Adjustment (applied or pending)' }, '403': { description: 'Own account' }, '409': { description: 'Already reversed' } }
+  /admin/waste-bank/accounts/{bank}/freeze:
+    parameters: [{ name: bank, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Freeze payouts (reason); deposits still arrive'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/accounts/{bank}/unfreeze:
+    parameters: [{ name: bank, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Unfreeze (reason)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/deposits:
+    get:
+      tags: [Waste bank]
+      summary: 'Deposits (status, search)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/deposits/{deposit}:
+    parameters: [{ name: deposit, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Waste bank]
+      summary: 'A deposit with its calculation'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/deposits/{deposit}/approve:
+    parameters: [{ name: deposit, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Credit a deposit waiting for review (not your own)'
+      responses: { '200': { description: 'Deposit' }, '409': { description: 'Not waiting' } }
+  /admin/waste-bank/deposits/{deposit}/reject:
+    parameters: [{ name: deposit, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Do not credit a waiting deposit (reason)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/deposits/{deposit}/recalculate:
+    parameters: [{ name: deposit, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Calculate a deposit waiting for a price again'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/corrections:
+    get:
+      tags: [Waste bank]
+      summary: 'Corrections (status = waiting: the money was already spent)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/corrections/{correction}/apply:
+    parameters: [{ name: correction, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Take a waiting correction now (reason)'
+      responses: { '200': { description: 'Correction' }, '409': { description: 'Not enough available' } }
+  /admin/waste-bank/corrections/{correction}/dismiss:
+    parameters: [{ name: correction, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Do not take it back (reason)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/adjustments:
+    get:
+      tags: [Waste bank]
+      summary: 'Adjustments (status)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/adjustments/{adjustment}/approve:
+    parameters: [{ name: adjustment, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Second approval (not the requester)'
+      responses: { '200': { description: 'Applied' }, '403': { description: 'Own request' } }
+  /admin/waste-bank/adjustments/{adjustment}/reject:
+    parameters: [{ name: adjustment, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Reject a pending adjustment (reason)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/redemptions:
+    get:
+      tags: [Waste bank]
+      summary: 'Payout requests (status, method, search); receiver details masked'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/redemptions/{redemption}:
+    parameters: [{ name: redemption, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Waste bank]
+      summary: 'A payout request with its history'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/redemptions/{redemption}/receiver:
+    parameters: [{ name: redemption, in: path, required: true, schema: { type: integer } }]
+    get:
+      tags: [Waste bank]
+      summary: 'Full receiver details; every opening is audited'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/redemptions/{redemption}/approve:
+    parameters: [{ name: redemption, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Approve (not your own; account not frozen)'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/redemptions/{redemption}/reject:
+    parameters: [{ name: redemption, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Reject (reason); the hold is returned once'
+      responses: { '200': { description: 'OK' } }
+  /admin/waste-bank/redemptions/{redemption}/pay:
+    parameters: [{ name: redemption, in: path, required: true, schema: { type: integer } }]
+    post:
+      tags: [Waste bank]
+      summary: 'Record a wallet or bank transfer sent by hand (reference_number); above the limit not by the approver'
+      responses: { '200': { description: 'Paid' }, '403': { description: 'Two-person rule' }, '409': { description: 'Already paid' } }
+  /admin/waste-bank/check:
+    get:
+      tags: [Waste bank]
+      summary: 'The last ledger check report'
+      responses: { '200': { description: 'OK' } }
+    post:
+      tags: [Waste bank]
+      summary: 'Run the check now (report only, never repairs)'
+      responses: { '200': { description: 'OK' } }
 
 components:
   securitySchemes:

@@ -125,6 +125,8 @@ then fetch again through the API, so every permission and privacy rule still app
 | `smart-bins` (parts `alert`, `task`) | `smart-bins.manage` or `smart-bins.update-level` | `smart-bin.changed` | Bin alerts, bin tasks, the sidebar alert count, bin stops, collectors' bin tasks (STEP 16) |
 | `vehicles` | `vehicles.view` | `vehicle.changed` | Vehicles |
 | `live.recycling-submissions` | `recycling-centers.manage` | `record.changed` | Admin recycling (STEP 18) |
+| `live.waste-bank` | `waste-bank.manage` | `record.changed` (`waste-bank`, account id; no amounts) | Admin waste bank (STEP 19) |
+| `live.material-prices` | `profile.manage` (everyone signed in) | `record.changed` | Price list, price admin, suggestions (STEP 19) |
 | `users.{id}` | that user | `record.changed` for their own pickups, reports, bin reports (STEP 15) and assigned cleanups; `route.changed` for a collector's own route; `pickup.tracking` for a resident's tracking card | Residents' and collectors' own pages |
 
 `App\Services\LiveRecords` (pickups, reports, cleanups, collectors), `RouteBroadcaster` and
@@ -171,3 +173,18 @@ A submission, its materials, photos and **AI photo checks** push `record.changed
 photo, the counter screen shows the check and any grade suggestion without a reload. When a pickup is
 collected, managers' Incoming lists update too. In-app messages (accepted, rejected, received,
 completed, expired, and the reminder the day before a drop-off) are sent once each.
+
+## Waste bank (STEP 19)
+
+Every waste bank account, ledger entry, deposit, correction, payout and statement change pushes
+`record.changed` (`waste-bank`, account id) after commit: to the owner on `users.{id}`, to admins on
+`live.waste-bank`, and for a cash payout to the manager of its center on their `users.{id}`. Prices push
+`record.changed` (`material-prices`, id) on `live.material-prices`. The payload never carries an amount or
+receiver details; pages fetch again through the API. Pages also fetch again after the user's own actions,
+so they stay right when the WebSocket server is down.
+
+In-app messages, each sent once (dedupe key per record and event): deposit credited, deposit waiting
+(price or review), correction applied or waiting, payout approved, paid, rejected or expired, statement
+ready; for admins: missing price, deposit to review, waiting correction, second approval needed, ledger
+check differences, price suggestion; for managers: their price suggestion approved or rejected. The only
+email is "payout paid", without wallet or bank details. Seeding sends none (`WasteBankNotifier::quietly`).

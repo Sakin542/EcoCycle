@@ -93,7 +93,7 @@ function ReportForm({ binId, onBack }) {
             <h1 className="font-serif text-2xl text-forest">{bin.name || bin.bin_code}</h1>
             <p className="text-sm text-ink/65">{bin.location_text}</p>
           </div>
-          <ConditionBadge condition={bin.condition} />
+          <span className="shrink-0"><ConditionBadge condition={bin.condition} /></span>
         </div>
       </section>
 
@@ -213,23 +213,23 @@ export default function ResidentBins() {
               <BinsMap bins={bins} onSelect={setOpenId} focus={here && !term ? here : null} />
             </div>
           ) : (
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {bins.map((b) => (
-                <li key={b.id}>
-                  <button type="button" onClick={() => setOpenId(b.id)} className={`${panel} flex w-full items-start justify-between gap-2 p-4 text-left transition active:scale-[0.99]`}>
-                    <div className="min-w-0">
+                <li key={b.id} className="min-w-0">
+                  <button type="button" onClick={() => setOpenId(b.id)} className={`${panel} flex w-full min-w-0 items-start justify-between gap-2 p-4 text-left transition active:scale-[0.99]`}>
+                    <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold text-ink/50">
                         {b.bin_code}
                         {distance(b.distance_m) && ` · ${distance(b.distance_m)}`}
                       </p>
                       <p className="truncate font-semibold text-forest">{b.name || b.bin_code}</p>
-                      <p className="truncate text-xs text-ink/60">{b.location_text}</p>
+                      <p className="line-clamp-2 text-xs text-ink/60 sm:line-clamp-1" title={b.location_text}>{b.location_text}</p>
                       <p className="mt-1 text-[11px] text-ink/55">
                         {b.bin_type_label}
                         {b.category ? ` · ${b.category.name}` : ''}
                       </p>
                     </div>
-                    <ConditionBadge condition={b.condition} />
+                    <span className="shrink-0"><ConditionBadge condition={b.condition} /></span>
                   </button>
                 </li>
               ))}

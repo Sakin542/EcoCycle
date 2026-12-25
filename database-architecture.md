@@ -41,7 +41,7 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 3. **Addresses follow Bangladesh's hierarchy**: division › district › upazila › area › street. The table was empty when reshaped, so nothing was migrated.
 4. **In-app notifications live in `user_notifications`** (model `App\Models\Notification`, relation `User::appNotifications()`). Laravel reserves the `notifications` table and `User::notifications()` for its database notification channel.
 5. **Balances are caches of ledgers.**
-   - *Waste bank* (money): `waste_banks` holds `current_balance`, `total_deposited`, `total_redeemed`; every change is an immutable `waste_bank_transactions` row with `balance_after`. Only `WasteBankService` writes them, inside a transaction with the account row locked (`SELECT … FOR UPDATE`), so `current_balance` always equals the ledger sum.
+   - *Waste bank* (money): `waste_banks` holds `current_balance`, `total_deposited`, `total_redeemed`; every change is an immutable `waste_bank_transactions` row with `balance_after`. Only `WasteBankService` writes them, inside a transaction with the account row locked (`SELECT … FOR UPDATE`), so `current_balance` always equals the ledger sum. STEP 19 adds `held_balance` (open payouts; available = balance − held), reversals (once), deposits, corrections, adjustments, redemptions and statements: see [waste-bank.md](waste-bank.md).
    - *Reward points*: `rewards` is the ledger (`transaction_type` credit/debit, positive `points`); the balance is computed from approved rows (`User::rewardPointsBalance()`). Spending creates a `reward_redemptions` row and its debit together (`RewardService::redeem`, user row locked against double spending).
    - Ledger rows cannot be updated or deleted: the models throw on `updating`/`deleting`. Corrections are new rows (`reversal`, `adjustment`).
 6. **A request can have several collections** (a failed run is retried), so `collections.collection_request_id` is not unique.
@@ -95,7 +95,11 @@ Because users are soft-deleted, these rules only matter for a deliberate hard de
 | centres, organisations, waste banks `status` | RecordStatus | active, inactive, suspended |
 | `waste_bank_transactions.transaction_type` | BankTransactionType | deposit, withdrawal, adjustment, reversal |
 | `direction`, `rewards.transaction_type` | LedgerDirection | credit, debit |
-| `rewards.reward_type` | RewardType | collection, recycling, waste_report, cleanup_event, referral, redemption, adjustment |
+| `rewards.reward_type` | RewardType | collection, recycling, waste_report, cleanup_event, referral, redemption, adjustment, reversal (STEP 19: points taken back; lowers "earned") |
+| `material_prices.status` | MaterialPriceStatus | active, suggested, rejected, cancelled |
+| `waste_bank_deposits.status` | DepositStatus | pending_price, pending_review, credited, rejected, reversed |
+| `waste_bank_corrections.status` | CorrectionStatus | applied, waiting, dismissed |
+| `waste_bank_redemptions.status` / `method` | WasteBankRedemptionStatus / RedemptionMethod | pending, approved, paid, rejected, cancelled, expired / cash_at_center, mobile_wallet, bank_transfer |
 | `rewards.status` | RewardStatus | pending, approved, cancelled |
 | `reward_redemptions.status` | RedemptionStatus | pending, approved, fulfilled, rejected, cancelled |
 | `waste_transactions.transaction_type` | WasteTransactionType | collection, drop_off, sale, adjustment |
@@ -1023,14 +1027,19 @@ received once), `recycling_tx_center_status_index` (recycling_center_id,processi
 | --- | --- | --- | --- | --- |
 | `id` | bigint unsigned | no | | PK |
 | `user_id` | bigint unsigned | no | | FK → `users` (on delete restrict) |
-| `current_balance` | decimal(12,2) | no | `0.00` | BDT |
+| `account_code` | varchar(20) | yes | | unique (STEP 19), e.g. WB-000001 |
+| `current_balance` | decimal(12,2) | no | `0.00` | BDT; the ledger sum |
+| `held_balance` | decimal(12,2) | no | `0.00` | open payout requests (STEP 19) |
 | `total_deposited` | decimal(12,2) | no | `0.00` | |
 | `total_redeemed` | decimal(12,2) | no | `0.00` | |
 | `status` | varchar(20) | no | `active` | |
+| `frozen_reason` | varchar(255) | yes | | STEP 19 |
+| `frozen_by` | bigint unsigned | yes | | FK → `users` (set null) |
+| `frozen_at` | datetime | yes | | frozen = no payouts |
 | `created_at` | timestamp | yes | | |
 | `updated_at` | timestamp | yes | | |
 
-Indexes: (status), unique (user_id)
+Indexes: (status), unique (user_id), unique `wb_account_code_unique`
 
 #### `waste_bank_transactions`
 
@@ -1043,11 +1052,181 @@ Indexes: (status), unique (user_id)
 | `amount` | decimal(12,2) | no | | |
 | `balance_after` | decimal(12,2) | no | | |
 | `collection_id` | bigint unsigned | yes | | FK → `collections` (on delete restrict) |
+| `reference_type` | varchar(30) | yes | | deposit \| correction \| redemption \| adjustment (STEP 19) |
+| `reference_id` | bigint unsigned | yes | | |
+| `reversed_transaction_id` | bigint unsigned | yes | | FK → `waste_bank_transactions`, unique (reversed once) |
 | `description` | varchar(255) | yes | | |
+| `created_by` | bigint unsigned | yes | | FK → `users` (set null) |
+| `client_key` | varchar(64) | yes | | unique (retry key) |
 | `transacted_at` | datetime | no | | |
 | `created_at` | timestamp | yes | | |
 
-Indexes: (waste_bank_id,transacted_at)
+Indexes: (waste_bank_id,transacted_at), unique `wbt_reference_unique` (reference_type,reference_id,transaction_type)
+
+#### `material_prices`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `waste_category_id` | bigint unsigned | no |  | FK → `waste_categories` (restrict) |
+| `waste_item_id` | bigint unsigned | yes |  | FK → `waste_items` (restrict); NULL = every item |
+| `recycling_center_id` | bigint unsigned | yes |  | FK → `recycling_centers` (restrict); NULL = every center |
+| `grade` | varchar(1) | no |  | A \| B \| C |
+| `price_per_kg` | decimal(10,2) | no |  | BDT |
+| `starts_on` | date | no |  |  |
+| `ends_on` | date | yes |  | NULL = until the next price |
+| `status` | varchar(12) | no | `suggested` | MaterialPriceStatus |
+| `source` | varchar(12) | no | `manual` | manual \| csv \| suggestion \| estimate \| sample |
+| `created_by`, `approved_by`, `decided_by` | bigint unsigned | yes |  | FK → `users` (set null) |
+| `approved_at`, `decided_at` | datetime | yes |  |  |
+| `note` | varchar(255) | yes |  |  |
+| `created_at`, `updated_at` | timestamp | yes |  |  |
+
+Indexes: `mp_cat_grade_status_start_index`, `mp_status_start_index`, `mp_center_status_index`
+
+No two active prices of one scope overlap: checked by `MaterialPriceService` in a transaction that locks the category row (NULLs repeat in MySQL unique keys). A used price never changes (model guard).
+
+#### `waste_bank_deposits`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `deposit_code` | varchar(20) | no |  | unique |
+| `waste_bank_id` | bigint unsigned | no |  | FK → `waste_banks` (restrict) |
+| `recycling_submission_id` | bigint unsigned | no |  | FK → `recycling_submissions` (restrict), **unique** |
+| `recycling_center_id` | bigint unsigned | no |  | FK → `recycling_centers` (restrict) |
+| `received_on` | date | no |  | Asia/Dhaka date: the price date |
+| `total_weight_kg`, `rejected_weight_kg` | decimal(10,2) | no | `0.00` |  |
+| `total_value` | decimal(12,2) | no | `0.00` | sum of rounded lines |
+| `points` | int unsigned | no | `0` |  |
+| `status` | varchar(15) | no |  | DepositStatus |
+| `waste_bank_transaction_id` | bigint unsigned | yes |  | FK → `waste_bank_transactions`, unique |
+| `credited_at`, `reviewed_at` | datetime | yes |  |  |
+| `reviewed_by` | bigint unsigned | yes |  | FK → `users` (set null) |
+| `reason` | varchar(255) | yes |  |  |
+| `missing_prices` | json | yes |  |  |
+| `created_at`, `updated_at` | timestamp | yes |  |  |
+
+Indexes: `wbd_status_date_index`, `wbd_bank_created_index`
+
+#### `waste_bank_deposit_items`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `waste_bank_deposit_id` | bigint unsigned | no |  | FK → `waste_bank_deposits` (cascade) |
+| `recycling_submission_item_id` | bigint unsigned | no |  | FK, **unique** |
+| `waste_category_id`, `waste_item_id` | bigint unsigned | no / yes |  | FK (restrict) |
+| `grade` | varchar(10) | no |  | final grade by staff |
+| `accepted_weight_kg`, `rejected_weight_kg` | decimal(10,2) | no |  |  |
+| `rejected_reason` | varchar(255) | yes |  |  |
+| `price_per_kg` | decimal(10,2) | yes |  | copy of the price used |
+| `material_price_id` | bigint unsigned | yes |  | FK → `material_prices` (restrict) |
+| `value` | decimal(12,2) | yes |  | kg × price, rounded half up |
+| `points_basis` | decimal(12,4) | no | `0` | before rounding down |
+| `created_at`, `updated_at` | timestamp | yes |  |  |
+
+Indexes: `wbdi_price_index`, unique `wbdi_item_unique`
+
+#### `waste_bank_corrections`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `waste_bank_deposit_id` | bigint unsigned | no |  | FK (restrict) |
+| `recycling_submission_item_id` | bigint unsigned | no |  | FK (restrict) |
+| `before`, `after` | json | no |  | kg, grade, price, value, points basis |
+| `value_change` | decimal(12,2) | no |  | negative = taken back |
+| `points_change` | int | no |  |  |
+| `status` | varchar(15) | no |  | CorrectionStatus |
+| `reason` | varchar(255) | no |  |  |
+| `corrected_by`, `decided_by` | bigint unsigned | yes |  | FK → `users` (set null) |
+| `waste_bank_transaction_id` | bigint unsigned | yes |  | FK, unique |
+| `reward_id` | bigint unsigned | yes |  | FK → `rewards`, unique |
+| `decided_at` | datetime | yes |  |  |
+| `decision_note` | varchar(255) | yes |  |  |
+| `created_at`, `updated_at` | timestamp | yes |  |  |
+
+Indexes: `wbc_status_created_index`
+
+#### `waste_bank_adjustments`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `waste_bank_id` | bigint unsigned | no |  | FK (restrict) |
+| `kind` | varchar(10) | no |  | credit \| debit \| reversal |
+| `amount` | decimal(12,2) | no |  |  |
+| `target_transaction_id` | bigint unsigned | yes |  | FK → `waste_bank_transactions` (the reversed entry) |
+| `reason` | varchar(255) | no |  |  |
+| `status` | varchar(10) | no |  | pending \| applied \| rejected |
+| `requested_by` | bigint unsigned | no |  | FK → `users` (restrict) |
+| `decided_by` | bigint unsigned | yes |  | FK → `users` (set null) |
+| `decided_at` | datetime | yes |  |  |
+| `decision_note` | varchar(255) | yes |  |  |
+| `waste_bank_transaction_id` | bigint unsigned | yes |  | FK, unique |
+| `created_at`, `updated_at` | timestamp | yes |  |  |
+
+Indexes: `wba_status_created_index`
+
+#### `waste_bank_redemptions`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `redemption_code` | varchar(20) | no |  | unique |
+| `waste_bank_id` | bigint unsigned | no |  | FK (restrict) |
+| `amount` | decimal(12,2) | no |  | BDT |
+| `method` | varchar(20) | no |  | RedemptionMethod |
+| `recycling_center_id` | bigint unsigned | yes |  | FK (cash) |
+| `receiver_details` | text | yes |  | **encrypted**, hidden |
+| `receiver_masked` | varchar(60) | yes |  |  |
+| `status` | varchar(12) | no |  | WasteBankRedemptionStatus |
+| `requested_on` | date | no |  | Dhaka day, for the daily limit |
+| `cash_code_hash` | varchar(255) | yes |  | hash only |
+| `cash_code_expires_at`, `cash_code_locked_at` | datetime | yes |  |  |
+| `cash_code_tries` | tinyint unsigned | no | `0` |  |
+| `reference_number` | varchar(100) | yes |  |  |
+| `approved_by`, `paid_by`, `decided_by` | bigint unsigned | yes |  | FK → `users` (set null) |
+| `approved_at`, `paid_at`, `decided_at` | datetime | yes |  |  |
+| `reason` | varchar(255) | yes |  |  |
+| `client_key` | varchar(64) | yes |  | unique |
+| `waste_bank_transaction_id` | bigint unsigned | yes |  | FK, unique (the one withdrawal) |
+| `created_at`, `updated_at` | timestamp | yes |  |  |
+
+Indexes: `wbr_bank_status_index`, `wbr_bank_day_index`, `wbr_status_approved_index`, `wbr_center_status_index`
+
+#### `waste_bank_redemption_histories`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `waste_bank_redemption_id` | bigint unsigned | no |  | FK (restrict) |
+| `old_status`, `new_status` | varchar(12) | yes / no |  |  |
+| `changed_by` | bigint unsigned | yes |  | FK → `users` (set null) |
+| `note` | varchar(255) | yes |  |  |
+| `created_at` | timestamp | yes |  |  |
+
+Indexes: `wbrh_redemption_index`
+
+Append-only (model guard).
+
+#### `waste_bank_statements`
+
+| Column | Type | Null | Default | Key / reference |
+| --- | --- | --- | --- | --- |
+| `id` | bigint unsigned | no |  | PK |
+| `waste_bank_id` | bigint unsigned | no |  | FK (restrict) |
+| `month` | char(7) | no |  | YYYY-MM (Dhaka) |
+| `path` | varchar(255) | yes |  | private disk, hidden |
+| `opening_balance`, `total_in`, `total_out`, `closing_balance`, `held_at_end` | decimal(12,2) | no | `0.00` |  |
+| `entries` | int unsigned | no | `0` |  |
+| `points` | int | no | `0` |  |
+| `status` | varchar(10) | no |  | ready \| failed |
+| `error` | varchar(255) | yes |  |  |
+| `created_at`, `updated_at` | timestamp | yes |  |  |
+
+Indexes: unique `wbs_bank_month_unique` (waste_bank_id,month), `wbs_month_status_index`
 
 #### `rewards`
 

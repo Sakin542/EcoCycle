@@ -11,6 +11,7 @@ use App\Http\Controllers\API\Admin\CollectionAssignmentController;
 use App\Http\Controllers\API\Admin\CollectionRouteController;
 use App\Http\Controllers\API\Admin\CollectionSchedulingController;
 use App\Http\Controllers\API\Admin\CollectorController;
+use App\Http\Controllers\API\Admin\MaterialPriceController as AdminMaterialPriceController;
 use App\Http\Controllers\API\Admin\MissedPickupManagementController;
 use App\Http\Controllers\API\Admin\PickupTimeSlotController as AdminPickupTimeSlotController;
 use App\Http\Controllers\API\Admin\RecyclingCenterController as AdminRecyclingCenterController;
@@ -21,12 +22,16 @@ use App\Http\Controllers\API\Admin\SmartBinRecordsController;
 use App\Http\Controllers\API\Admin\VehicleController;
 use App\Http\Controllers\API\Admin\VehicleCostReportController;
 use App\Http\Controllers\API\Admin\VehicleRecordsController;
+use App\Http\Controllers\API\Admin\WasteBankController as AdminWasteBankController;
+use App\Http\Controllers\API\Admin\WasteBankRedemptionController as AdminRedemptionController;
 use App\Http\Controllers\API\Admin\WasteCategoryManagementController;
 use App\Http\Controllers\API\Admin\WasteItemManagementController;
 use App\Http\Controllers\API\Admin\WasteReportDuplicateController;
 use App\Http\Controllers\API\Admin\WasteReportManagementController;
 use App\Http\Controllers\API\Admin\WasteReportVerificationController;
 use App\Http\Controllers\API\AuthController;
+use App\Http\Controllers\API\CenterPriceSuggestionController;
+use App\Http\Controllers\API\CenterRedemptionController;
 use App\Http\Controllers\API\CenterReviewController;
 use App\Http\Controllers\API\CenterSubmissionController;
 use App\Http\Controllers\API\CleanupAssignmentController;
@@ -48,6 +53,7 @@ use App\Http\Controllers\API\HealthController;
 use App\Http\Controllers\API\ImpactController;
 use App\Http\Controllers\API\LocationController;
 use App\Http\Controllers\API\ManagerRecyclingCenterController;
+use App\Http\Controllers\API\MaterialPriceController;
 use App\Http\Controllers\API\MissedPickupController;
 use App\Http\Controllers\API\MyWasteController;
 use App\Http\Controllers\API\NotificationController;
@@ -65,6 +71,9 @@ use App\Http\Controllers\API\RewardController;
 use App\Http\Controllers\API\RoleController;
 use App\Http\Controllers\API\TokenController;
 use App\Http\Controllers\API\UserController;
+use App\Http\Controllers\API\WasteBankController;
+use App\Http\Controllers\API\WasteBankRedemptionController;
+use App\Http\Controllers\API\WasteBankStatementController;
 use App\Http\Controllers\API\WasteCategoryController;
 use App\Http\Controllers\API\WasteItemController;
 use App\Http\Controllers\API\WasteReportController;
@@ -672,6 +681,87 @@ Route::prefix('v1')->name('api.v1.')->middleware('throttle:api')->group(function
             Route::get('/recycling/submissions/{submission}', [AdminRecyclingController::class, 'show'])->whereNumber('submission')->name('recycling.submissions.show');
             Route::patch('/recycling/items/{item}/correct', [AdminRecyclingController::class, 'correct'])->whereNumber('item')->name('recycling.items.correct');
         });
+        // --- Waste bank: material prices (STEP 19 Part A) ------------------------------
+        // Everyone signed in: today's prices, the 30-day chart and the calculator (an estimate).
+        Route::prefix('material-prices')->name('material-prices.')->middleware('permission:profile.manage')->group(function () {
+            Route::get('/', [MaterialPriceController::class, 'today'])->name('today');
+            Route::get('/history', [MaterialPriceController::class, 'history'])->name('history');
+            Route::get('/estimate', [MaterialPriceController::class, 'estimate'])->name('estimate');
+        });
+        // Managers suggest prices for their own centers only.
+        Route::prefix('recycling-center/price-suggestions')->name('recycling-center.price-suggestions.')->middleware('permission:material-prices.suggest')->group(function () {
+            Route::get('/', [CenterPriceSuggestionController::class, 'index'])->name('index');
+            Route::post('/', [CenterPriceSuggestionController::class, 'store'])->middleware('throttle:recycling-submissions')->name('store');
+        });
+        // Admins: every price, add, CSV import (preview, then all or nothing), suggestions, cancel.
+        Route::prefix('admin/material-prices')->name('admin.material-prices.')->middleware('permission:material-prices.manage')->group(function () {
+            Route::get('/', [AdminMaterialPriceController::class, 'index'])->name('index');
+            Route::post('/', [AdminMaterialPriceController::class, 'store'])->name('store');
+            Route::get('/suggestions', [AdminMaterialPriceController::class, 'suggestions'])->name('suggestions');
+            Route::post('/import', [AdminMaterialPriceController::class, 'import'])->middleware('throttle:recycling-photos')->name('import');
+            Route::post('/from-estimates', [AdminMaterialPriceController::class, 'fromEstimates'])->name('from-estimates');
+            Route::put('/{price}', [AdminMaterialPriceController::class, 'update'])->whereNumber('price')->name('update');
+            Route::post('/{price}/approve', [AdminMaterialPriceController::class, 'approve'])->whereNumber('price')->name('approve');
+            Route::post('/{price}/reject', [AdminMaterialPriceController::class, 'reject'])->whereNumber('price')->name('reject');
+            Route::post('/{price}/cancel', [AdminMaterialPriceController::class, 'cancel'])->whereNumber('price')->name('cancel');
+        });
+
+        // --- Waste bank (STEP 19 Parts B-D) ---------------------------------------------
+        // Residents: their own account only (another resident's record answers 404).
+        Route::prefix('waste-bank')->name('waste-bank.')->middleware('permission:waste-bank.view-own')->group(function () {
+            Route::get('/', [WasteBankController::class, 'summary'])->name('summary');
+            Route::get('/transactions', [WasteBankController::class, 'transactions'])->name('transactions');
+            Route::get('/transactions/export', [WasteBankController::class, 'export'])->middleware('throttle:waste-bank-exports')->name('transactions.export');
+            Route::get('/deposits', [WasteBankController::class, 'deposits'])->name('deposits.index');
+            Route::get('/deposits/{deposit}', [WasteBankController::class, 'deposit'])->whereNumber('deposit')->name('deposits.show');
+            // Part C: payouts (waste-bank.redeem to ask for one).
+            Route::get('/redemptions', [WasteBankRedemptionController::class, 'index'])->name('redemptions.index');
+            Route::get('/redemptions/{redemption}', [WasteBankRedemptionController::class, 'show'])->whereNumber('redemption')->name('redemptions.show');
+            Route::post('/redemptions', [WasteBankRedemptionController::class, 'store'])->middleware(['permission:waste-bank.redeem', 'throttle:waste-bank-redemptions'])->name('redemptions.store');
+            Route::post('/redemptions/{redemption}/cancel', [WasteBankRedemptionController::class, 'cancel'])->whereNumber('redemption')->middleware('throttle:waste-bank-redemptions')->name('redemptions.cancel');
+            Route::post('/redemptions/{redemption}/cash-code', [WasteBankRedemptionController::class, 'cashCode'])->whereNumber('redemption')->middleware(['permission:waste-bank.redeem', 'throttle:waste-bank-cash-codes'])->name('redemptions.cash-code');
+            // Part D: monthly statements (PDF).
+            Route::get('/statements', [WasteBankStatementController::class, 'index'])->name('statements.index');
+            Route::post('/statements', [WasteBankStatementController::class, 'store'])->middleware('throttle:waste-bank-exports')->name('statements.store');
+        });
+        // Statement download: the owner, or an admin with waste-bank.manage (checked in the controller).
+        Route::get('/waste-bank/statements/{statement}/download', [WasteBankStatementController::class, 'download'])->whereNumber('statement')
+            ->middleware(['permission:waste-bank.view-own|waste-bank.manage', 'throttle:waste-bank-exports'])->name('waste-bank.statements.download');
+        // Center managers: approved cash payouts at their own centers only.
+        Route::prefix('recycling-center/redemptions')->name('recycling-center.redemptions.')->middleware('permission:waste-bank.pay-cash')->group(function () {
+            Route::get('/', [CenterRedemptionController::class, 'index'])->name('index');
+            Route::get('/find', [CenterRedemptionController::class, 'find'])->middleware('throttle:waste-bank-cash-codes')->name('find');
+            Route::post('/{redemption}/pay', [CenterRedemptionController::class, 'pay'])->whereNumber('redemption')->middleware('throttle:waste-bank-cash-codes')->name('pay');
+        });
+        // Admins: totals, accounts, review queues, corrections, adjustments, freezing, check report.
+        Route::prefix('admin/waste-bank')->name('admin.waste-bank.')->middleware('permission:waste-bank.manage')->group(function () {
+            Route::get('/', [AdminWasteBankController::class, 'summary'])->name('summary');
+            Route::get('/accounts', [AdminWasteBankController::class, 'accounts'])->name('accounts.index');
+            Route::get('/accounts/{bank}', [AdminWasteBankController::class, 'account'])->whereNumber('bank')->name('accounts.show');
+            Route::post('/accounts/{bank}/adjustments', [AdminWasteBankController::class, 'storeAdjustment'])->whereNumber('bank')->name('accounts.adjustments.store');
+            Route::post('/accounts/{bank}/freeze', [AdminWasteBankController::class, 'freeze'])->whereNumber('bank')->name('accounts.freeze');
+            Route::post('/accounts/{bank}/unfreeze', [AdminWasteBankController::class, 'unfreeze'])->whereNumber('bank')->name('accounts.unfreeze');
+            Route::get('/deposits', [AdminWasteBankController::class, 'deposits'])->name('deposits.index');
+            Route::get('/deposits/{deposit}', [AdminWasteBankController::class, 'deposit'])->whereNumber('deposit')->name('deposits.show');
+            Route::post('/deposits/{deposit}/approve', [AdminWasteBankController::class, 'approveDeposit'])->whereNumber('deposit')->name('deposits.approve');
+            Route::post('/deposits/{deposit}/reject', [AdminWasteBankController::class, 'rejectDeposit'])->whereNumber('deposit')->name('deposits.reject');
+            Route::post('/deposits/{deposit}/recalculate', [AdminWasteBankController::class, 'recalculateDeposit'])->whereNumber('deposit')->name('deposits.recalculate');
+            Route::get('/corrections', [AdminWasteBankController::class, 'corrections'])->name('corrections.index');
+            Route::post('/corrections/{correction}/apply', [AdminWasteBankController::class, 'applyCorrection'])->whereNumber('correction')->name('corrections.apply');
+            Route::post('/corrections/{correction}/dismiss', [AdminWasteBankController::class, 'dismissCorrection'])->whereNumber('correction')->name('corrections.dismiss');
+            Route::get('/adjustments', [AdminWasteBankController::class, 'adjustments'])->name('adjustments.index');
+            Route::post('/adjustments/{adjustment}/approve', [AdminWasteBankController::class, 'approveAdjustment'])->whereNumber('adjustment')->name('adjustments.approve');
+            Route::post('/adjustments/{adjustment}/reject', [AdminWasteBankController::class, 'rejectAdjustment'])->whereNumber('adjustment')->name('adjustments.reject');
+            Route::get('/redemptions', [AdminRedemptionController::class, 'index'])->name('redemptions.index');
+            Route::get('/redemptions/{redemption}', [AdminRedemptionController::class, 'show'])->whereNumber('redemption')->name('redemptions.show');
+            Route::get('/redemptions/{redemption}/receiver', [AdminRedemptionController::class, 'receiver'])->whereNumber('redemption')->middleware('throttle:waste-bank-cash-codes')->name('redemptions.receiver');
+            Route::post('/redemptions/{redemption}/approve', [AdminRedemptionController::class, 'approve'])->whereNumber('redemption')->name('redemptions.approve');
+            Route::post('/redemptions/{redemption}/reject', [AdminRedemptionController::class, 'reject'])->whereNumber('redemption')->name('redemptions.reject');
+            Route::post('/redemptions/{redemption}/pay', [AdminRedemptionController::class, 'pay'])->whereNumber('redemption')->middleware('throttle:waste-bank-redemptions')->name('redemptions.pay');
+            Route::get('/check', [AdminWasteBankController::class, 'check'])->name('check');
+            Route::post('/check', [AdminWasteBankController::class, 'runCheck'])->middleware('throttle:waste-bank-exports')->name('check.run');
+        });
+
         Route::get('/feedback', [FeedbackController::class, 'index'])
             ->middleware('permission:feedback.create|reports.view')->name('feedback.index');
     });

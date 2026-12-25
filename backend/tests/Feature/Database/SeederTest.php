@@ -6,6 +6,7 @@ use App\Models\WasteBank;
 use App\Models\WasteCategory;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -24,6 +25,8 @@ class SeederTest extends TestCase
         'recycling_center_reviews', 'recycling_processing_logs',
         // STEP 18
         'recycling_submissions', 'recycling_submission_items', 'recycling_submission_histories', 'material_grading_guides',
+        // STEP 19
+        'material_prices', 'waste_bank_deposits', 'waste_bank_deposit_items', 'waste_bank_redemptions', 'waste_bank_redemption_histories',
     ];
 
     /** @return array<string, int> */
@@ -68,6 +71,13 @@ class SeederTest extends TestCase
                 ->selectRaw("SUM(CASE WHEN direction = 'credit' THEN amount ELSE -amount END) AS total")->value('total');
             $this->assertSame($bank->current_balance, number_format((float) $sum, 2, '.', ''));
         }
+
+        // STEP 19: example prices, one deposit, payouts; seeding twice never adds money; the check agrees.
+        $this->assertGreaterThan(0, DB::table('material_prices')->where('source', 'sample')->count());
+        $this->assertSame(0, DB::table('material_prices')->where('source', 'sample')->where(fn ($q) => $q->whereNull('note')->orWhere('note', 'not like', '%Not a market price%'))->count());
+        $this->assertSame(1, $first['waste_bank_deposits']);
+        $this->assertSame(2, $first['waste_bank_redemptions']);
+        $this->assertSame(0, Artisan::call('ecocycle:check-waste-bank'), Artisan::output());
     }
 
     public function test_reseeding_keeps_recycling_center_changes(): void

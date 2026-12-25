@@ -3,7 +3,7 @@
 //   stats / chart  -> GET /api/v1/waste-reports (aggregated)
 //   pickups        -> GET /api/v1/collections
 //   centers        -> GET /api/v1/recycling-centers
-//   rewards        -> GET /api/v1/waste-bank/account
+//   rewards        -> GET /api/v1/waste-bank (waste bank summary, STEP 19)
 // Dates are generated relative to today so the sample never looks stale.
 
 const day = (offset, hour = 0, minute = 0) => {

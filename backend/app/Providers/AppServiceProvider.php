@@ -6,6 +6,10 @@ use App\Contracts\ImageSimilarity;
 use App\Contracts\RouteDistanceCalculator;
 use App\Events\BinOverflowDetected;
 use App\Events\BinProblemReported;
+use App\Events\MaterialPriceActivated;
+use App\Events\RecyclingSubmissionCompleted;
+use App\Jobs\WasteBank\CreateDepositJob;
+use App\Models\MaterialPrice;
 use App\Services\ImageSimilarity\NullImageSimilarity;
 use App\Services\LiveRecords;
 use App\Services\Recycling\SubmissionLifecycle;
@@ -16,6 +20,7 @@ use App\Services\SmartBins\Estimation\BinFillEstimator;
 use App\Services\SmartBins\Estimation\FillLevelEstimator;
 use App\Services\SmartBins\SmartBinBroadcaster;
 use App\Services\VehicleBroadcaster;
+use App\Services\WasteBank\DepositService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -64,6 +69,11 @@ class AppServiceProvider extends ServiceProvider
         // STEP 16: quick alerts from the STEP 14 events (after the transaction is saved).
         Event::listen(BinOverflowDetected::class, fn (BinOverflowDetected $e) => app(BinAlertQueue::class)->touched($e->bin->id));
         Event::listen(BinProblemReported::class, fn (BinProblemReported $e) => app(BinAlertQueue::class)->touched($e->report->smart_bin_id));
+        // STEP 19: a completed submission becomes a waste bank deposit (queued, once); a new price
+        // recalculates deposits that waited for it.
+        Event::listen(RecyclingSubmissionCompleted::class, fn (RecyclingSubmissionCompleted $e) => CreateDepositJob::dispatch($e->submissionId));
+        Event::listen(MaterialPriceActivated::class, fn (MaterialPriceActivated $e) => app(DepositService::class)->retryPending(
+            (int) MaterialPrice::query()->whereKey($e->materialPriceId)->value('waste_category_id') ?: null));
     }
 
     private function configureRateLimiting(): void
@@ -137,6 +147,17 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('recycling-photos', fn (Request $request) => [
             Limit::perMinute(20)->by('rcp-min|'.($request->user()?->id ?: $request->ip())),
             Limit::perDay(300)->by('rcp-day|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        // STEP 19: waste bank. CSV / PDF downloads; payout requests; cash codes (the counter tries a code).
+        RateLimiter::for('waste-bank-exports', fn (Request $request) => [
+            Limit::perMinute(6)->by('wbx-min|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        RateLimiter::for('waste-bank-redemptions', fn (Request $request) => [
+            Limit::perMinute(5)->by('wbr-min|'.($request->user()?->id ?: $request->ip())),
+            Limit::perDay(30)->by('wbr-day|'.($request->user()?->id ?: $request->ip())),
+        ]);
+        RateLimiter::for('waste-bank-cash-codes', fn (Request $request) => [
+            Limit::perMinute(10)->by('wbc-min|'.($request->user()?->id ?: $request->ip())),
         ]);
         RateLimiter::for('recycling-code-search', fn (Request $request) => [
             Limit::perMinute(30)->by('rcs-min|'.($request->user()?->id ?: $request->ip())),

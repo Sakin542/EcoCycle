@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A resident's recyclables for one center (STEP 18): a drop-off (they show the code at the
@@ -87,5 +88,11 @@ class RecyclingSubmission extends Model
     public function isPickup(): bool
     {
         return $this->method === SubmissionMethod::Pickup;
+    }
+
+    /** STEP 19: the waste bank deposit this submission earned. */
+    public function deposit(): HasOne
+    {
+        return $this->hasOne(WasteBankDeposit::class);
     }
 }

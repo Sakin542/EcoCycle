@@ -75,6 +75,14 @@ const MyRecycling = lazy(() => import('./pages/MyRecycling'))
 const RecyclingSubmissionDetail = lazy(() => import('./pages/RecyclingSubmissionDetail'))
 const RecyclingCounter = lazy(() => import('./pages/RecyclingCounter'))
 const AdminRecycling = lazy(() => import('./pages/AdminRecycling'))
+// STEP 19: waste bank
+const WasteBank = lazy(() => import('./pages/WasteBank'))
+const WasteBankDeposit = lazy(() => import('./pages/WasteBankDeposit'))
+const MaterialPrices = lazy(() => import('./pages/MaterialPrices'))
+const CenterCashPayouts = lazy(() => import('./pages/CenterCashPayouts'))
+const CenterPriceSuggestions = lazy(() => import('./pages/CenterPriceSuggestions'))
+const AdminMaterialPrices = lazy(() => import('./pages/AdminMaterialPrices'))
+const AdminWasteBank = lazy(() => import('./pages/AdminWasteBank'))
 
 /** Shown for the moment a page's code is loading. */
 function PageLoading() {
@@ -246,6 +254,13 @@ function Shell() {
           ['/dashboard/recycling/:id', RecyclingSubmissionDetail],
           ['/manage/recycling-counter', RecyclingCounter],
           ['/admin/recycling', AdminRecycling],
+          ['/dashboard/waste-bank', WasteBank],
+          ['/dashboard/waste-bank/deposits/:id', WasteBankDeposit],
+          ['/dashboard/material-prices', MaterialPrices],
+          ['/manage/cash-payouts', CenterCashPayouts],
+          ['/manage/price-suggestions', CenterPriceSuggestions],
+          ['/admin/material-prices', AdminMaterialPrices],
+          ['/admin/waste-bank', AdminWasteBank],
         ].map(([path, Page]) => (
           <Route
             key={path}

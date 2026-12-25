@@ -42,5 +42,5 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(new ApiExceptionRenderer);
 
         // Never write request passwords into logs or debug output.
-        $exceptions->dontFlash(['password', 'password_confirmation', 'current_password']);
+        $exceptions->dontFlash(['password', 'password_confirmation', 'current_password', 'receiver', 'cash_code']);
     })->create();

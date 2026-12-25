@@ -4,6 +4,7 @@ import { addSubmissionPhoto, cancelSubmission, deleteSubmissionPhoto, mySubmissi
 import { FormError, inputClass } from '../components/AuthLayout'
 import DashboardShell, { fillColumn, panel } from '../components/dashboard/DashboardShell'
 import { Empty, GradeBadge, Loading, StageSteps, SubmissionBadge, Timeline, estimateText, firstError, fmtDate, fmtKg, materialName } from '../components/recycling/recyclingKit'
+import { bdt } from '../components/wastebank/bankKit'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { useToast } from '../components/ui/Toast'
 import { useLiveVersion } from '../live'
@@ -141,6 +142,15 @@ export default function RecyclingSubmissionDetail() {
             <SubmissionBadge status={s.status} size="lg" />
           </header>
 
+          {s.deposit && (
+            <Link to={`/dashboard/waste-bank/deposits/${s.deposit.id}`} className={`${panel} flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-sage-50`}>
+              <span className="text-sm">
+                <span aria-hidden="true">৳ </span>Waste bank deposit <span className="font-mono text-xs">{s.deposit.deposit_code}</span>: <b>{s.deposit.status_label}</b>
+                {s.deposit.status === 'credited' && <> · {bdt(s.deposit.total_value)} · {s.deposit.points} pts</>}
+              </span>
+              <span className="text-sm font-semibold text-forest underline">See how it was calculated</span>
+            </Link>
+          )}
           <section className={`${panel} p-5`} aria-label="Progress">
             <StageSteps stage={s.stage} />
             {s.reason && ['rejected', 'cancelled', 'expired'].includes(s.status) && <p className="mt-2 text-sm text-ink/70">Reason: {s.reason}</p>}

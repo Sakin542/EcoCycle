@@ -284,6 +284,43 @@ return [
         'grading_target' => ['photos' => 200, 'lots' => 50, 'places' => 3],
     ],
 
+    // STEP 19: waste bank (BDT). Money is always a decimal string worked out with bcmath.
+    'waste_bank' => [
+        'timezone' => 'Asia/Dhaka',
+        'currency' => 'BDT',
+        // Material prices: warn (and ask to confirm) when a new price differs from the old one by more than this.
+        'price_change_warn_percent' => 50,
+        'price_history_days' => 30,
+        // Deposits: completed submissions received on or after this Dhaka date are paid. Empty = the
+        // automatic deposits (listener and hourly catch-up) are switched off, so nothing old is paid by surprise.
+        'deposits_from' => env('WASTE_BANK_DEPOSITS_FROM'),
+        // A deposit above this total waits for an admin before it is credited.
+        'review_above' => env('WASTE_BANK_REVIEW_ABOVE', '5000.00'),
+        // Admin adjustments and reversals above this need a second admin.
+        'second_approval_above' => env('WASTE_BANK_SECOND_APPROVAL_ABOVE', '1000.00'),
+        // Points: per accepted kg, times the grade factor; lines are added, then rounded down.
+        'points' => [
+            'per_kg' => '10',
+            'grade_factor' => ['A' => '1.2', 'B' => '1.0', 'C' => '0.5'],
+        ],
+        // Redemptions (Part C). Staff pay by hand: cash at a center, or a mobile wallet / bank transfer outside the app.
+        'redemption' => [
+            'min' => env('WASTE_BANK_REDEEM_MIN', '100.00'),
+            'max_per_day' => env('WASTE_BANK_REDEEM_MAX_PER_DAY', '5000.00'),
+            'max_open' => 1,
+            'two_person_above' => env('WASTE_BANK_TWO_PERSON_ABOVE', '1000.00'),
+            'expire_after_days' => 14,
+            'cash_code_hours' => 48,
+            'cash_code_max_tries' => 5,
+        ],
+        // Monthly statements (Part D): last month's, on the 1st at this time (Dhaka).
+        'statements' => [
+            'run_at' => '02:00',
+            'disk' => 'local',
+            'folder' => 'waste-bank/statements',
+        ],
+    ],
+
     // STEP 17: recycling center management.
     'recycling_centers' => [
         'timezone' => 'Asia/Dhaka',

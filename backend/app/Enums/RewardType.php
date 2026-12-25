@@ -12,6 +12,7 @@ enum RewardType: string
     case Referral = 'referral';
     case Redemption = 'redemption';
     case Adjustment = 'adjustment';
+    case Reversal = 'reversal';
 
     public function label(): string
     {
@@ -23,6 +24,7 @@ enum RewardType: string
             self::Referral => 'Referral',
             self::Redemption => 'Redeemed',
             self::Adjustment => 'Adjustment',
+            self::Reversal => 'Taken back (correction)',
         };
     }
 

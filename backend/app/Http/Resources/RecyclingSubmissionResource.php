@@ -9,6 +9,7 @@ use App\Models\RecyclingSubmissionItem;
 use App\Services\Recycling\GradeSuggestionService;
 use App\Services\Recycling\PhotoCheckService;
 use App\Services\Recycling\RecyclingSubmissionService;
+use App\Services\WasteBank\DepositService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -85,6 +86,12 @@ class RecyclingSubmissionResource extends JsonResource
             'accepted_at' => $s->accepted_at?->toIso8601String(),
             'received_at' => $s->received_at?->toIso8601String(),
             'completed_at' => $s->completed_at?->toIso8601String(),
+            // STEP 19: the waste bank deposit this submission earned (detail pages only).
+            'deposit' => $this->when($this->detail && $s->status === SubmissionStatus::Completed, function () use ($s) {
+                $d = app(DepositService::class)->ready() ? $s->deposit()->first() : null;
+
+                return $d ? ['id' => $d->id, 'deposit_code' => $d->deposit_code, 'status' => $d->status?->value, 'status_label' => $d->status?->label(), 'total_value' => (string) $d->total_value, 'points' => (int) $d->points] : null;
+            }),
             'created_at' => $s->created_at?->toIso8601String(),
             'suggestion_after_choice' => $this->when($this->staff, fn () => (bool) config('ecocycle.recycling.suggestion_after_choice')),
         ];

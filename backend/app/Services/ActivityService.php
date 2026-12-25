@@ -10,9 +10,13 @@ use App\Models\CollectionStatusHistory;
 use App\Models\RecyclingSubmissionHistory;
 use App\Models\Reward;
 use App\Models\User;
+use App\Models\WasteBank;
+use App\Models\WasteBankTransaction;
 use App\Models\WasteReportStatusHistory;
+use App\Services\WasteBank\WasteBankPresenter;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * One timeline of what happened to the user's own things: their pickups (status history
@@ -24,7 +28,7 @@ class ActivityService
     /** Newest entries looked at per source; the timeline covers at most this much history. */
     private const PER_SOURCE = 300;
 
-    public const TYPES = ['pickup', 'report', 'reward', 'recycling'];
+    public const TYPES = ['pickup', 'report', 'reward', 'recycling', 'waste_bank'];
 
     public function paginate(User $user, ?string $type = null, int $perPage = 20, int $page = 1): LengthAwarePaginator
     {
@@ -33,6 +37,7 @@ class ActivityService
             ->when(! $type || $type === 'report', fn (Collection $c) => $c->concat($this->reports($user)))
             ->when(! $type || $type === 'reward', fn (Collection $c) => $c->concat($this->rewards($user)))
             ->when(! $type || $type === 'recycling', fn (Collection $c) => $c->concat($this->recycling($user)))
+            ->when(! $type || $type === 'waste_bank', fn (Collection $c) => $c->concat($this->wasteBank($user)))
             ->sortByDesc('at')->values();
 
         return new LengthAwarePaginator($items->forPage($page, $perPage)->values(), $items->count(), $perPage, $page);
@@ -148,6 +153,26 @@ class ActivityService
                 'path' => '/dashboard/rewards',
                 'at' => $r->awarded_at?->toIso8601String(),
             ]);
+    }
+
+    /** STEP 19: money in and out of the resident's waste bank (BDT, as strings). @return Collection<int, array<string, mixed>> */
+    private function wasteBank(User $user): Collection
+    {
+        $bank = WasteBank::query()->where('user_id', $user->id)->first();
+        if (! $bank || ! Schema::hasColumn('waste_bank_transactions', 'reference_type')) {
+            return collect();
+        }
+        $rows = WasteBankTransaction::query()->where('waste_bank_id', $bank->id)->latest('transacted_at')->limit(self::PER_SOURCE)->get();
+
+        return app(WasteBankPresenter::class)->rows($rows)->map(fn (array $r) => [
+            'id' => 'waste-bank-'.$r['id'],
+            'type' => 'waste_bank',
+            'title' => $r['type_label'].': '.($r['amount_in'] ? '+'.$r['amount_in'] : '−'.$r['amount_out']).' BDT',
+            'detail' => trim($r['code'].($r['materials'] ? ' · '.$r['materials'] : ''), ' ·'),
+            'status' => $r['status'],
+            'path' => $r['path'] ?? '/dashboard/waste-bank',
+            'at' => $r['date'],
+        ]);
     }
 
     /** Status columns may come back as an enum (model cast) or a plain string. */

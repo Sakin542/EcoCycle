@@ -26,6 +26,10 @@ export const navItems = [
   { label: 'My Recycling', icon: 'table', to: '/dashboard/recycling', permission: 'recycling.submit' },
   { label: 'My Recycling Center', icon: 'recycle', to: '/manage/recycling-center', permission: 'recycling-center.manage-own' },
   { label: 'Recycling Counter', icon: 'bag', to: '/manage/recycling-counter', permission: 'incoming-waste.view' },
+  { label: 'Cash Payouts', icon: 'wallet', to: '/manage/cash-payouts', permission: 'waste-bank.pay-cash' },
+  { label: 'Price Suggestions', icon: 'chart', to: '/manage/price-suggestions', permission: 'material-prices.suggest' },
+  { label: 'Waste Bank', icon: 'wallet', to: '/dashboard/waste-bank', permission: 'waste-bank.view-own' },
+  { label: 'Material Prices', icon: 'chart', to: '/dashboard/material-prices' },
   { label: 'Rewards', icon: 'trophy', to: '/dashboard/rewards' },
   { label: 'Impact', icon: 'leaf', to: '/dashboard/impact' },
   { label: 'History', icon: 'clock', to: '/dashboard/history' },
@@ -56,6 +60,8 @@ export const navItems = [
   { label: 'Vehicle Costs', icon: 'table', to: '/admin/vehicles/cost-report', permission: 'vehicles.reports' },
   { label: 'Recycling Centers Admin', icon: 'recycle', to: '/admin/recycling-centers', permission: 'recycling-centers.manage' },
   { label: 'Recycling Admin', icon: 'table', to: '/admin/recycling', permission: 'recycling-centers.manage' },
+  { label: 'Material Prices Admin', icon: 'chart', to: '/admin/material-prices', permission: 'material-prices.manage' },
+  { label: 'Waste Bank Admin', icon: 'wallet', to: '/admin/waste-bank', permission: 'waste-bank.manage' },
 ]
 
 // The website's own logo, on a cream card so its dark leaf stays visible against the green sidebar.
